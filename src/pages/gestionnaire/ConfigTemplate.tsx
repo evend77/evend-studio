@@ -33,6 +33,7 @@ import ConfigTemplateEcoleDanse         from '../studio/ConfigTemplateEcoleDanse
 import ConfigTemplateFoodTruck          from '../studio/ConfigTemplateFoodTruck';
 import ConfigTemplateBoulangerie        from '../studio/ConfigTemplateBoulangerie';
 import ConfigTemplateCoachVie          from '../studio/ConfigTemplateCoachVie';
+import ConfigTemplatePortfolio          from './ConfigTemplatePortfolio';
 
 const API_BASE = '/api';
 
@@ -115,6 +116,11 @@ export default function ConfigTemplate({ vendeurId, templateId, ...resetProps }:
   const groupeReservation = ['reservation-restaurant','reservation-location','reservation-service','reservation-spectacle'];
   const groupeBoutique    = ['boutique-simple','boutique-complete','agricole'];
   const groupeEnchere     = ['enchere-galerie','enchere-live'];
+
+  // ── Portfolio ──
+  if (templateId === 'vitrine-portfolio') {
+    return wrapper('Portfolio', '#c9a96e', <ConfigTemplatePortfolio key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
+  }
 
   // ── Agricole ──
   if (templateId === 'agricole') {
