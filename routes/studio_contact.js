@@ -164,6 +164,7 @@ const TEMPLATE_BRANDING = {
   'vitrine-evenementiel': { couleur: '#a8873f', fond: '#0b0b0c', nom: 'Événementiel',          icone: '🎉' },
   'vitrine-retro':        { couleur: '#000080', fond: '#008080', nom: 'Rétro',                 icone: '💾' },
   'vitrine-bureau92':     { couleur: '#46286e', fond: '#5b6b8c', nom: 'Bureau 92',             icone: '🖥️' },
+  'vitrine-gameretro':    { couleur: '#ff3b4e', fond: '#0b0722', nom: 'Game Rétro',            icone: '🕹️' },
   'cours-coach':        { couleur: '#C9A96E', fond: '#2C3E35', nom: 'Coach de Vie',          icone: '🌿' },
   'cours-danse':        { couleur: '#e91e8c', fond: '#0a0a0f', nom: 'École de Danse',         icone: '💃' },
   'cours-peinture':     { couleur: '#e63946', fond: '#1a1a2e', nom: 'École de Peinture',      icone: '🎨' },

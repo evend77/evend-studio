@@ -39,6 +39,7 @@ import ConfigTemplateCarte              from './ConfigTemplateCarte';
 import ConfigTemplateEvenementiel       from './ConfigTemplateEvenementiel';
 import ConfigTemplateRetro              from './ConfigTemplateRetro';
 import ConfigTemplateBureau92           from './ConfigTemplateBureau92';
+import ConfigTemplateGameRetro          from './ConfigTemplateGameRetro';
 
 const API_BASE = '/api';
 
@@ -150,6 +151,11 @@ export default function ConfigTemplate({ vendeurId, templateId, ...resetProps }:
   // ── Bureau 92 ──
   if (templateId === 'vitrine-bureau92') {
     return wrapper('Bureau 92', '#46286e', <ConfigTemplateBureau92 key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
+  }
+
+  // ── Game Rétro ──
+  if (templateId === 'vitrine-gameretro') {
+    return wrapper('Game Rétro', '#ff3b4e', <ConfigTemplateGameRetro key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
   }
 
   // ── Agricole ──
