@@ -53,6 +53,7 @@ export const PHOTOS: Record<string, string> = {
   'multi-vendeur-local':   'https://images.pexels.com/photos/375880/pexels-photo-375880.jpeg?auto=compress&cs=tinysrgb&w=800',
   // Vitrine
   'vitrine-retro':        'https://images.pexels.com/photos/12821604/pexels-photo-12821604.jpeg?auto=compress&cs=tinysrgb&w=800',
+  'vitrine-bureau92':     "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 250'><rect width='400' height='250' fill='%235b6b8c'/><rect width='400' height='18' fill='%23d9d5cc'/><g fill='%23f2c14e'><rect x='20' y='40' width='34' height='26'/><rect x='20' y='90' width='34' height='26'/><rect x='20' y='140' width='34' height='26'/></g><rect x='90' y='48' width='270' height='160' fill='%23d9d5cc' stroke='%23111'/><rect x='94' y='52' width='262' height='22' fill='%2346286e'/><text x='225' y='125' font-family='sans-serif' font-size='30' font-weight='bold' text-anchor='middle' fill='%2346286e'>Bureau 92</text><rect x='170' y='150' width='110' height='28' fill='%23e2a600'/></svg>",
   'vitrine-portfolio':    'https://images.pexels.com/photos/4974914/pexels-photo-4974914.jpeg?auto=compress&cs=tinysrgb&w=800',
   'vitrine-carte':        'https://images.pexels.com/photos/6347888/pexels-photo-6347888.jpeg?auto=compress&cs=tinysrgb&w=800',
   'vitrine-cv':           'https://images.pexels.com/photos/3184291/pexels-photo-3184291.jpeg?auto=compress&cs=tinysrgb&w=800',
@@ -472,6 +473,14 @@ export const TEMPLATES: Template[] = [
     description: "L'allure des premiers sites de la fin des années 90 : bandeau défilant, menu à gauche, compteur de visiteurs et livre d'or. Adapté au téléphone.",
     fonctionnalites: ['Style fin des années 90', 'Spécialités et album photos', "Livre d'or (contact)", 'Compteur et bandeau défilant'],
     disponible: true, nouveau: true, couleur: '#008080',
+  },
+  {
+    id: 'vitrine-bureau92',
+    nom: 'Bureau 92',
+    groupe: 'vitrine-contact',
+    description: "Un site présenté comme un ordinateur du début des années 90 : icônes, fenêtres qu'on déplace et écran de démarrage. Idéal pour une agence web. Adapté au téléphone.",
+    fonctionnalites: ['Bureau avec icônes et fenêtres', 'Services, réalisations, forfaits', 'Formulaire de contact', 'Écran de démarrage'],
+    disponible: true, nouveau: true, couleur: '#46286e',
   },
   {
     id: 'vitrine-cv',
