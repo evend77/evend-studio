@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AddonContact from '../addons/contact/AddonContact';
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
+import AddonsReservationVitrine, { PropsReservationVitrine } from '../addons/vitrine/AddonsReservationVitrine';
 import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
@@ -143,14 +144,14 @@ const lienReseau = (v: string, base: string) => {
 
 // ─── COMPOSANT ────────────────────────────────────────────────────────────────
 
-interface Props {
+interface Props extends PropsReservationVitrine {
   config?: Partial<ConfigPortfolio>;
   vendeurId?: number;
   pubActive?: boolean;
   isPreview?: boolean; // aperçu dans l'éditeur : pas d'animations ni de barre fixée à la fenêtre
 }
 
-export default function TemplatePortfolio({ config: partiel, vendeurId, pubActive, isPreview }: Props) {
+export default function TemplatePortfolio({ config: partiel, vendeurId, pubActive, isPreview, siteId, reservationActive, abonnementActif }: Props) {
   const c = completerPortfolio(partiel);
   const police = POLICES_PORTFOLIO[c.police] || POLICES_PORTFOLIO.elegante;
   const fond = c.couleurFond, texte = c.couleurTexte, accent = c.couleurAccent;
@@ -167,6 +168,8 @@ export default function TemplatePortfolio({ config: partiel, vendeurId, pubActiv
   const toucheX = useRef<number | null>(null);
 
   const mobile = largeur < 760;
+  // Avec Réserver / Abonnements, le menu a deux entrées de plus : il se replie plus tôt
+  const menuReduit = mobile || ((!!reservationActive || !!abonnementActif) && largeur < 960);
   const colonnes = largeur < 560 ? 2 : largeur < 1000 ? 2 : 3;
 
   useEffect(() => {
@@ -243,6 +246,8 @@ export default function TemplatePortfolio({ config: partiel, vendeurId, pubActiv
     sec.galerie && oeuvres.length > 0 ? { id: 'tp-galerie', nom: c.titreGalerie } : null,
     sec.apropos ? { id: 'tp-apropos', nom: c.titreApropos } : null,
     sec.services && c.services.length > 0 ? { id: 'tp-services', nom: c.titreServices } : null,
+    reservationActive ? { id: 'tp-reserver', nom: 'Réserver' } : null,
+    abonnementActif ? { id: 'tp-abonnements', nom: 'Abonnements' } : null,
     sec.contact ? { id: 'tp-contact', nom: 'Contact' } : null,
   ].filter(Boolean) as { id: string; nom: string }[];
 
@@ -322,7 +327,7 @@ export default function TemplatePortfolio({ config: partiel, vendeurId, pubActiv
           {c.logo
             ? <img src={c.logo} alt={c.nom} style={{ height: 38, maxWidth: 180, objectFit: 'contain' }} />
             : <span style={{ fontFamily: police.titre, fontSize: mobile ? 20 : 24, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.nom}</span>}
-          {mobile ? (
+          {menuReduit ? (
             <button type="button" aria-label="Ouvrir le menu" aria-expanded={menuOuvert} onClick={() => setMenuOuvert(true)}
               style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', width: 44, height: 44, fontSize: 26, flexShrink: 0 }}>☰</button>
           ) : (
@@ -333,7 +338,7 @@ export default function TemplatePortfolio({ config: partiel, vendeurId, pubActiv
         </div>
       </header>
 
-      {mobile && menuOuvert && (
+      {menuReduit && menuOuvert && (
         <div role="dialog" aria-modal="true" aria-label="Menu" style={{ position: 'fixed', inset: 0, zIndex: 900, background: fond, color: texte, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 26 }}>
           <button type="button" aria-label="Fermer le menu" onClick={() => setMenuOuvert(false)}
             style={{ position: 'absolute', top: 14, right: 14, background: 'none', border: 'none', color: texte, fontSize: 28, width: 44, height: 44, cursor: 'pointer' }}>✕</button>
@@ -432,6 +437,11 @@ export default function TemplatePortfolio({ config: partiel, vendeurId, pubActiv
           </div>
         </section>
       )}
+
+      {/* ── RÉSERVATION ET ABONNEMENT (add-ons) ── */}
+      <AddonsReservationVitrine siteId={siteId} reservationActive={reservationActive} abonnementActif={abonnementActif}
+        idReservation="tp-reserver" idAbonnement="tp-abonnements"
+        theme={{ primary: accent, bg: fond, cardBg: voile(texte, '0a'), border: trait, text: texte, textDim: doux, fontTitre: police.titre, fontTexte: police.texte }} />
 
       {/* ── PUB SPONSOR (add-on) ── */}
       {pubActive && !!vendeurId && (

@@ -43,17 +43,46 @@ function substituerVariables(texte, vars) {
   return resultat;
 }
 
+// ── Saisie des visiteurs : texte borné, et échappé avant d'entrer dans un courriel HTML ──
+const ECHAPPEMENTS = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const echapper = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ECHAPPEMENTS[c]);
+const borner = (v, max) => (typeof v === 'string' && v.trim() ? Array.from(v.trim()).slice(0, max).join('') : null);
+const courrielValide = (v) => typeof v === 'string' && v.length <= 160 && /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$/.test(v);
+const dateValide = (v) => typeof v === 'string' && !Number.isNaN(Date.parse(v));
+// Nombre de personnes : entier de 1 à 50 (absent = 1). Retourne null si invalide.
+function lirePersonnes(v) {
+  if (v === undefined || v === null || v === '') return 1;
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 1 && n <= 50 ? n : null;
+}
+
+// Prix d'un créneau (texte libre) : « 25$ », « 25,50 $ », « $25 », « Gratuit ». Retourne null si illisible.
+function lirePrix(texte) {
+  const t = String(texte ?? '').trim();
+  if (/^gratuit$/i.test(t)) return 0;
+  const m = /^\$?\s*(\d{1,5}(?:[.,]\d{1,2})?)\s*\$?(?:\s*CAD)?$/i.test(t) && t.match(/\d{1,5}(?:[.,]\d{1,2})?/);
+  return m ? Number(m[0].replace(',', '.')) : null;
+}
+
+// Templates où les réservations passent par l'add-on : l'option doit être active.
+// ⚠️ Ajouter ici chaque template branché à l'add-on. Les templates « reservation-* » ont leur propre formulaire.
+const TEMPLATES_ADDON_RESERVATION = new Set([
+  'cours-danse', 'cours-peinture', 'vitrine-portfolio', 'vitrine-cv', 'vitrine-carte', 'vitrine-evenementiel',
+  'vitrine-retro', 'vitrine-bureau92', 'vitrine-gameretro', 'vitrine-pro-entrepreneur',
+]);
+
 // ── Construit le bloc de détails, n'affiche que ce qui s'applique au type de réservation ──
 function construireDetailsReservationHtml(reservation, dispo) {
+  const vitrine = String(dispo?.template_id || '').startsWith('vitrine-'); // mots neutres hors des cours
   const dateDebut = new Date(reservation.date_debut).toLocaleString('fr-CA', {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
     hour: '2-digit', minute: '2-digit'
   });
   const lignes = [`<p><strong>📅 Date :</strong> ${dateDebut}</p>`];
-  if (reservation.objet_reserve) lignes.push(`<p style="margin-top:8px"><strong>📋 Réservation :</strong> ${reservation.objet_reserve}</p>`);
-  if (dispo?.salle) lignes.push(`<p style="margin-top:8px"><strong>📍 Salle :</strong> ${dispo.salle}</p>`);
-  if (dispo?.professeur) lignes.push(`<p style="margin-top:8px"><strong>👤 Professeur :</strong> ${dispo.professeur}</p>`);
-  if (dispo?.niveau) lignes.push(`<p style="margin-top:8px"><strong>🎯 Niveau :</strong> ${dispo.niveau}</p>`);
+  if (reservation.objet_reserve) lignes.push(`<p style="margin-top:8px"><strong>📋 Réservation :</strong> ${echapper(reservation.objet_reserve)}</p>`);
+  if (dispo?.salle) lignes.push(`<p style="margin-top:8px"><strong>📍 Salle :</strong> ${echapper(dispo.salle)}</p>`);
+  if (dispo?.professeur) lignes.push(`<p style="margin-top:8px"><strong>👤 ${vitrine ? 'Responsable' : 'Professeur'} :</strong> ${echapper(dispo.professeur)}</p>`);
+  if (dispo?.niveau) lignes.push(`<p style="margin-top:8px"><strong>🎯 ${vitrine ? 'Détail' : 'Niveau'} :</strong> ${echapper(dispo.niveau)}</p>`);
   if (reservation.nb_personnes && reservation.nb_personnes > 1) lignes.push(`<p style="margin-top:8px"><strong>👥 Personnes :</strong> ${reservation.nb_personnes}</p>`);
   return lignes.join('\n      ');
 }
@@ -62,7 +91,9 @@ function construireDetailsReservationHtml(reservation, dispo) {
 async function recupererDispoAssociee(siteId, dateDebut) {
   try {
     const r = await pool.query(
-      `SELECT titre, salle, professeur, niveau FROM disponibilites WHERE site_id = $1 AND date_debut = $2::timestamp LIMIT 1`,
+      `SELECT d.titre, d.salle, d.professeur, d.niveau, s.template_id
+       FROM disponibilites d JOIN sites s ON s.id = d.site_id
+       WHERE d.site_id = $1 AND d.date_debut = $2::timestamp LIMIT 1`,
       [siteId, dateDebut]
     );
     return r.rows[0] || null;
@@ -145,6 +176,7 @@ async function envoyerCourrielReservation(type, reservation, configSite, options
 
     const modele = configSite?.modeles_courriel?.[type];
     let sujet, html;
+    const nomHtml = echapper(reservation.nom_client);
 
     if (modele?.html && modele.actif !== false) {
       const vars = {
@@ -165,9 +197,13 @@ async function envoyerCourrielReservation(type, reservation, configSite, options
         '{$notesSupplementaires}': reservation.notes || '',
       };
       sujet = substituerVariables(modele.sujet || '', vars);
-      html  = substituerVariables(modele.html, vars);
+      // Dans le corps HTML, tout ce qui vient d'une saisie est échappé
+      const varsHtml = { ...vars };
+      ['{$nomClient}', '{$emailClient}', '{$objetReserve}', '{$salle}', '{$professeur}', '{$niveau}', '{$notesSupplementaires}']
+        .forEach((k) => { varsHtml[k] = echapper(vars[k]); });
+      html  = substituerVariables(modele.html, varsHtml);
     } else {
-      const fallback = templateFallback(type, couleur, nomSite, detailsHtml, reservation, lienAnnulation, lienPaiement);
+      const fallback = templateFallback(type, couleur, nomSite, detailsHtml, { ...reservation, nom_client: nomHtml }, lienAnnulation, lienPaiement);
       sujet = fallback.sujet;
       html  = fallback.html;
     }
@@ -178,9 +214,9 @@ async function envoyerCourrielReservation(type, reservation, configSite, options
     if (type === 'confirmation' && configSite?.gestionnaireEmail) {
       const htmlVendeur = `<div style="font-family:sans-serif;padding:24px">
         <h2>🔔 Nouvelle réservation reçue</h2>
-        <p><strong>Client:</strong> ${reservation.nom_client} (${reservation.email_client})</p>
+        <p><strong>Client:</strong> ${nomHtml} (${echapper(reservation.email_client)})</p>
         <div style="margin:12px 0">${detailsHtml}</div>
-        ${reservation.notes ? `<p><strong>Notes:</strong> ${reservation.notes}</p>` : ''}
+        ${reservation.notes ? `<p><strong>Notes:</strong> ${echapper(reservation.notes)}</p>` : ''}
       </div>`;
       await envoyerSES(configSite.gestionnaireEmail, `🔔 Nouvelle réservation — ${reservation.nom_client}`, htmlVendeur);
     }
@@ -204,7 +240,8 @@ router.get('/disponibilites/:siteId', async (req, res) => {
 
     const [dispos, reservations] = await Promise.all([
       pool.query(
-        `SELECT * FROM disponibilites 
+        `SELECT id, site_id, date_debut, date_fin, capacite_max, titre, salle, professeur, niveau, style, prix, actif
+         FROM disponibilites
          WHERE site_id = $1 AND actif = true
          AND date_debut >= COALESCE($2::timestamp, NOW())
          AND date_fin <= COALESCE($3::timestamp, NOW() + INTERVAL '3 months')
@@ -234,17 +271,37 @@ router.get('/disponibilites/:siteId', async (req, res) => {
 // POST /api/reservations
 // Créer une réservation (public — client)
 router.post('/', async (req, res) => {
-  const {
-    site_id, nom_client, email_client, telephone,
-    date_debut, date_fin, nb_personnes, notes,
-    type_reservation, objet_reserve
-  } = req.body;
+  const corps = req.body || {};
+  const { date_debut, date_fin } = corps;
+  const site_id = Number(corps.site_id);
+  const nom_client = borner(corps.nom_client, 120);
+  const email_client = borner(corps.email_client, 200);
+  const telephone = borner(corps.telephone, 30);
+  const notes = borner(corps.notes, 1000);
+  const type_reservation = borner(corps.type_reservation, 40);
+  const objet_reserve = borner(corps.objet_reserve, 200);
+  const nb_personnes = lirePersonnes(corps.nb_personnes);
 
   if (!site_id || !nom_client || !email_client || !date_debut) {
     return res.status(400).json({ message: 'Champs obligatoires manquants.' });
   }
+  if (!Number.isInteger(site_id) || !courrielValide(email_client)) return res.status(400).json({ message: 'Courriel ou site invalide.' });
+  if (nb_personnes === null) return res.status(400).json({ message: 'Nombre de personnes invalide.' });
+  if (!dateValide(date_debut) || (date_fin && !dateValide(date_fin))) return res.status(400).json({ message: 'Date invalide.' });
 
   try {
+    const optionsResult = await pool.query(
+      `SELECT s.template_id, o.reservation_ecole, o.reservation_ecole_paiement, o.stripe_account_id, o.stripe_verifie
+       FROM sites s LEFT JOIN options_gestionnaire o ON o.gestionnaire_id = s.gestionnaire_id
+       WHERE s.id = $1`,
+      [site_id]
+    );
+    const options = optionsResult.rows[0];
+    if (!options) return res.status(404).json({ message: 'Site introuvable.' });
+    if (TEMPLATES_ADDON_RESERVATION.has(options.template_id) && !options.reservation_ecole) {
+      return res.status(403).json({ message: "Les réservations en ligne ne sont pas activées pour ce site." });
+    }
+
     // 🟢 Un créneau à capacité (ex: cours de danse) existe-t-il exactement pour ce moment?
     // Si oui : on compte les places au lieu de bloquer au premier chevauchement.
     // Si non : comportement EXACTEMENT identique à avant (réservation exclusive).
@@ -275,7 +332,7 @@ router.post('/', async (req, res) => {
     }
 
     const dispoResult = objetGere ? { rows: [] } : await pool.query(
-      `SELECT id, capacite_max FROM disponibilites
+      `SELECT id, capacite_max, prix FROM disponibilites
        WHERE site_id = $1 AND date_debut = $2::timestamp AND actif = true`,
       [site_id, date_debut]
     );
@@ -318,28 +375,35 @@ router.post('/', async (req, res) => {
     }
 
     // Le paiement en ligne est-il activé pour ce site?
-    const optionsResult = await pool.query(
-      `SELECT o.reservation_ecole_paiement
-       FROM sites s JOIN options_gestionnaire o ON o.gestionnaire_id = s.gestionnaire_id
-       WHERE s.id = $1`,
-      [site_id]
-    );
-    const paiementActif = !!optionsResult.rows[0]?.reservation_ecole_paiement;
+    let paiementActif = !!options.reservation_ecole_paiement;
+    let montant = null;
+    // Créneau avec prix : le montant est calculé ici, jamais reçu du navigateur
+    if (paiementActif && dispoResult.rows.length > 0) {
+      const prix = lirePrix(dispoResult.rows[0].prix);
+      if (prix === 0) {
+        paiementActif = false;
+      } else if (prix === null || !options.stripe_account_id || !options.stripe_verifie) {
+        return res.status(409).json({ message: "Le paiement en ligne n'est pas disponible pour ce créneau. Veuillez contacter le commerce." });
+      } else {
+        montant = Math.round(prix * nb_personnes * 100) / 100;
+      }
+    }
 
     // Créer la réservation — en attente de paiement si l'option est active, confirmée sinon
     const tokenAnnulation = crypto.randomBytes(24).toString('hex');
     const result = await pool.query(
       `INSERT INTO reservations
         (site_id, nom_client, email_client, telephone, date_debut, date_fin,
-         nb_personnes, notes, statut, statut_paiement, type_reservation, objet_reserve, token_annulation)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+         nb_personnes, notes, statut, statut_paiement, type_reservation, objet_reserve, token_annulation,
+         montant, gestionnaire_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,(SELECT gestionnaire_id FROM sites WHERE id = $1))
        RETURNING *`,
       [site_id, nom_client, email_client, telephone || null,
        date_debut, date_fin || date_debut, nb_personnes || 1,
        notes || null,
        paiementActif ? 'en_attente_paiement' : 'confirmee',
        paiementActif ? 'en_attente' : null,
-       type_reservation || null, objet_reserve || null, tokenAnnulation]
+       type_reservation, objet_reserve, tokenAnnulation, montant]
     );
 
     const reservation = result.rows[0];
@@ -460,6 +524,8 @@ router.post('/gestionnaire/creer-manuel', authenticateToken, async (req, res) =>
   if (!nom_client || !date_debut) {
     return res.status(400).json({ message: 'Nom du client et date requis.' });
   }
+  const personnes = lirePersonnes(nb_personnes);
+  if (personnes === null) return res.status(400).json({ message: 'Nombre de personnes invalide.' });
   try {
     const siteResult = await pool.query('SELECT id FROM sites WHERE gestionnaire_id = $1', [req.user.id]);
     if (!siteResult.rows.length) return res.status(404).json({ message: 'Site non trouvé.' });
@@ -479,7 +545,7 @@ router.post('/gestionnaire/creer-manuel', authenticateToken, async (req, res) =>
         [siteId, date_debut]
       );
       const placesDejaReservees = parseInt(compteResult.rows[0].total, 10);
-      const demandees = nb_personnes || 1;
+      const demandees = personnes;
       if (placesDejaReservees + demandees > dispo.capacite_max) {
         return res.status(409).json({ message: `Il ne reste que ${dispo.capacite_max - placesDejaReservees} place(s) pour ce créneau.` });
       }
@@ -487,10 +553,10 @@ router.post('/gestionnaire/creer-manuel', authenticateToken, async (req, res) =>
 
     const result = await pool.query(
       `INSERT INTO reservations
-        (site_id, nom_client, email_client, telephone, date_debut, date_fin, nb_personnes, notes, statut, type_reservation, objet_reserve)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'confirmee','cours',$9)
+        (site_id, nom_client, email_client, telephone, date_debut, date_fin, nb_personnes, notes, statut, type_reservation, objet_reserve, gestionnaire_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'confirmee','cours',$9,$10)
        RETURNING *`,
-      [siteId, nom_client, email_client || null, telephone || null, date_debut, date_fin || date_debut, nb_personnes || 1, notes || null, 'Réservation par téléphone']
+      [siteId, nom_client, email_client || null, telephone || null, date_debut, date_fin || date_debut, personnes, notes || null, 'Réservation par téléphone', req.user.id]
     );
 
     res.status(201).json({ success: true, reservation: result.rows[0] });
@@ -635,7 +701,7 @@ router.get('/paiements', authenticateToken, async (req, res) => {
   try {
     const result = await pool.query(
       `SELECT r.id, r.nom_client, r.email_client, r.objet_reserve, r.date_debut,
-              r.montant, r.devise, r.statut_paiement, r.created_at
+              r.montant::float8 AS montant, r.devise, r.statut_paiement, r.created_at
        FROM reservations r
        JOIN sites s ON s.id = r.site_id
        WHERE s.gestionnaire_id = $1 AND r.statut_paiement IS NOT NULL

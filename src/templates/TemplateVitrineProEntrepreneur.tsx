@@ -7,6 +7,7 @@
 import { useState, useEffect, useRef } from 'react';
 import AddonContact from '../addons/contact/AddonContact';
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
+import AddonsReservationVitrine, { PropsReservationVitrine } from '../addons/vitrine/AddonsReservationVitrine';
 import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
 import { completer, lienReseau, texteSur, useCacherBadge, useLargeur, voile } from './communVitrine';
 
@@ -420,7 +421,7 @@ function SectionTemoignages({ config, cp, cs }: { config: ConfigVitrineProEntrep
 
 // ─── COMPOSANT PRINCIPAL ──────────────────────────────────────────────────────
 
-interface Props {
+interface Props extends PropsReservationVitrine {
   config?: Partial<ConfigVitrineProEntrepreneur>;
   siteId?: number;
   vendeurId?: number;
@@ -428,7 +429,7 @@ interface Props {
   isPreview?: boolean;
 }
 
-export default function TemplateVitrineProEntrepreneur({ config: configProp, vendeurId, pubActive, isPreview }: Props) {
+export default function TemplateVitrineProEntrepreneur({ config: configProp, vendeurId, pubActive, isPreview, siteId, reservationActive, abonnementActif }: Props) {
   const config = completerProEntrepreneur(configProp);
   const cp = config.couleurPrincipale;
   const cs = config.couleurSecondaire;
@@ -449,6 +450,8 @@ export default function TemplateVitrineProEntrepreneur({ config: configProp, ven
     config.lienServices && config.services.length > 0 && { label: 'Services',  id: 'services' },
     config.lienEquipe   && config.equipe.length > 0   && { label: 'Équipe',    id: 'equipe'   },
     config.lienBlog     && config.articles.length > 0 && { label: 'Blog',      id: 'blog'     },
+    reservationActive && { label: 'Réserver', id: 'reserver' },
+    abonnementActif && { label: 'Abonnements', id: 'abonnements' },
     config.lienContact  && { label: 'Contact',   id: 'contact'  },
   ].filter(Boolean) as { label: string; id: string }[];
 
@@ -737,6 +740,11 @@ export default function TemplateVitrineProEntrepreneur({ config: configProp, ven
           </div>
         </div>
       </section>
+
+      {/* ── RÉSERVATION ET ABONNEMENT (add-ons) ── */}
+      <AddonsReservationVitrine siteId={siteId} reservationActive={reservationActive} abonnementActif={abonnementActif}
+        idReservation="reserver" idAbonnement="abonnements"
+        theme={{ primary: cp, bg: '#f9fafb', cardBg: '#ffffff', border: '#e5e7eb', text: cs, textDim: '#6b7280', fontTitre: police, fontTexte: police }} />
 
       {pubActive && !!vendeurId && (
         <AddonPubSponsor

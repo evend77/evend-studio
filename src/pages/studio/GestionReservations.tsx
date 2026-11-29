@@ -17,7 +17,7 @@ interface Reservation {
   date_fin: string;
   nb_personnes: number;
   notes: string;
-  statut: 'confirmee' | 'en_attente' | 'annulee' | 'completee';
+  statut: 'confirmee' | 'en_attente' | 'annulee' | 'completee' | 'en_attente_paiement';
   objet_reserve: string;
   type_reservation: string;
 }
@@ -38,6 +38,7 @@ const STATUT_CONFIG = {
   en_attente:  { label: 'En attente',  couleur: '#d97706', bg: '#fef9c3' },
   annulee:     { label: 'Annulée',     couleur: '#dc2626', bg: '#fee2e2' },
   completee:   { label: 'Complétée',   couleur: '#6366f1', bg: '#ede9fe' },
+  en_attente_paiement: { label: 'Paiement en attente', couleur: '#d97706', bg: '#fef9c3' },
 };
 
 // ─── HELPERS DATE ─────────────────────────────────────────────────────────────
@@ -82,7 +83,7 @@ export default function GestionReservations({ vendeurId }: { vendeurId: number }
     setLoading(true);
     try {
       const [resRes, dispoRes] = await Promise.all([
-        fetch(`${API_BASE}/reservations/vendeur`, { headers: { Authorization: `Bearer ${token}` } }),
+        fetch(`${API_BASE}/reservations/gestionnaire`, { headers: { Authorization: `Bearer ${token}` } }),
         fetch(`${API_BASE}/reservations/mes-disponibilites`, { headers: { Authorization: `Bearer ${token}` } }),
       ]);
       const [resData, dispoData] = await Promise.all([resRes.json(), dispoRes.json()]);

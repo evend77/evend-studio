@@ -45,12 +45,16 @@ function substituerVariables(texte, vars) {
   return resultat;
 }
 
+const ECHAPPEMENTS = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const echapper = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ECHAPPEMENTS[c]);
+const courrielValide = (v) => typeof v === 'string' && v.length <= 160 && /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$/.test(v);
+
 const LABEL_FREQUENCE = { hebdomadaire: 'semaine', mensuel: 'mois', annuel: 'an' };
 
 // ── Fallbacks HTML si le gestionnaire n'a pas de modèle actif pour ce type ────
 function templateFallbackAbonnement(type, couleur, nomSite, abonnement, formation, lienGestion, lienPaiement) {
   const details = `
-    <p><strong>📋 Forfait :</strong> ${formation?.titre || abonnement.objet_abonnement || ''}</p>
+    <p><strong>📋 Forfait :</strong> ${echapper(formation?.titre || abonnement.objet_abonnement || '')}</p>
     <p style="margin-top:8px"><strong>💳 Montant :</strong> ${Number(abonnement.montant).toFixed(2)} ${(abonnement.devise || 'CAD').toUpperCase()} / ${LABEL_FREQUENCE[abonnement.frequence] || abonnement.frequence}</p>
     <p style="margin-top:8px"><strong>🪪 Numéro de membre :</strong> #${String(abonnement.numero_membre).padStart(4, '0')}</p>`;
 
@@ -132,7 +136,7 @@ async function envoyerCourrielAbonnement(type, abonnement, configSite, formation
     const lienGestion = options.lienGestion || ''; // TODO: lien d'auto-annulation, une fois le token équivalent ajouté (comme reservations.js)
     const lienPaiement = options.lienPaiement || '';
     const detailsBloc = `
-      <p><strong>📋 Forfait :</strong> ${formation?.titre || ''}</p>
+      <p><strong>📋 Forfait :</strong> ${echapper(formation?.titre || '')}</p>
       <p style="margin-top:8px"><strong>💳 Montant :</strong> ${Number(abonnement.montant || 0).toFixed(2)} ${(abonnement.devise || 'CAD').toUpperCase()} ${LABEL_FREQUENCE[abonnement.frequence] || ''}</p>`;
 
     const modele = configSite?.modeles_courriel?.[type];
@@ -153,9 +157,11 @@ async function envoyerCourrielAbonnement(type, abonnement, configSite, formation
         '{$couleur}':          couleur,
       };
       sujet = substituerVariables(modele.sujet || '', vars);
-      html  = substituerVariables(modele.html, vars);
+      const varsHtml = { ...vars };
+      ['{$nomClient}', '{$emailClient}', '{$objetAbonnement}'].forEach((k) => { varsHtml[k] = echapper(vars[k]); });
+      html  = substituerVariables(modele.html, varsHtml);
     } else {
-      const fallback = templateFallbackAbonnement(type, couleur, nomSite, abonnement, formation, lienGestion, lienPaiement);
+      const fallback = templateFallbackAbonnement(type, couleur, nomSite, { ...abonnement, nom_client: echapper(abonnement.nom_client) }, formation, lienGestion, lienPaiement);
       sujet = fallback.sujet;
       html  = fallback.html;
     }
@@ -221,10 +227,16 @@ router.get('/formations/:siteId', async (req, res) => {
 // ⚠️ Sans Stripe branché : accepté directement, statut 'actif'. À corriger plus
 // tard pour rediriger vers Stripe Checkout et n'activer qu'après webhook.
 router.post('/', async (req, res) => {
-  const { formation_id, nom_client, email_client, telephone, frequence } = req.body;
-  if (!formation_id || !nom_client || !email_client || !frequence) {
+  const corps = req.body || {};
+  const { frequence } = corps;
+  const formation_id = Number(corps.formation_id);
+  const nom_client = court(corps.nom_client, 120);
+  const email_client = court(corps.email_client, 200);
+  const telephone = court(corps.telephone, 30);
+  if (!Number.isInteger(formation_id) || !formation_id || !nom_client || !email_client || !frequence) {
     return res.status(400).json({ message: 'Champs requis manquants.' });
   }
+  if (!courrielValide(email_client)) return res.status(400).json({ message: 'Courriel invalide.' });
   if (!['hebdomadaire', 'mensuel', 'annuel'].includes(frequence)) {
     return res.status(400).json({ message: 'Fréquence invalide.' });
   }
@@ -232,6 +244,14 @@ router.post('/', async (req, res) => {
     const formationResult = await pool.query(`SELECT * FROM formations WHERE id = $1 AND actif = true`, [formation_id]);
     if (!formationResult.rows.length) return res.status(404).json({ message: 'Forfait introuvable.' });
     const formation = formationResult.rows[0];
+
+    const optionResult = await pool.query(
+      `SELECT o.abonnement_ecole FROM sites s JOIN options_gestionnaire o ON o.gestionnaire_id = s.gestionnaire_id WHERE s.id = $1`,
+      [formation.site_id]
+    );
+    if (!optionResult.rows[0]?.abonnement_ecole) {
+      return res.status(403).json({ message: "Les abonnements en ligne ne sont pas activés pour ce site." });
+    }
 
     const colonnePrix = { hebdomadaire: 'prix_hebdomadaire', mensuel: 'prix_mensuel', annuel: 'prix_annuel' }[frequence];
     const montant = formation[colonnePrix];

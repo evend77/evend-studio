@@ -39,7 +39,8 @@ const C = {
   amber: '#f59e0b',
 };
 
-interface Props { gestionnaireId: number; }
+// vitrine : mots neutres (service, responsable) au lieu du vocabulaire des cours
+interface Props { gestionnaireId: number; vitrine?: boolean; }
 
 interface Disponibilite {
   id: number;
@@ -99,7 +100,8 @@ const Champ = ({ label, children }: any) => (
 
 const FORM_VIDE = { titre: '', date_debut: '', date_fin: '', capacite_max: '', salle: '', professeur: '', niveau: '', notes_internes: '', style: '', prix: '' };
 
-export default function MesReservationsEcole({ gestionnaireId }: Props) {
+export default function MesReservationsEcole({ gestionnaireId, vitrine }: Props) {
+  const mot = (ecole: string, neutre: string) => (vitrine ? neutre : ecole);
   const isMobile = useIsMobile();
   const [dispos, setDispos] = useState<Disponibilite[]>([]);
   const [reservations, setReservations] = useState<Reservation[]>([]);
@@ -210,9 +212,9 @@ export default function MesReservationsEcole({ gestionnaireId }: Props) {
 
   const annuler = (id: number, nomClient: string) => {
     setConfirmation({
-      titre: 'Désinscrire ce client?',
+      titre: mot('Désinscrire ce client?', 'Annuler cette réservation?'),
       message: `${nomClient} sera retiré de ce créneau et une place se libérera. Cette action ne peut pas être annulée depuis cette page.`,
-      texteBouton: '✕ Désinscrire',
+      texteBouton: mot('✕ Désinscrire', '✕ Annuler la réservation'),
       onConfirmer: async () => {
         setConfirmation(null);
         try {
@@ -224,9 +226,9 @@ export default function MesReservationsEcole({ gestionnaireId }: Props) {
           if (!res.ok) throw new Error();
           setReservations(prev => prev.map(r => r.id === id ? { ...r, statut: 'annulee' } : r));
           charger(); // recharger pour remettre à jour les places restantes
-          afficherToast('Client désinscrit — la place est de nouveau disponible.', 'ok');
+          afficherToast(mot('Client désinscrit', 'Réservation annulée') + ' — la place est de nouveau disponible.', 'ok');
         } catch {
-          afficherToast('Erreur lors de la désinscription.', 'err');
+          afficherToast(mot('Erreur lors de la désinscription.', "Erreur lors de l'annulation."), 'err');
         }
       },
     });
@@ -367,7 +369,7 @@ export default function MesReservationsEcole({ gestionnaireId }: Props) {
   const rembourser = (p: Paiement) => {
     setConfirmation({
       titre: 'Rembourser ce paiement?',
-      message: `${p.nom_client} sera remboursé de ${(p.montant ?? 0).toFixed(2)} $ ${(p.devise || 'CAD').toUpperCase()}. Sa place pour ce cours sera libérée. Cette action ne peut pas être annulée depuis cette page.`,
+      message: `${p.nom_client} sera remboursé de ${(p.montant ?? 0).toFixed(2)} $ ${(p.devise || 'CAD').toUpperCase()}. Sa place ${mot('pour ce cours ', '')}sera libérée. Cette action ne peut pas être annulée depuis cette page.`,
       texteBouton: '💸 Rembourser',
       onConfirmer: async () => {
         setConfirmation(null);
@@ -464,7 +466,7 @@ export default function MesReservationsEcole({ gestionnaireId }: Props) {
                   </h1>
                 </div>
                 <p style={{ margin: '0 0 20px', fontSize: isMobile ? 13 : 16, color: 'rgba(255,255,255,0.8)', maxWidth: 560 }}>
-                  Gérez vos créneaux de cours et vos inscriptions — annulez une place, ou ajoutez une réservation pour un client au téléphone.
+                  {mot('Gérez vos créneaux de cours et vos inscriptions', 'Gérez vos créneaux et vos réservations')} — annulez une place, ou ajoutez une réservation pour un client au téléphone.
                 </p>
               </div>
               <button onClick={() => setModalOuvert(true)}
@@ -493,12 +495,12 @@ export default function MesReservationsEcole({ gestionnaireId }: Props) {
         {/* Encadré jaune — activation des réservations et du paiement en ligne (visible peu importe l'onglet) */}
         <div style={{ background: 'rgba(245,158,11,0.08)', border: `1.5px solid ${C.amber}50`, borderRadius: 16, padding: '20px 24px', marginBottom: 20 }}>
           <p style={{ fontSize: 13, fontWeight: 800, color: C.amber, margin: '0 0 4px' }}>⚙️ Options d'affichage sur votre site</p>
-          <p style={{ fontSize: 12, color: C.textLight, margin: '0 0 16px' }}>Ces options contrôlent ce qui apparaît publiquement dans le tableau des horaires de votre site.</p>
+          <p style={{ fontSize: 12, color: C.textLight, margin: '0 0 16px' }}>Ces options contrôlent ce qui apparaît publiquement dans {mot('le tableau des horaires', 'les disponibilités')} de votre site.</p>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 0', borderBottom: `1px solid ${C.amber}30` }}>
             <div>
               <p style={{ fontSize: 13, fontWeight: 700, color: C.text, margin: 0 }}>Activer les réservations en ligne</p>
-              <p style={{ fontSize: 11, color: C.textDim, margin: '2px 0 0' }}>Sans cette option, aucun tableau d'horaires n'apparaît sur votre site.</p>
+              <p style={{ fontSize: 11, color: C.textDim, margin: '2px 0 0' }}>Sans cette option, {mot("aucun tableau d'horaires", 'aucune disponibilité')} n'apparaît sur votre site.</p>
             </div>
             <div onClick={() => !sauvOptions && sauvegarderOption('reservation_ecole', !reservationActive)}
               style={{ width: 44, height: 24, borderRadius: 12, background: reservationActive ? C.amber : '#3a3a42', cursor: sauvOptions ? 'wait' : 'pointer', position: 'relative', flexShrink: 0, opacity: sauvOptions ? 0.6 : 1 }}>
@@ -510,7 +512,7 @@ export default function MesReservationsEcole({ gestionnaireId }: Props) {
             <div>
               <p style={{ fontSize: 13, fontWeight: 700, color: C.text, margin: 0 }}>Activer le paiement en ligne</p>
               <p style={{ fontSize: 11, color: C.textDim, margin: '2px 0 0' }}>
-                {reservationActive ? 'Un bouton "Payer" apparaît à côté de "Réserver" dans le tableau.' : 'Activez d\'abord les réservations en ligne ci-dessus.'}
+                {reservationActive ? 'Le client paie en ligne (Stripe). Écrivez le prix de chaque créneau comme 25$ ou 25,50 $.' : 'Activez d\'abord les réservations en ligne ci-dessus.'}
               </p>
             </div>
             <div onClick={() => reservationActive && !sauvOptions && sauvegarderOption('reservation_ecole_paiement', !paiementActif)}
@@ -606,7 +608,7 @@ export default function MesReservationsEcole({ gestionnaireId }: Props) {
                     {estOuvert && (
                       <div style={{ padding: '4px 22px 18px', borderTop: `1px solid ${C.border}` }}>
                         {insc.length === 0 ? (
-                          <p style={{ fontSize: 12, color: C.textDim, padding: '14px 0' }}>Aucune inscription pour ce créneau.</p>
+                          <p style={{ fontSize: 12, color: C.textDim, padding: '14px 0' }}>{mot('Aucune inscription pour ce créneau.', 'Aucune réservation pour ce créneau.')}</p>
                         ) : (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
                             {insc.map(r => (
@@ -618,7 +620,7 @@ export default function MesReservationsEcole({ gestionnaireId }: Props) {
                                   </p>
                                 </div>
                                 <p style={{ fontSize: 11, color: C.textDim, margin: 0 }}>
-                                  Inscrit le {new Date(r.created_at).toLocaleDateString('fr-CA')}
+                                  {mot('Inscrit', 'Réservé')} le {new Date(r.created_at).toLocaleDateString('fr-CA')}
                                 </p>
                                 {!passe && (
                                   <button onClick={() => annuler(r.id, r.nom_client)}
@@ -665,8 +667,8 @@ export default function MesReservationsEcole({ gestionnaireId }: Props) {
                       ⚠️ {erreurForm}
                     </div>
                   )}
-                  <Champ label="Titre (ex: Cours Salsa débutant)">
-                    <Inp value={formulaire.titre} onChange={(e: any) => setFormulaire(p => ({ ...p, titre: e.target.value }))} placeholder="Cours Salsa débutant" />
+                  <Champ label={mot('Titre (ex: Cours Salsa débutant)', 'Titre (ex: Consultation 1 heure)')}>
+                    <Inp value={formulaire.titre} onChange={(e: any) => setFormulaire(p => ({ ...p, titre: e.target.value }))} placeholder={mot('Cours Salsa débutant', 'Consultation 1 heure')} />
                   </Champ>
                   <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 14 }}>
                     <Champ label="Début">
@@ -685,18 +687,18 @@ export default function MesReservationsEcole({ gestionnaireId }: Props) {
                     <Champ label="Salle / Local">
                       <Inp value={formulaire.salle} onChange={(e: any) => setFormulaire(p => ({ ...p, salle: e.target.value }))} placeholder="Salle A" />
                     </Champ>
-                    <Champ label="Professeur / Animateur">
-                      <Inp value={formulaire.professeur} onChange={(e: any) => setFormulaire(p => ({ ...p, professeur: e.target.value }))} placeholder="Isabelle Morin" />
+                    <Champ label={mot('Professeur / Animateur', 'Responsable')}>
+                      <Inp value={formulaire.professeur} onChange={(e: any) => setFormulaire(p => ({ ...p, professeur: e.target.value }))} placeholder={mot('Isabelle Morin', 'Nom de la personne')} />
                     </Champ>
                   </div>
-                  <Champ label="Niveau">
-                    <Inp value={formulaire.niveau} onChange={(e: any) => setFormulaire(p => ({ ...p, niveau: e.target.value }))} placeholder="Débutant, Intermédiaire, Avancé..." />
+                  <Champ label={mot('Niveau', 'Détail (facultatif)')}>
+                    <Inp value={formulaire.niveau} onChange={(e: any) => setFormulaire(p => ({ ...p, niveau: e.target.value }))} placeholder={mot('Débutant, Intermédiaire, Avancé...', 'En personne, en ligne...')} />
                   </Champ>
                   <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 14 }}>
-                    <Champ label="Style (affiché comme filtre sur votre site)">
-                      <Inp value={formulaire.style} onChange={(e: any) => setFormulaire(p => ({ ...p, style: e.target.value }))} placeholder="Ballet, Hip-Hop, Salsa..." />
+                    <Champ label={mot('Style (affiché comme filtre sur votre site)', 'Catégorie (filtre sur votre site)')}>
+                      <Inp value={formulaire.style} onChange={(e: any) => setFormulaire(p => ({ ...p, style: e.target.value }))} placeholder={mot('Ballet, Hip-Hop, Salsa...', 'Consultation, atelier...')} />
                     </Champ>
-                    <Champ label="Prix (affiché sur votre site)">
+                    <Champ label="Prix (ex: 25$, 25,50 $ ou Gratuit)">
                       <Inp value={formulaire.prix} onChange={(e: any) => setFormulaire(p => ({ ...p, prix: e.target.value }))} placeholder="25$" />
                     </Champ>
                   </div>
@@ -792,7 +794,7 @@ export default function MesReservationsEcole({ gestionnaireId }: Props) {
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, minWidth: isMobile ? 640 : 'auto' }}>
                   <thead>
                     <tr style={{ borderBottom: `1px solid ${C.border}` }}>
-                      {['Client', 'Cours', 'Date', 'Montant', 'Statut', ''].map(h => (
+                      {['Client', mot('Cours', 'Réservation'), 'Date', 'Montant', 'Statut', ''].map(h => (
                         <th key={h} style={{ textAlign: 'left', padding: '10px 12px', fontSize: 11, fontWeight: 700, color: C.textDim, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{h}</th>
                       ))}
                     </tr>

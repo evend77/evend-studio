@@ -2127,6 +2127,8 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
   // ── Déterminer templateId et config ───────────────────────────────────────
   const templateId = forceTemplate || siteData?.template_id || 'vitrine';
   const siteId     = siteData?.id;
+  // Add-ons Vitrine Réservation / Abonnement (jamais en démo)
+  const rdvVitrine = { siteId, reservationActive: !isDemo && !!options?.reservation_ecole, abonnementActif: !isDemo && !!options?.abonnement_ecole };
   const configBD   = isDemo
     ? (estModeBoutique(templateId) ? DEMO_CONFIG_MODE : templateId.startsWith('boutique-simplisse') ? DEMO_CONFIG_SIMPLISSE : estMonoProduit(templateId) ? DEMO_CONFIG_SIMPLE : estCompleteBoutique(templateId) ? DEMO_CONFIG_COMPLETE : estCatalogueBoutique(templateId) ? DEMO_CONFIG_CATALOGUE : estAgricoleBoutique(templateId) ? DEMO_CONFIG_AGRICOLE : estArtisanBoutique(templateId) ? DEMO_CONFIG_ARTISAN : estAutoBoutique(templateId) ? DEMO_CONFIG_AUTO : estJouetsBoutique(templateId) ? DEMO_CONFIG_JOUETS : estGothiqueBoutique(templateId) ? DEMO_CONFIG_GOTHIQUE : estBDBoutique(templateId) ? DEMO_CONFIG_BD : estFuturisteBoutique(templateId) ? DEMO_CONFIG_FUTURISTE : estTechBoutique(templateId) ? DEMO_CONFIG_TECH : estRoseBoutique(templateId) ? DEMO_CONFIG_ROSE : estBonbonBoutique(templateId) ? DEMO_CONFIG_BONBON : estSoleilBoutique(templateId) ? DEMO_CONFIG_SOLEIL : estSentierBoutique(templateId) ? DEMO_CONFIG_SENTIER : estChantierBoutique(templateId) ? DEMO_CONFIG_CHANTIER : estCafeBoutique(templateId) ? DEMO_CONFIG_CAFE : estSakuraBoutique(templateId) ? DEMO_CONFIG_SAKURA : estSportBoutique(templateId) ? DEMO_CONFIG_SPORT : estJoyauBoutique(templateId) ? DEMO_CONFIG_JOYAU : estEcumeBoutique(templateId) ? DEMO_CONFIG_ECUME : estAudaceBoutique(templateId) ? DEMO_CONFIG_AUDACE : estCarnavalBoutique(templateId) ? DEMO_CONFIG_CARNAVAL : estPatchworkBoutique(templateId) ? DEMO_CONFIG_PATCHWORK : estVigieBoutique(templateId) ? DEMO_CONFIG_VIGIE : estAuroreBoutique(templateId) ? DEMO_CONFIG_AURORE : estGalerieBoutique(templateId) ? DEMO_CONFIG_GALERIE : estRallyeBoutique(templateId) ? DEMO_CONFIG_RALLYE : estPaonBoutique(templateId) ? DEMO_CONFIG_PAON : estPopBoutique(templateId) ? DEMO_CONFIG_POP : estNocturneBoutique(templateId) ? DEMO_CONFIG_NOCTURNE : estOrbiteBoutique(templateId) ? DEMO_CONFIG_ORBITE : estRetroBoutique(templateId) ? DEMO_CONFIG_RETRO : estArcadeBoutique(templateId) ? DEMO_CONFIG_ARCADE : estVapeurBoutique(templateId) ? DEMO_CONFIG_VAPEUR : templateId === 'agricole' ? {} : DEMO_CONFIG_GENERIQUE)
     : (siteData?.config || {});
@@ -2155,7 +2157,7 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
     if (templateId === 'vitrine-pro-mariage')      return <TemplateVitrineProMariage config={config} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
     if (templateId === 'vitrine-pro-beaute')       return <TemplateVitrineProBeaute config={config} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
     if (templateId === 'vitrine-pro-tech')         return <TemplateVitrineProTech config={config} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
-    if (templateId === 'vitrine-pro-entrepreneur') return <TemplateVitrineProEntrepreneur config={lireConfigProEntrepreneur(config)} siteId={siteId} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
+    if (templateId === 'vitrine-pro-entrepreneur') return <TemplateVitrineProEntrepreneur config={lireConfigProEntrepreneur(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'enchere-galerie')          return <TemplateEnchereGalerie config={{ ...(config as any), ...(((config as any).enchere && typeof (config as any).enchere === 'object') ? (config as any).enchere : {}) }} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
     if (templateId === 'annonces-classique')       return <TemplateAnnoncesClassique config={{ ...(config as any), ...(((config as any).annonces && typeof (config as any).annonces === 'object') ? (config as any).annonces : {}) }} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
     if (templateId === 'annonces-auto-classique')   return <TemplateAnnoncesAutoClassique config={{ ...(config as any), ...(((config as any).annonces && typeof (config as any).annonces === 'object') ? (config as any).annonces : {}) }} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
@@ -2375,10 +2377,10 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
     if (templateId === 'reservation-spectacle')    return <TemplateSpectacle config={config} siteId={siteId} />;
     if (templateId === 'reservation-location-astro') return <TemplateLocationAstro config={config as any} siteId={siteId} />;
     if (templateId.startsWith('reservation-'))     return <TemplateReservation config={{ ...config, sousType: templateId.replace('reservation-', '') as any }} siteId={siteId} />;
-    if (templateId === 'vitrine-portfolio')        return <TemplatePortfolio config={(config as any).portfolio} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
-    if (templateId === 'vitrine-cv')               return <TemplateCV config={(config as any).cv} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
-    if (templateId === 'vitrine-carte')            return <TemplateCarte config={(config as any).carte} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
-    if (templateId === 'vitrine-evenementiel')     return <TemplateEvenementiel config={(config as any).evenement} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
+    if (templateId === 'vitrine-portfolio')        return <TemplatePortfolio config={(config as any).portfolio} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
+    if (templateId === 'vitrine-cv')               return <TemplateCV config={(config as any).cv} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
+    if (templateId === 'vitrine-carte')            return <TemplateCarte config={(config as any).carte} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
+    if (templateId === 'vitrine-evenementiel')     return <TemplateEvenementiel config={(config as any).evenement} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'boutique-arcade') {
       // Simplisse Arcade : vraies annonces du gestionnaire ; en démo seulement, des produits et photos d'exemple. Badge « Propulsé par » masqué seulement avec l'add-on.
       const configDemo = isDemo ? { ...config, __produits_demo__: DEMO_PRODUITS_ARCADE } : config;
@@ -2435,10 +2437,10 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
     if (templateId === 'reservation-spectacle')    return <TemplateSpectacle config={config} siteId={siteId} />;
     if (templateId === 'reservation-location-astro') return <TemplateLocationAstro config={config as any} siteId={siteId} />;
     if (templateId.startsWith('reservation-'))     return <TemplateReservation config={{ ...config, sousType: templateId.replace('reservation-', '') as any }} siteId={siteId} />;
-    if (templateId === 'vitrine-portfolio')        return <TemplatePortfolio config={(config as any).portfolio} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
-    if (templateId === 'vitrine-cv')               return <TemplateCV config={(config as any).cv} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
-    if (templateId === 'vitrine-carte')            return <TemplateCarte config={(config as any).carte} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
-    if (templateId === 'vitrine-evenementiel')     return <TemplateEvenementiel config={(config as any).evenement} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
+    if (templateId === 'vitrine-portfolio')        return <TemplatePortfolio config={(config as any).portfolio} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
+    if (templateId === 'vitrine-cv')               return <TemplateCV config={(config as any).cv} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
+    if (templateId === 'vitrine-carte')            return <TemplateCarte config={(config as any).carte} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
+    if (templateId === 'vitrine-evenementiel')     return <TemplateEvenementiel config={(config as any).evenement} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'boutique-vapeur') {
       // Simplisse Vapeur : vraies annonces du gestionnaire ; en démo seulement, des produits et photos d'exemple. Badge « Propulsé par » masqué seulement avec l'add-on.
       const configDemo = isDemo ? { ...config, __produits_demo__: DEMO_PRODUITS_ARCADE } : config;
@@ -2495,13 +2497,13 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
     if (templateId === 'reservation-spectacle')    return <TemplateSpectacle config={config} siteId={siteId} />;
     if (templateId === 'reservation-location-astro') return <TemplateLocationAstro config={config as any} siteId={siteId} />;
     if (templateId.startsWith('reservation-'))     return <TemplateReservation config={{ ...config, sousType: templateId.replace('reservation-', '') as any }} siteId={siteId} />;
-    if (templateId === 'vitrine-portfolio')        return <TemplatePortfolio config={(config as any).portfolio} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
-    if (templateId === 'vitrine-cv')               return <TemplateCV config={(config as any).cv} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
-    if (templateId === 'vitrine-carte')            return <TemplateCarte config={(config as any).carte} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
-    if (templateId === 'vitrine-evenementiel')     return <TemplateEvenementiel config={(config as any).evenement} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
-    if (templateId === 'vitrine-retro')            return <TemplateRetro config={lireConfigRetro(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
-    if (templateId === 'vitrine-bureau92')         return <TemplateBureau92 config={(config as any).bureau92} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
-    if (templateId === 'vitrine-gameretro')        return <TemplateGameRetro config={(config as any).gameretro} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
+    if (templateId === 'vitrine-portfolio')        return <TemplatePortfolio config={(config as any).portfolio} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
+    if (templateId === 'vitrine-cv')               return <TemplateCV config={(config as any).cv} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
+    if (templateId === 'vitrine-carte')            return <TemplateCarte config={(config as any).carte} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
+    if (templateId === 'vitrine-evenementiel')     return <TemplateEvenementiel config={(config as any).evenement} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
+    if (templateId === 'vitrine-retro')            return <TemplateRetro config={lireConfigRetro(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
+    if (templateId === 'vitrine-bureau92')         return <TemplateBureau92 config={(config as any).bureau92} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
+    if (templateId === 'vitrine-gameretro')        return <TemplateGameRetro config={(config as any).gameretro} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     return <TemplateVitrine config={config} />;
   };
 

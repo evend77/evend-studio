@@ -37,7 +37,8 @@ const C = {
   amber: '#f59e0b',
 };
 
-interface Props { gestionnaireId: number; }
+// vitrine : exemples neutres au lieu de ceux des cours
+interface Props { gestionnaireId: number; vitrine?: boolean; }
 
 interface Formation {
   id: number;
@@ -90,7 +91,8 @@ const ICONES = ['💃', '🩰', '🎨', '🎹', '🧘', '🍳', '🐎', '💻', 
 
 const LABEL_FREQUENCE: Record<string, string> = { hebdomadaire: '/ semaine', mensuel: '/ mois', annuel: '/ an' };
 
-export default function MesAbonnementsEcole({ gestionnaireId }: Props) {
+export default function MesAbonnementsEcole({ gestionnaireId, vitrine }: Props) {
+  const mot = (ecole: string, neutre: string) => (vitrine ? neutre : ecole);
   const isMobile = useIsMobile();
   const [onglet, setOnglet] = useState<'forfaits' | 'abonnes'>('forfaits');
   const [chargement, setChargement] = useState(true);
@@ -432,11 +434,11 @@ export default function MesAbonnementsEcole({ gestionnaireId }: Props) {
                       ⚠️ {erreurForm}
                     </div>
                   )}
-                  <Champ label="Titre (ex: Cours illimités, Abonnement Débutant...)">
+                  <Champ label={mot('Titre (ex: Cours illimités, Abonnement Débutant...)', 'Titre (ex: Forfait mensuel, Accès complet...)')}>
                     <Inp value={formulaire.titre} onChange={(e: any) => setFormulaire(p => ({ ...p, titre: e.target.value }))} placeholder="Abonnement illimité" />
                   </Champ>
                   <Champ label="Description (optionnel)">
-                    <Inp value={formulaire.description} onChange={(e: any) => setFormulaire(p => ({ ...p, description: e.target.value }))} placeholder="Accès à tous les cours, réservation prioritaire..." />
+                    <Inp value={formulaire.description} onChange={(e: any) => setFormulaire(p => ({ ...p, description: e.target.value }))} placeholder={mot('Accès à tous les cours, réservation prioritaire...', 'Ce que le forfait comprend...')} />
                   </Champ>
 
                   <p style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: C.textDim, margin: '16px 0 10px' }}>
@@ -470,7 +472,7 @@ export default function MesAbonnementsEcole({ gestionnaireId }: Props) {
                   </Champ>
                   <Champ label="Avantages — un par ligne (12 maximum)">
                     <textarea value={formulaire.avantages} onChange={e => setFormulaire(p => ({ ...p, avantages: e.target.value }))} rows={5}
-                      placeholder={'6 cours par mois\nVestiaires inclus\nPremier cours gratuit'}
+                      placeholder={mot('6 cours par mois\nVestiaires inclus\nPremier cours gratuit', '2 séances par mois\nSoutien par courriel\nSans engagement')}
                       style={{ width: '100%', padding: '10px 13px', border: `1.5px solid ${C.border}`, borderRadius: 8, fontSize: 13, outline: 'none', background: C.inputBg, color: C.text, boxSizing: 'border-box', fontFamily: 'inherit', resize: 'vertical' }} />
                   </Champ>
                   <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 14 }}>

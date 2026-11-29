@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react';
 import AddonContact from '../addons/contact/AddonContact';
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
+import AddonsReservationVitrine, { PropsReservationVitrine } from '../addons/vitrine/AddonsReservationVitrine';
 import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
 import { completer, lienReseau, lienWeb, pex, texteSur, useCacherBadge, useLargeur, voile } from './communVitrine';
 
@@ -111,14 +112,14 @@ export const POLICES_CV: Record<PoliceCV, { nom: string; titre: string; texte: s
 
 // ─── COMPOSANT ────────────────────────────────────────────────────────────────
 
-interface Props {
+interface Props extends PropsReservationVitrine {
   config?: Partial<ConfigCV>;
   vendeurId?: number;
   pubActive?: boolean;
   isPreview?: boolean;
 }
 
-export default function TemplateCV({ config: partiel, vendeurId, pubActive, isPreview }: Props) {
+export default function TemplateCV({ config: partiel, vendeurId, pubActive, isPreview, siteId, reservationActive, abonnementActif }: Props) {
   const c = completerCV(partiel);
   const police = POLICES_CV[c.police] || POLICES_CV.moderne;
   const fond = c.couleurFond, carte = c.couleurCarte, texte = c.couleurTexte, accent = c.couleurAccent;
@@ -127,6 +128,8 @@ export default function TemplateCV({ config: partiel, vendeurId, pubActive, isPr
 
   const { racine, largeur } = useLargeur();
   const mobile = largeur < 820;
+  // Avec Réserver / Abonnements, le menu a deux entrées de plus : il se replie plus tôt
+  const menuReduit = mobile || ((!!reservationActive || !!abonnementActif) && largeur < 960);
   const cacherBadge = useCacherBadge(vendeurId);
   const [menuOuvert, setMenuOuvert] = useState(false);
 
@@ -161,7 +164,8 @@ export default function TemplateCV({ config: partiel, vendeurId, pubActive, isPr
   const liens = ([
     ['apropos', 'À propos'], ['experiences', 'Expérience'], ['formations', 'Formation'], ['competences', 'Compétences'],
     ['realisations', 'Réalisations'], ['contact', 'Contact'],
-  ] as [SectionCV, string][]).filter(([id]) => voir[id]);
+  ] as [SectionCV, string][]).filter(([id]) => voir[id]) as [string, string][];
+  liens.splice(Math.max(0, liens.length - (voir.contact ? 1 : 0)), 0, ...([...(reservationActive ? [['reserver', 'Réserver']] : []), ...(abonnementActif ? [['abonnements', 'Abonnements']] : [])] as [string, string][]));
 
   const allerA = (id: string) => {
     setMenuOuvert(false);
@@ -240,7 +244,7 @@ export default function TemplateCV({ config: partiel, vendeurId, pubActive, isPr
       <header className="cv-hors-impression" style={{ position: isPreview ? 'relative' : 'sticky', top: 0, zIndex: 200, background: carte, borderBottom: `1px solid ${trait}` }}>
         <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 18px', height: 60, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
           <strong style={{ fontFamily: police.titre, fontSize: 18, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.nom}</strong>
-          {mobile ? (
+          {menuReduit ? (
             <button type="button" aria-label={menuOuvert ? 'Fermer le menu' : 'Ouvrir le menu'} aria-expanded={menuOuvert} onClick={() => setMenuOuvert(o => !o)}
               style={{ background: 'none', border: 'none', color: texte, cursor: 'pointer', width: 44, height: 44, fontSize: 24, flexShrink: 0 }}>{menuOuvert ? '✕' : '☰'}</button>
           ) : (
@@ -249,7 +253,7 @@ export default function TemplateCV({ config: partiel, vendeurId, pubActive, isPr
             </nav>
           )}
         </div>
-        {mobile && menuOuvert && (
+        {menuReduit && menuOuvert && (
           <nav style={{ position: 'absolute', left: 0, right: 0, top: 60, background: carte, borderBottom: `1px solid ${trait}`, boxShadow: '0 14px 30px rgba(0,0,0,.14)', display: 'flex', flexDirection: 'column' }}>
             {liens.map(([id, nom]) => (
               <button key={id} type="button" onClick={() => allerA(id)} style={{ background: 'none', border: 'none', borderTop: `1px solid ${trait}`, color: texte, textAlign: 'left', padding: '15px 20px', font: `600 15px ${police.texte}`, cursor: 'pointer' }}>{nom}</button>
@@ -360,6 +364,13 @@ export default function TemplateCV({ config: partiel, vendeurId, pubActive, isPr
               ))}
             </aside>
           )}
+        </div>
+
+        <div className="cv-hors-impression">
+          {/* ── RÉSERVATION ET ABONNEMENT (add-ons) ── */}
+          <AddonsReservationVitrine siteId={siteId} reservationActive={reservationActive} abonnementActif={abonnementActif}
+            idReservation="cv-reserver" idAbonnement="cv-abonnements"
+            theme={{ primary: accent, bg: fond, cardBg: carte, border: trait, text: texte, textDim: doux, fontTitre: police.titre, fontTexte: police.texte }} />
         </div>
 
         {/* ── PUB SPONSOR (add-on) ── */}

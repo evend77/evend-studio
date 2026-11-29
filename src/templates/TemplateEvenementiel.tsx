@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react';
 import AddonContact from '../addons/contact/AddonContact';
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
+import AddonsReservationVitrine, { PropsReservationVitrine } from '../addons/vitrine/AddonsReservationVitrine';
 import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
 import { completer, lienReseau, lienWeb, pex, texteSur, useCacherBadge, useLargeur, voile } from './communVitrine';
 
@@ -169,14 +170,14 @@ function Rebours({ date, heure, dateFin, police, accent, trait }: { date: string
 
 // ─── COMPOSANT ────────────────────────────────────────────────────────────────
 
-interface Props {
+interface Props extends PropsReservationVitrine {
   config?: Partial<ConfigEvenement>;
   vendeurId?: number;
   pubActive?: boolean;
   isPreview?: boolean;
 }
 
-export default function TemplateEvenementiel({ config: partiel, vendeurId, pubActive, isPreview }: Props) {
+export default function TemplateEvenementiel({ config: partiel, vendeurId, pubActive, isPreview, siteId, reservationActive, abonnementActif }: Props) {
   const c = completerEvenement(partiel);
   const police = POLICES_EVENEMENT[c.police] || POLICES_EVENEMENT.prestige;
   const fond = c.couleurFond, texte = c.couleurTexte, accent = c.couleurAccent;
@@ -185,6 +186,8 @@ export default function TemplateEvenementiel({ config: partiel, vendeurId, pubAc
 
   const { racine, largeur } = useLargeur();
   const mobile = largeur < 820;
+  // Avec Réserver / Abonnements, le menu a deux entrées de plus : il se replie plus tôt
+  const menuReduit = mobile || ((!!reservationActive || !!abonnementActif) && largeur < 960);
   const cacherBadge = useCacherBadge(vendeurId);
   const [menuOuvert, setMenuOuvert] = useState(false);
   const [defile, setDefile] = useState(false);
@@ -230,7 +233,8 @@ export default function TemplateEvenementiel({ config: partiel, vendeurId, pubAc
     contact: sec.contact,
   };
   const liens = ([['apropos', c.titreApropos], ['programme', c.titreProgramme], ['invites', c.titreInvites], ['billets', c.titreBillets], ['lieu', 'Lieu'], ['contact', 'Contact']] as [keyof typeof voir, string][])
-    .filter(([id]) => voir[id]);
+    .filter(([id]) => voir[id]) as [string, string][];
+  liens.splice(Math.max(0, liens.length - (voir.contact ? 1 : 0)), 0, ...([...(reservationActive ? [['reserver', 'Réserver']] : []), ...(abonnementActif ? [['abonnements', 'Abonnements']] : [])] as [string, string][]));
 
   const allerA = (id: string) => {
     setMenuOuvert(false);
@@ -276,7 +280,7 @@ export default function TemplateEvenementiel({ config: partiel, vendeurId, pubAc
           {c.logo
             ? <img src={c.logo} alt={c.nom} style={{ height: 38, maxWidth: 170, objectFit: 'contain' }} />
             : <span style={{ fontFamily: police.titre, fontSize: 19, letterSpacing: '.1em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.nom}</span>}
-          {mobile ? (
+          {menuReduit ? (
             <button type="button" aria-label={menuOuvert ? 'Fermer le menu' : 'Ouvrir le menu'} aria-expanded={menuOuvert} onClick={() => setMenuOuvert(o => !o)}
               style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', width: 44, height: 44, fontSize: 24, flexShrink: 0 }}>{menuOuvert ? '✕' : '☰'}</button>
           ) : (
@@ -285,7 +289,7 @@ export default function TemplateEvenementiel({ config: partiel, vendeurId, pubAc
             </nav>
           )}
         </div>
-        {mobile && menuOuvert && (
+        {menuReduit && menuOuvert && (
           <nav style={{ background: fond, color: texte, display: 'flex', flexDirection: 'column' }}>
             {liens.map(([id, nom]) => (
               <button key={id} type="button" onClick={() => allerA(id)} style={{ background: 'none', border: 'none', borderTop: `1px solid ${trait}`, color: texte, padding: '17px 20px', font: `500 13px ${police.texte}`, letterSpacing: '.16em', textTransform: 'uppercase', cursor: 'pointer' }}>{nom}</button>
@@ -426,6 +430,11 @@ export default function TemplateEvenementiel({ config: partiel, vendeurId, pubAc
           </div>
         </section>
       )}
+
+      {/* ── RÉSERVATION ET ABONNEMENT (add-ons) ── */}
+      <AddonsReservationVitrine siteId={siteId} reservationActive={reservationActive} abonnementActif={abonnementActif}
+        idReservation="ev-reserver" idAbonnement="ev-abonnements"
+        theme={{ primary: accent, bg: fond, cardBg: voile(texte, '0a'), border: trait, text: texte, textDim: doux, fontTitre: police.titre, fontTexte: police.texte }} />
 
       {/* ── PUB SPONSOR (add-on) ── */}
       {pubActive && !!vendeurId && (

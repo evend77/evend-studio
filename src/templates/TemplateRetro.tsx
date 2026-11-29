@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react';
 import AddonContact from '../addons/contact/AddonContact';
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
+import AddonsReservationVitrine, { PropsReservationVitrine } from '../addons/vitrine/AddonsReservationVitrine';
 import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
 import { completer, lienWeb, pex, texteSur, useCacherBadge, useLargeur, voile } from './communVitrine';
 
@@ -121,14 +122,14 @@ const CIEL = [[12, 18], [48, 70], [83, 31], [130, 96], [164, 14], [27, 122], [10
 
 // ─── COMPOSANT ────────────────────────────────────────────────────────────────
 
-interface Props {
+interface Props extends PropsReservationVitrine {
   config?: Partial<ConfigRetro>;
   vendeurId?: number;
   pubActive?: boolean;
   isPreview?: boolean;
 }
 
-export default function TemplateRetro({ config: partiel, vendeurId, pubActive, isPreview }: Props) {
+export default function TemplateRetro({ config: partiel, vendeurId, pubActive, isPreview, siteId, reservationActive, abonnementActif }: Props) {
   const c = completerRetro(partiel);
   const police = (POLICES_RETRO[c.police] || POLICES_RETRO.times).texte;
   const fond = c.couleurFond, panneau = c.couleurPanneau, texte = c.couleurTexte, titre = c.couleurTitre, lien = c.couleurLien;
@@ -162,6 +163,7 @@ export default function TemplateRetro({ config: partiel, vendeurId, pubActive, i
     ['accueil', 'Accueil'], ['services', c.titreServices], ['photos', c.titrePhotos], ['nouvelles', c.titreNouvelles],
     ['liens', c.titreLiens], ['contact', c.titreContact],
   ] as [string, string][]).filter(([id]) => id === 'accueil' || voir[id as keyof typeof voir]);
+  menu.push(...([...(reservationActive ? [['reserver', 'Réserver']] : []), ...(abonnementActif ? [['abonnements', 'Abonnements']] : [])] as [string, string][]));
 
   const allerA = (id: string) => {
     setMenuOuvert(false);
@@ -322,6 +324,11 @@ export default function TemplateRetro({ config: partiel, vendeurId, pubActive, i
             ))}
           </main>
         </div>
+
+        {/* ── RÉSERVATION ET ABONNEMENT (add-ons) ── */}
+        <AddonsReservationVitrine siteId={siteId} reservationActive={reservationActive} abonnementActif={abonnementActif}
+          idReservation="rt-reserver" idAbonnement="rt-abonnements"
+          theme={{ primary: titre, bg: panneau, cardBg: '#ffffff', border: '#808080', text: texte, textDim: texte, fontTitre: police, fontTexte: police }} />
 
         {/* ── PUB SPONSOR (add-on) ── */}
         {pubActive && !!vendeurId && (

@@ -8,6 +8,8 @@
 // récurrents PayPal nécessitent une API complètement différente (PayPal
 // Subscriptions), pas construite ici.
 //
+// ⛔ PayPal est DÉSACTIVÉ (PAYPAL_ACTIVE = false) tant que le paiement ne peut pas être vérifié côté serveur.
+//
 // ⚠️ Vérification PayPal plus faible que Stripe : le gestionnaire ne nous a
 // donné que son Client ID (public), pas de Secret. La capture se fait côté
 // navigateur (SDK JS PayPal), et notre backend fait confiance au résultat
@@ -21,6 +23,9 @@ const router  = express.Router();
 const pool    = require('../db');
 const { dechiffrer } = require('../src/utils/chiffrement');
 const { calculerTaxesParSite } = require('../src/utils/taxes');
+
+// Remettre à true seulement quand la vérification serveur (Secret PayPal du gestionnaire) sera faite.
+const PAYPAL_ACTIVE = false;
 
 function getStripePlateforme(config) {
   const { Stripe } = require('stripe');
@@ -78,7 +83,7 @@ router.get('/moyens/:siteId', async (req, res) => {
     const configAdmin = await chargerConfigAdmin();
 
     const stripeDisponible = !!(opts.reservation_ecole_paiement && opts.stripe_account_id && opts.stripe_verifie);
-    const paypalDisponible = !!(opts.reservation_ecole_paiement && opts.paypal_actif && opts.paypal_email && opts.paypal_client_id);
+    const paypalDisponible = !!(PAYPAL_ACTIVE && opts.reservation_ecole_paiement && opts.paypal_actif && opts.paypal_email && opts.paypal_client_id);
 
     res.json({
       stripe_disponible: stripeDisponible,
@@ -104,6 +109,9 @@ router.post('/reservation/:id/stripe-checkout', async (req, res) => {
     );
     if (!result.rows.length) return res.status(404).json({ message: 'Réservation introuvable.' });
     const reservation = result.rows[0];
+
+    if (reservation.statut === 'annulee' || reservation.statut_paiement === 'recu') return res.status(400).json({ message: "Cette réservation n'est plus à payer." });
+    if (!(Number(reservation.montant) > 0)) return res.status(400).json({ message: 'Aucun montant à payer pour cette réservation.' });
 
     const opts = await chargerOptionsGestionnaire(reservation.site_id);
     if (!opts.stripe_account_id || !opts.stripe_verifie) return res.status(400).json({ message: 'Stripe non disponible pour ce site.' });
@@ -146,6 +154,8 @@ router.post('/reservation/:id/stripe-checkout', async (req, res) => {
 // POST /api/paiements/reservation/:id/confirmer-paypal — après capture côté navigateur (SDK JS PayPal)
 router.post('/reservation/:id/confirmer-paypal', async (req, res) => {
   try {
+    if (!PAYPAL_ACTIVE) return res.status(503).json({ message: "Le paiement PayPal n'est pas disponible pour le moment." });
+
     const { orderID } = req.body;
     if (!orderID) return res.status(400).json({ message: 'orderID requis.' });
 
@@ -188,6 +198,8 @@ router.post('/abonnement/:id/stripe-checkout', async (req, res) => {
     if (!result.rows.length) return res.status(404).json({ message: 'Abonnement introuvable.' });
     const abonnement = result.rows[0];
 
+    if (abonnement.statut === 'actif') return res.status(400).json({ message: 'Cet abonnement est déjà actif.' });
+
     const opts = await chargerOptionsGestionnaire(abonnement.site_id);
     if (!opts.stripe_account_id || !opts.stripe_verifie) return res.status(400).json({ message: 'Stripe non disponible pour ce site.' });
 
@@ -199,23 +211,37 @@ router.post('/abonnement/:id/stripe-checkout', async (req, res) => {
     const colonnePrix = { hebdomadaire: 'stripe_price_hebdo_id', mensuel: 'stripe_price_mensuel_id', annuel: 'stripe_price_annuel_id' }[abonnement.frequence];
     let priceId = abonnement[colonnePrix];
 
-    // Créer le Product + Price sur Stripe (une seule fois, réutilisé ensuite) s'ils n'existent pas encore
+    // Le prix Stripe enregistré n'est réutilisé que s'il correspond encore au montant du forfait
+    const compte = { stripeAccount: opts.stripe_account_id };
+    const montantCents = Math.round(Number(abonnement.montant) * 100);
+    const devise = String(abonnement.devise || 'cad').toLowerCase();
+    const intervalleStripe = { hebdomadaire: 'week', mensuel: 'month', annuel: 'year' }[abonnement.frequence];
+    if (priceId) {
+      const ancien = await stripe.prices.retrieve(priceId, compte).catch((e) => {
+        if (e.code === 'resource_missing') return null;
+        throw e;
+      });
+      if (!ancien || !ancien.active || ancien.unit_amount !== montantCents || ancien.currency !== devise || ancien.recurring?.interval !== intervalleStripe) priceId = null;
+    }
+
+    // Créer le Product (une fois) et le Price manquant sur Stripe
     if (!priceId) {
       let productId = abonnement.stripe_product_id;
+      if (productId) {
+        const produit = await stripe.products.retrieve(productId, compte).catch((e) => {
+          if (e.code === 'resource_missing') return null;
+          throw e;
+        });
+        if (!produit || produit.deleted) productId = null;
+      }
       if (!productId) {
-        const product = await stripe.products.create({ name: abonnement.formation_titre }, { stripeAccount: opts.stripe_account_id });
+        const product = await stripe.products.create({ name: abonnement.formation_titre }, compte);
         productId = product.id;
         await pool.query(`UPDATE formations SET stripe_product_id = $1 WHERE id = $2`, [productId, abonnement.formation_id]);
       }
-      const intervalleStripe = { hebdomadaire: 'week', mensuel: 'month', annuel: 'year' }[abonnement.frequence];
       const price = await stripe.prices.create(
-        {
-          product: productId,
-          unit_amount: Math.round(Number(abonnement.montant) * 100),
-          currency: abonnement.devise || 'cad',
-          recurring: { interval: intervalleStripe },
-        },
-        { stripeAccount: opts.stripe_account_id }
+        { product: productId, unit_amount: montantCents, currency: devise, recurring: { interval: intervalleStripe } },
+        compte
       );
       priceId = price.id;
       await pool.query(`UPDATE formations SET ${colonnePrix} = $1 WHERE id = $2`, [priceId, abonnement.formation_id]);
@@ -248,7 +274,7 @@ router.post('/abonnement/:id/stripe-checkout', async (req, res) => {
 router.get('/reservation/:id', async (req, res) => {
   try {
     const r = await pool.query(
-      `SELECT id, site_id, nom_client, objet_reserve, montant, devise, statut_paiement FROM reservations WHERE id = $1`,
+      `SELECT id, site_id, nom_client, objet_reserve, montant::float8 AS montant, devise, statut_paiement FROM reservations WHERE id = $1`,
       [req.params.id]
     );
     if (!r.rows.length) return res.status(404).json({ message: 'Réservation introuvable.' });
@@ -256,7 +282,7 @@ router.get('/reservation/:id', async (req, res) => {
     const opts = await chargerOptionsGestionnaire(reservation.site_id);
     const configAdmin = await chargerConfigAdmin();
     const stripeDisponible = !!(opts.reservation_ecole_paiement && opts.stripe_account_id && opts.stripe_verifie);
-    const paypalDisponible = !!(opts.reservation_ecole_paiement && opts.paypal_actif && opts.paypal_email && opts.paypal_client_id);
+    const paypalDisponible = !!(PAYPAL_ACTIVE && opts.reservation_ecole_paiement && opts.paypal_actif && opts.paypal_email && opts.paypal_client_id);
     const taxInfo = await calculerTaxesParSite(pool, reservation.montant, reservation.site_id);
     res.json({
       ...reservation,

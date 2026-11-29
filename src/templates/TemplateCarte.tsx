@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react';
 import AddonContact from '../addons/contact/AddonContact';
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
+import AddonsReservationVitrine, { PropsReservationVitrine } from '../addons/vitrine/AddonsReservationVitrine';
 import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
 import { completer, lienReseau, lienWeb, pex, texteSur, useCacherBadge, useLargeur, voile } from './communVitrine';
 
@@ -158,14 +159,14 @@ export function etatOuverture(horaires: Journee[], maintenant: Date): { ouvert: 
 
 // ─── COMPOSANT ────────────────────────────────────────────────────────────────
 
-interface Props {
+interface Props extends PropsReservationVitrine {
   config?: Partial<ConfigCarte>;
   vendeurId?: number;
   pubActive?: boolean;
   isPreview?: boolean;
 }
 
-export default function TemplateCarte({ config: partiel, vendeurId, pubActive, isPreview }: Props) {
+export default function TemplateCarte({ config: partiel, vendeurId, pubActive, isPreview, siteId, reservationActive, abonnementActif }: Props) {
   const c = completerCarte(partiel);
   const police = POLICES_CARTE[c.police] || POLICES_CARTE.chaleureuse;
   const fond = c.couleurFond, panneau = c.couleurPanneau, texte = c.couleurTexte, accent = c.couleurAccent;
@@ -213,7 +214,8 @@ export default function TemplateCarte({ config: partiel, vendeurId, pubActive, i
     contact: sec.contact,
   };
   const liens = ([['atouts', c.titreAtouts], ['carte', c.titreCarte], ['photos', c.titrePhotos], ['infos', 'Nous trouver'], ['contact', 'Contact']] as [keyof typeof voir, string][])
-    .filter(([id]) => voir[id]);
+    .filter(([id]) => voir[id]) as [string, string][];
+  liens.splice(Math.max(0, liens.length - (voir.contact ? 1 : 0)), 0, ...([...(reservationActive ? [['reserver', 'Réserver']] : []), ...(abonnementActif ? [['abonnements', 'Abonnements']] : [])] as [string, string][]));
 
   const allerA = (id: string) => {
     setMenuOuvert(false);
@@ -417,6 +419,11 @@ export default function TemplateCarte({ config: partiel, vendeurId, pubActive, i
           </div>
         </section>
       )}
+
+      {/* ── RÉSERVATION ET ABONNEMENT (add-ons) ── */}
+      <AddonsReservationVitrine siteId={siteId} reservationActive={reservationActive} abonnementActif={abonnementActif}
+        idReservation="ct-reserver" idAbonnement="ct-abonnements"
+        theme={{ primary: accent, bg: fond, cardBg: voile(texte, '08'), border: trait, text: texte, textDim: doux, fontTitre: police.titre, fontTexte: police.texte }} />
 
       {/* ── PUB SPONSOR (add-on) ── */}
       {pubActive && !!vendeurId && (

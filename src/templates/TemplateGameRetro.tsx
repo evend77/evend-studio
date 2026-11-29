@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react';
 import AddonContact from '../addons/contact/AddonContact';
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
+import AddonsReservationVitrine, { PropsReservationVitrine } from '../addons/vitrine/AddonsReservationVitrine';
 import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
 import { completer, texteSur, useCacherBadge, useLargeur, voile } from './communVitrine';
 
@@ -166,14 +167,14 @@ const ETOILES = [[20, 30, 2], [90, 140, 1], [150, 60, 1], [210, 190, 2], [260, 2
 
 // ─── COMPOSANT ────────────────────────────────────────────────────────────────
 
-interface Props {
+interface Props extends PropsReservationVitrine {
   config?: Partial<ConfigGameRetro>;
   vendeurId?: number;
   pubActive?: boolean;
   isPreview?: boolean;
 }
 
-export default function TemplateGameRetro({ config: partiel, vendeurId, pubActive, isPreview }: Props) {
+export default function TemplateGameRetro({ config: partiel, vendeurId, pubActive, isPreview, siteId, reservationActive, abonnementActif }: Props) {
   const c = completerGameRetro(partiel);
   const fond = c.couleurFond, c1 = c.couleurPrimaire, c2 = c.couleurSecondaire, c3 = c.couleurAccent;
   const couleurs: [string, string, string] = [c1, c2, c3];
@@ -212,7 +213,8 @@ export default function TemplateGameRetro({ config: partiel, vendeurId, pubActiv
   };
   const menu = ([
     ['rayons', 'Rayons'], ['vedettes', c.titreVedettes], ['services', 'Services'], ['visite', 'Nous voir'], ['contact', 'Contact'],
-  ] as [SectionJeu, string][]).filter(([id]) => voir[id]);
+  ] as [SectionJeu, string][]).filter(([id]) => voir[id]) as [string, string][];
+  menu.splice(Math.max(0, menu.length - (voir.contact ? 1 : 0)), 0, ...([...(reservationActive ? [['reserver', 'Réserver']] : []), ...(abonnementActif ? [['abonnements', 'Abonnements']] : [])] as [string, string][]));
 
   const allerA = (id: string) => {
     setMenuOuvert(false);
@@ -455,6 +457,11 @@ export default function TemplateGameRetro({ config: partiel, vendeurId, pubActiv
           </div>
         </div>
       ))}
+
+      {/* ── RÉSERVATION ET ABONNEMENT (add-ons) ── */}
+      <AddonsReservationVitrine siteId={siteId} reservationActive={reservationActive} abonnementActif={abonnementActif}
+        idReservation="gr-reserver" idAbonnement="gr-abonnements"
+        theme={{ primary: c2, bg: fond, cardBg: '#ffffff10', border: voile(c2, '55'), text: texte, textDim: doux, fontTitre: ECRAN, fontTexte: ECRAN }} />
 
       {/* ── PUB SPONSOR (add-on) ── */}
       {pubActive && !!vendeurId && (

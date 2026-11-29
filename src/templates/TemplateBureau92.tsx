@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import AddonContact from '../addons/contact/AddonContact';
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
+import AddonsReservationVitrine, { PropsReservationVitrine } from '../addons/vitrine/AddonsReservationVitrine';
 import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
 import { completer, lienWeb, texteSur, useCacherBadge, useLargeur } from './communVitrine';
 
@@ -16,7 +17,7 @@ import { completer, lienWeb, texteSur, useCacherBadge, useLargeur } from './comm
 export interface ProgrammeBureau { nom: string; desc: string; }
 export interface ProjetBureau { nom: string; desc: string; annee: string; photo: string; url: string; }
 export interface ForfaitBureau { nom: string; prix: string; details: string; vedette: boolean; }
-export type FenetreBureau = 'accueil' | 'programmes' | 'projets' | 'forfaits' | 'apropos' | 'contact';
+export type FenetreBureau = 'accueil' | 'programmes' | 'projets' | 'forfaits' | 'apropos' | 'contact' | 'reserver' | 'abonnements';
 
 export interface ConfigBureau92 {
   nom: string;
@@ -44,7 +45,7 @@ export interface ConfigBureau92 {
   couleurAccent: string;
   trame: boolean;
   demarrage: boolean;
-  sections: Record<Exclude<FenetreBureau, 'accueil'>, boolean>;
+  sections: Record<Exclude<FenetreBureau, 'accueil' | 'reserver' | 'abonnements'>, boolean>;
 }
 
 // ─── CONTENU PAR DÉFAUT (démo, agence fictive) ────────────────────────────────
@@ -118,17 +119,19 @@ const heure = () => new Date().toLocaleTimeString('fr-CA', { hour: '2-digit', mi
 
 // ─── COMPOSANT ────────────────────────────────────────────────────────────────
 
-interface Props {
+interface Props extends PropsReservationVitrine {
   config?: Partial<ConfigBureau92>;
   vendeurId?: number;
   pubActive?: boolean;
   isPreview?: boolean;
 }
 
-export default function TemplateBureau92({ config: partiel, vendeurId, pubActive, isPreview }: Props) {
+export default function TemplateBureau92({ config: partiel, vendeurId, pubActive, isPreview, siteId, reservationActive, abonnementActif }: Props) {
   const c = completerBureau92(partiel);
   const { racine, largeur } = useLargeur();
   const mobile = largeur < 760;
+  // Avec Réserver / Abonnements, le menu a deux entrées de plus : il se replie plus tôt
+  const menuReduit = mobile || ((!!reservationActive || !!abonnementActif) && largeur < 960);
   const cacherBadge = useCacherBadge(vendeurId);
   const bureau = useRef<HTMLDivElement>(null);
 
@@ -143,7 +146,7 @@ export default function TemplateBureau92({ config: partiel, vendeurId, pubActive
 
   const noms: Record<FenetreBureau, string> = {
     accueil: c.titreAccueil, programmes: c.titreProgrammes, projets: c.titreProjets,
-    forfaits: c.titreForfaits, apropos: c.titreApropos, contact: c.titreContact,
+    forfaits: c.titreForfaits, apropos: c.titreApropos, contact: c.titreContact, reserver: 'Réserver', abonnements: 'Abonnements',
   };
   const programmes = c.programmes.filter(p => p.nom);
   const projets = c.projets.filter(p => p.nom);
@@ -154,6 +157,8 @@ export default function TemplateBureau92({ config: partiel, vendeurId, pubActive
     projets: c.sections.projets && projets.length > 0,
     forfaits: c.sections.forfaits && forfaits.length > 0,
     apropos: c.sections.apropos && !!c.apropos.trim(),
+    reserver: !!reservationActive && !!siteId,
+    abonnements: !!abonnementActif && !!siteId,
     contact: c.sections.contact,
   };
   const toutes = (Object.keys(visible) as FenetreBureau[]).filter(id => visible[id]);
@@ -229,6 +234,14 @@ export default function TemplateBureau92({ config: partiel, vendeurId, pubActive
           </div>
         )}
       </>
+    ),
+    reserver: () => (
+      <AddonsReservationVitrine siteId={siteId} reservationActive={reservationActive} idReservation="b92-reserver" idAbonnement="b92-abonnements"
+        theme={{ primary: c.couleurBarre, bg: c.couleurFenetre, cardBg: '#ffffff', border: '#8a8a8a', text: '#111111', textDim: '#444444', fontTitre: POLICE, fontTexte: POLICE }} />
+    ),
+    abonnements: () => (
+      <AddonsReservationVitrine siteId={siteId} abonnementActif={abonnementActif} idReservation="b92-reserver" idAbonnement="b92-abonnements"
+        theme={{ primary: c.couleurBarre, bg: c.couleurFenetre, cardBg: '#ffffff', border: '#8a8a8a', text: '#111111', textDim: '#444444', fontTitre: POLICE, fontTexte: POLICE }} />
     ),
     programmes: () => (
       <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
@@ -369,10 +382,10 @@ export default function TemplateBureau92({ config: partiel, vendeurId, pubActive
       {/* ── BARRE DE MENU ── */}
       <div className="b92-barre-outils" style={{ display: 'flex', alignItems: 'center', gap: 4, padding: 2, flexShrink: 0, position: 'relative', zIndex: 500 }}>
         <strong style={{ padding: '4px 10px', fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>◆ {c.nom}</strong>
-        {mobile
+        {menuReduit
           ? <button type="button" className="b92-btn" style={{ marginLeft: 'auto', padding: '5px 14px', flexShrink: 0 }} aria-label={menuOuvert ? 'Fermer le menu' : 'Ouvrir le menu'} aria-expanded={menuOuvert} onClick={() => setMenuOuvert(o => !o)}>{menuOuvert ? '✕' : '☰'}</button>
           : <nav aria-label="Menu" style={{ display: 'flex', flexWrap: 'wrap' }}>{toutes.map(id => <button key={id} type="button" className="b92-menu" onClick={() => ouvrir(id)}>{noms[id]}</button>)}</nav>}
-        {mobile && menuOuvert && (
+        {menuReduit && menuOuvert && (
           <nav aria-label="Menu" className="b92-barre-outils" style={{ position: 'absolute', top: '100%', right: 0, left: 0, display: 'flex', flexDirection: 'column' }}>
             {toutes.map(id => <button key={id} type="button" className="b92-menu" style={{ textAlign: 'left', padding: '13px 14px', fontSize: 15 }} onClick={() => ouvrir(id)}>{noms[id]}</button>)}
           </nav>
@@ -386,7 +399,7 @@ export default function TemplateBureau92({ config: partiel, vendeurId, pubActive
           : { display: 'flex', flexDirection: 'column', flexWrap: 'wrap', alignContent: 'flex-start', gap: 4, padding: 10, height: '100%' }}>
           {toutes.map(id => (
             <button key={id} type="button" className="b92-icone" onClick={() => ouvrir(id)}>
-              <Icone nom={id} />
+              <Icone nom={id === 'reserver' ? 'programmes' : id === 'abonnements' ? 'forfaits' : id} />
               <span>{noms[id]}</span>
             </button>
           ))}
