@@ -262,3 +262,10 @@ export function configArcadeAvecBadge(config: any, addons: Record<string, boolea
   const arcade = (base && typeof base === 'object') ? base : {};
   return { ...config, arcade: { ...arcade, footer: { ...(arcade.footer || {}), afficherPropulse: !badgeMasque(addons) } } };
 }
+
+// Template Simplisse Vapeur : le pied de page se lit dans config.vapeur.footer.afficherPropulse.
+// `base` = config.vapeur déjà lue : on n'écrase jamais la config du gestionnaire.
+export function configVapeurAvecBadge(config: any, addons: Record<string, boolean> | null | undefined, base: any): any {
+  const vapeur = (base && typeof base === 'object') ? base : {};
+  return { ...config, vapeur: { ...vapeur, footer: { ...(vapeur.footer || {}), afficherPropulse: !badgeMasque(addons) } } };
+}

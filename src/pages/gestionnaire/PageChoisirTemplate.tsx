@@ -642,8 +642,10 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
   const [modalOrbiteOuvert, setModalOrbiteOuvert] = useState(false);
   const [paliersRetro, setPaliersRetro] = useState<{ limite: number; prix: string; label: string }[]>([]);   // paliers de Simplisse Rétro (Prix Template) ; vide = aucune limite, pas de fenêtre
   const [paliersArcade, setPaliersArcade] = useState<{ limite: number; prix: string; label: string }[]>([]);   // paliers de Simplisse Rétro (Prix Template) ; vide = aucune limite, pas de fenêtre
+  const [paliersVapeur, setPaliersVapeur] = useState<{ limite: number; prix: string; label: string }[]>([]);   // paliers de Simplisse Rétro (Prix Template) ; vide = aucune limite, pas de fenêtre
   const [modalRetroOuvert, setModalRetroOuvert] = useState(false);
   const [modalArcadeOuvert, setModalArcadeOuvert] = useState(false);
+  const [modalVapeurOuvert, setModalVapeurOuvert] = useState(false);
 
   // Prix configurés dans le dashboard admin — si l'appel échoue, on retombe
   // simplement sur le prix codé en dur (ou "Gratuit") comme avant.
@@ -687,7 +689,7 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
         }
         setPrixGroupesVitrines(pg);
         const info: Record<string, { prixMin: string; limiteMax: number }> = {};
-        for (const id of ['boutique-simplisse', 'boutique-simplisse-mode', 'boutique-premium', 'boutique-complete', 'boutique-catalogue', 'boutique-agricole', 'boutique-artisan', 'boutique-auto', 'boutique-jouets', 'boutique-gothique', 'boutique-bd', 'boutique-futuriste', 'boutique-tech', 'boutique-rose', 'boutique-bonbon', 'boutique-soleil', 'boutique-sentier', 'boutique-chantier', 'boutique-cafe', 'boutique-sakura', 'boutique-sport', 'boutique-joyau', 'boutique-ecume', 'boutique-carnaval', 'boutique-patchwork', 'boutique-vigie', 'boutique-aurore', 'boutique-galerie', 'boutique-rallye', 'boutique-paon', 'boutique-pop', 'boutique-nocturne', 'boutique-orbite', 'boutique-retro', 'boutique-arcade']) {
+        for (const id of ['boutique-simplisse', 'boutique-simplisse-mode', 'boutique-premium', 'boutique-complete', 'boutique-catalogue', 'boutique-agricole', 'boutique-artisan', 'boutique-auto', 'boutique-jouets', 'boutique-gothique', 'boutique-bd', 'boutique-futuriste', 'boutique-tech', 'boutique-rose', 'boutique-bonbon', 'boutique-soleil', 'boutique-sentier', 'boutique-chantier', 'boutique-cafe', 'boutique-sakura', 'boutique-sport', 'boutique-joyau', 'boutique-ecume', 'boutique-carnaval', 'boutique-patchwork', 'boutique-vigie', 'boutique-aurore', 'boutique-galerie', 'boutique-rallye', 'boutique-paon', 'boutique-pop', 'boutique-nocturne', 'boutique-orbite', 'boutique-retro', 'boutique-arcade', 'boutique-vapeur']) {
           let pal: any = data.templates[id]?.prix_paliers;
           if (typeof pal === 'string') { try { pal = JSON.parse(pal); } catch { pal = null; } }
           if (!Array.isArray(pal) || pal.length === 0) continue;
@@ -730,6 +732,7 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
           if (id === 'boutique-orbite') setPaliersOrbite(pal.map((x: any) => ({ limite: parseInt(x?.limite, 10), prix: String(x?.prix || '').slice(0, 40), label: String(x?.label || '').slice(0, 40) })).filter((x: any) => Number.isInteger(x.limite) && x.limite > 0 && x.prix).sort((a: any, b: any) => a.limite - b.limite));
           if (id === 'boutique-retro') setPaliersRetro(pal.map((x: any) => ({ limite: parseInt(x?.limite, 10), prix: String(x?.prix || '').slice(0, 40), label: String(x?.label || '').slice(0, 40) })).filter((x: any) => Number.isInteger(x.limite) && x.limite > 0 && x.prix).sort((a: any, b: any) => a.limite - b.limite));
           if (id === 'boutique-arcade') setPaliersArcade(pal.map((x: any) => ({ limite: parseInt(x?.limite, 10), prix: String(x?.prix || '').slice(0, 40), label: String(x?.label || '').slice(0, 40) })).filter((x: any) => Number.isInteger(x.limite) && x.limite > 0 && x.prix).sort((a: any, b: any) => a.limite - b.limite));
+          if (id === 'boutique-vapeur') setPaliersVapeur(pal.map((x: any) => ({ limite: parseInt(x?.limite, 10), prix: String(x?.prix || '').slice(0, 40), label: String(x?.label || '').slice(0, 40) })).filter((x: any) => Number.isInteger(x.limite) && x.limite > 0 && x.prix).sort((a: any, b: any) => a.limite - b.limite));
           if (id === 'boutique-agricole') setPaliersAgricole(pal.map((x: any) => ({ limite: parseInt(x?.limite, 10), prix: String(x?.prix || '').slice(0, 40), label: String(x?.label || '').slice(0, 40) })).filter((x: any) => Number.isInteger(x.limite) && x.limite > 0 && x.prix).sort((a: any, b: any) => a.limite - b.limite));
           if (id === 'boutique-catalogue') setPaliersCatalogue(pal.map((x: any) => ({ limite: parseInt(x?.limite, 10), prix: String(x?.prix || '').slice(0, 40), label: String(x?.label || '').slice(0, 40) })).filter((x: any) => Number.isInteger(x.limite) && x.limite > 0 && x.prix).sort((a: any, b: any) => a.limite - b.limite));
         }
@@ -1034,6 +1037,12 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
     if (!(await choisirPalierBoutique('boutique-arcade', limite))) return;
     setModalArcadeOuvert(false);
     onChoisir('boutique-arcade');
+  };
+  const handleChoisirVapeur = () => { if (paliersVapeur.length > 0) setModalVapeurOuvert(true); else onChoisir('boutique-vapeur'); };
+  const handleConfirmerPalierVapeur = async (limite: number) => {
+    if (!(await choisirPalierBoutique('boutique-vapeur', limite))) return;
+    setModalVapeurOuvert(false);
+    onChoisir('boutique-vapeur');
   };
   const handleChoisirSimplisse = () => { if (paliersSimplisse.length > 0) setModalSimplisseOuvert(true); else onChoisir('boutique-simplisse'); };
   const [modalPremiumOuvert, setModalPremiumOuvert] = useState(false);
@@ -1354,6 +1363,12 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
               id: 'boutique-arcade', titre: 'Simplisse Arcade',
               desc: "Salle d'arcade : nuit violette, néons, dessins en pixels, barre de score, bouton START et cartes en cartouche. Tout est réglable, avec panier, compte acheteur et tous les add-ons.",
               icone: '🕹️', couleur: '#ff3b4e', disponible: true, badge: 'Nouveau', badgeCouleur: '#ff3b4e',
+              pages: ['Accueil', 'Catalogue', 'Fiche produit', 'À propos', 'Blog', 'FAQ', 'Contact', 'Panier', 'Compte'],
+            },
+            {
+              id: 'boutique-vapeur', titre: 'Simplisse Vapeur',
+              desc: "Interface rétro des années 90 : fenêtres turquoise à contour noir, barre de titre hachurée, ombre en pointillés, fond jaune, bandeau défilant et menu de gauche. Page produit dans le même style. Tout est réglable, avec panier, compte acheteur et tous les add-ons.",
+              icone: '🌈', couleur: '#46f0d0', disponible: true, badge: 'Nouveau', badgeCouleur: '#cf4a0c',
               pages: ['Accueil', 'Catalogue', 'Fiche produit', 'À propos', 'Blog', 'FAQ', 'Contact', 'Panier', 'Compte'],
             },
             {
@@ -1831,6 +1846,14 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
           onAnnuler={() => setModalArcadeOuvert(false)}
         />
       )}
+      {modalVapeurOuvert && paliersVapeur.length > 0 && (
+        <ModalPalierComplete
+          paliers={paliersVapeur}
+          nom="Simplisse Vapeur" icone="🌈" couleur="#46f0d0"
+          onConfirmer={handleConfirmerPalierVapeur}
+          onAnnuler={() => setModalVapeurOuvert(false)}
+        />
+      )}
       {modalAgricoleOuvert && paliersAgricole.length > 0 && (
         <ModalPalierComplete
           paliers={paliersAgricole}
@@ -2242,6 +2265,7 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
                     const estOrbite = t.id === 'boutique-orbite';
                     const estRetro = t.id === 'boutique-retro';
                     const estArcade = t.id === 'boutique-arcade';
+                    const estVapeur = t.id === 'boutique-vapeur';
                     // Bloc « détails » : version courte pour la carte (3 puces), version complète pour la fenêtre Détails
                     const rendreDetails = (mode: 'carte' | 'modal') => {
                       const enCarte = mode === 'carte';
@@ -2574,6 +2598,15 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
                           </div>
                         )}
 
+                        {estVapeur && (
+                          <div style={bx(t.couleur)}>
+                            <p style={pst}>
+                              {lignesAff(['✅ Géré depuis le tableau de bord — sans code', '✅ Fenêtres turquoise · ombres en pointillés · bandeau défilant · page produit rétro · blogue · sections masquables et réordonnables', infoPaliers[t.id] ? `✅ Jusqu'à ${infoPaliers[t.id].limiteMax} produits · Catégories · Variantes · Promos` : '✅ Catégories · Variantes · Promos', '✅ Panier & paiement Stripe ou PayPal intégré', '🧩 Add-ons au choix'])}
+                              {infoPaliers[t.id] && <>💰 Dès <strong style={{ color: C.text }}>{infoPaliers[t.id].prixMin}/mois</strong> + taxes</>}
+                            </p>
+                          </div>
+                        )}
+
                         {estMonoProduit && (
                           <div style={bx(t.couleur)}>
                             <p style={pst}>
@@ -2642,6 +2675,7 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
                           if (estOrbite) { handleChoisirOrbite(); return; }
                           if (estRetro) { handleChoisirRetro(); return; }
                           if (estArcade) { handleChoisirArcade(); return; }
+                          if (estVapeur) { handleChoisirVapeur(); return; }
                           if (t.id.startsWith('annonces-')) { handleChoisirAnnonces(t.id); return; }
                           if (t.id.startsWith('enchere-')) { handleChoisirEncheres(t.id); return; }
                           onChoisir(t.id);
@@ -2753,12 +2787,13 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
                           if (estOrbite) { handleChoisirOrbite(); return; }
                           if (estRetro) { handleChoisirRetro(); return; }
                           if (estArcade) { handleChoisirArcade(); return; }
+                          if (estVapeur) { handleChoisirVapeur(); return; }
                                 if (t.id.startsWith('annonces-')) { handleChoisirAnnonces(t.id); return; }
                           if (t.id.startsWith('enchere-')) { handleChoisirEncheres(t.id); return; }
                                 onChoisir(t.id);
                               }}
                               style={{ padding: '9px 20px', background: estSimplisse ? COULEUR_MP : t.couleur, border: 'none', borderRadius: 8, color: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', flex: 1, fontFamily: 'inherit', boxShadow: `0 8px 16px -8px ${estSimplisse ? COULEUR_MP : t.couleur}` }}>
-                              {estSimplisse ? '🛍 Simplisse →' : estPremium ? '💎 Premium →' : estSimplisseMode ? '👗 Mode →' : estAgricole ? '🌾 Agricole →' : estArtisan ? '🎨 Artisan →' : estAuto ? '🚗 Auto →' : estJouets ? '🧸 Jouets →' : estGothique ? '🖤 Gothique →' : estBD ? '💥 BD →' : estFuturiste ? '⚡ Futuriste →' : estTech ? '🎮 Tech →' : estRose ? '🌸 Rosé →' : estBonbon ? '🍬 Bonbon →' : estSoleil ? '☀️ Soleil →' : estSentier ? '🚵 Sentier →' : estChantier ? '🔨 Chantier →' : estCafe ? '☕ Café →' : estSakura ? '🌸 Sakura →' : estSport ? '👟 Sport →' : estJoyau ? '💍 Joyau →' : estEcume ? '🌊 Écume →' : estAudace ? '🔥 Audace →' : estCarnaval ? '🎪 Carnaval →' : estPatchwork ? '🧵 Patchwork →' : estVigie ? '🛡️ Vigie →' : estAurore ? '🌌 Aurore →' : estGalerie ? '🏛️ Galerie →' : estRallye ? '🏁 Rallye →' : estPaon ? '🦚 Paon →' : estPop ? '🎈 Pop →' : estNocturne ? '🌙 Nocturne →' : estOrbite ? '🪐 Orbite →' : estRetro ? '🖥️ Rétro →' : estArcade ? '🕹️ Arcade →' : 'Choisir →'}
+                              {estSimplisse ? '🛍 Simplisse →' : estPremium ? '💎 Premium →' : estSimplisseMode ? '👗 Mode →' : estAgricole ? '🌾 Agricole →' : estArtisan ? '🎨 Artisan →' : estAuto ? '🚗 Auto →' : estJouets ? '🧸 Jouets →' : estGothique ? '🖤 Gothique →' : estBD ? '💥 BD →' : estFuturiste ? '⚡ Futuriste →' : estTech ? '🎮 Tech →' : estRose ? '🌸 Rosé →' : estBonbon ? '🍬 Bonbon →' : estSoleil ? '☀️ Soleil →' : estSentier ? '🚵 Sentier →' : estChantier ? '🔨 Chantier →' : estCafe ? '☕ Café →' : estSakura ? '🌸 Sakura →' : estSport ? '👟 Sport →' : estJoyau ? '💍 Joyau →' : estEcume ? '🌊 Écume →' : estAudace ? '🔥 Audace →' : estCarnaval ? '🎪 Carnaval →' : estPatchwork ? '🧵 Patchwork →' : estVigie ? '🛡️ Vigie →' : estAurore ? '🌌 Aurore →' : estGalerie ? '🏛️ Galerie →' : estRallye ? '🏁 Rallye →' : estPaon ? '🦚 Paon →' : estPop ? '🎈 Pop →' : estNocturne ? '🌙 Nocturne →' : estOrbite ? '🪐 Orbite →' : estRetro ? '🖥️ Rétro →' : estArcade ? '🕹️ Arcade →' : estVapeur ? '🌈 Vapeur →' : 'Choisir →'}
                             </button>
                           </div>
                         )}
