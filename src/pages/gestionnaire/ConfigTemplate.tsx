@@ -35,6 +35,7 @@ import ConfigTemplateBoulangerie        from '../studio/ConfigTemplateBoulangeri
 import ConfigTemplateCoachVie          from '../studio/ConfigTemplateCoachVie';
 import ConfigTemplatePortfolio          from './ConfigTemplatePortfolio';
 import ConfigTemplateCV                 from './ConfigTemplateCV';
+import ConfigTemplateCarte              from './ConfigTemplateCarte';
 
 const API_BASE = '/api';
 
@@ -126,6 +127,11 @@ export default function ConfigTemplate({ vendeurId, templateId, ...resetProps }:
   // ── CV Professionnel ──
   if (templateId === 'vitrine-cv') {
     return wrapper('CV Professionnel', '#1f4e79', <ConfigTemplateCV key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
+  }
+
+  // ── Carte & Présentation ──
+  if (templateId === 'vitrine-carte') {
+    return wrapper('Carte & Présentation', '#6b4f38', <ConfigTemplateCarte key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
   }
 
   // ── Agricole ──
