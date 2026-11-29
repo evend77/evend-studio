@@ -36,6 +36,7 @@ import ConfigTemplateCoachVie          from '../studio/ConfigTemplateCoachVie';
 import ConfigTemplatePortfolio          from './ConfigTemplatePortfolio';
 import ConfigTemplateCV                 from './ConfigTemplateCV';
 import ConfigTemplateCarte              from './ConfigTemplateCarte';
+import ConfigTemplateEvenementiel       from './ConfigTemplateEvenementiel';
 
 const API_BASE = '/api';
 
@@ -132,6 +133,11 @@ export default function ConfigTemplate({ vendeurId, templateId, ...resetProps }:
   // ── Carte & Présentation ──
   if (templateId === 'vitrine-carte') {
     return wrapper('Carte & Présentation', '#6b4f38', <ConfigTemplateCarte key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
+  }
+
+  // ── Événementiel ──
+  if (templateId === 'vitrine-evenementiel') {
+    return wrapper('Événementiel', '#c9a45c', <ConfigTemplateEvenementiel key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
   }
 
   // ── Agricole ──

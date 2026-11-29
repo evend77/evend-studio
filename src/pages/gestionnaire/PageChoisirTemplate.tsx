@@ -1051,15 +1051,15 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
         {
           titre: 'Présentation simple',
           templates: [
-            { id: 'vitrine-carte',        titre: 'Carte & Présentation', desc: "Restaurants, bars, hôtels. Horaires + adresse + carte. Simple et efficace.",         icone: '📍', couleur: '#f97316', disponible: true },
-            { id: 'vitrine-evenementiel', titre: 'Événementiel',         desc: 'Mariages, conférences, festivals. Compte à rebours + programme + billetterie.',       icone: '🎉', couleur: '#ec4899', disponible: true },
+            { id: 'vitrine-carte',        titre: 'Carte & Présentation', desc: "Restaurants, cafés, commerces. Carte avec prix, horaires avec badge Ouvert / Fermé, photos et plan.",         icone: '📍', couleur: '#f97316', disponible: true },
+            { id: 'vitrine-evenementiel', titre: 'Événementiel',         desc: "Conférences, galas, festivals. Compte à rebours, programme, invités, billetterie externe et plan.",       icone: '🎉', couleur: '#ec4899', disponible: true },
           ]
         },
         {
           titre: 'Portfolio & Services professionnels',
           templates: [
-            { id: 'vitrine-portfolio',        titre: 'Portfolio',               desc: 'Artistes, photographes, architectes. Galerie + bio + formulaire contact.',                                                     icone: '🖼',  couleur: '#c9a96e', disponible: true },
-            { id: 'vitrine-cv',               titre: 'CV Professionnel',        desc: 'Coachs, consultants, avocats. Services + témoignages + prise de RDV.',                                                          icone: '💼',  couleur: '#0ea5e9', disponible: true },
+            { id: 'vitrine-portfolio',        titre: 'Portfolio',               desc: "Photographes, artistes, artisans. Galerie filtrable plein écran, à propos, prestations et formulaire.",                                                     icone: '🖼',  couleur: '#c9a96e', disponible: true },
+            { id: 'vitrine-cv',               titre: 'CV Professionnel',        desc: "Votre profil professionnel : expérience, formation, compétences, réalisations, PDF et formulaire.",                                                          icone: '💼',  couleur: '#0ea5e9', disponible: true },
             { id: 'vitrine-pro-entrepreneur', titre: 'Pro Entrepreneur ⭐',     desc: 'Badge rotatif, stats animées, équipe, blog, témoignages, formulaire devis. 25$.',                                               icone: '🏗️', couleur: '#f59e0b', disponible: true, prix: '25$' },
             { id: 'vitrine-pro-tech',         titre: 'Pro Tech / SaaS ⭐',      desc: 'Ticker défilant, hero vidéo/photo, solutions, tarifs, partenaires. 25$.',                                                        icone: '💻',  couleur: '#c026d3', disponible: true, prix: '25$' },
             { id: 'vitrine-pro-sante',        titre: 'Pro Santé / Clinique ⭐', desc: 'Carte Google Maps, formulaire contact, équipe médicale, FAQ, scroll reveal. 25$.',                                              icone: '🏥',  couleur: '#1e6fa8', disponible: true, prix: '25$' },
