@@ -19,6 +19,7 @@ import PopupAnnonce                    from '../components/PopupAnnonce';   // a
 import { TEMPLATES, CATEGORIES, templatesDeCategorie } from './PageTemplates';
 import TemplateVitrine                from '../templates/TemplateVitrine';
 import TemplatePortfolio              from '../templates/TemplatePortfolio';
+import TemplateCV                     from '../templates/TemplateCV';
 import TemplateReservation            from '../templates/TemplateReservation';
 import TemplateLocationAstro          from '../templates/TemplateLocationAstro';
 import TemplateSpectacle              from '../templates/TemplateSpectacle';
@@ -2306,6 +2307,7 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
     if (templateId === 'reservation-location-astro') return <TemplateLocationAstro config={config as any} siteId={siteId} />;
     if (templateId.startsWith('reservation-'))     return <TemplateReservation config={{ ...config, sousType: templateId.replace('reservation-', '') as any }} siteId={siteId} />;
     if (templateId === 'vitrine-portfolio')        return <TemplatePortfolio config={(config as any).portfolio} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
+    if (templateId === 'vitrine-cv')               return <TemplateCV config={(config as any).cv} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
     return <TemplateVitrine config={config} />;
   };
 
