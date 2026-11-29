@@ -25,6 +25,7 @@ const COLONNES = {
   favicon_vitrine: 'favicon_vitrine',
   pwa_vitrine: 'pwa_vitrine',
   effets_vitrine: 'effets_vitrine',
+  infolettre_vitrine: 'infolettre_vitrine',
 };
 
 // Valeurs de départ (reprises de BrandingEtOptions.tsx), insérées UNE seule fois. Ensuite la BD fait foi.
@@ -33,14 +34,21 @@ const DEPART = [
   ['cacher_propulse', 'Cacher le branding', 'Retirez le badge "Propulsé par e-Vend Studio" du pied de page de votre site.', '🏷️', 'Branding', 2, false, '', 1],
   ['popup_annonce', 'Popup Annonce', 'Popup ou bannière configurable — promo, événement, fermeture. 3 formats, dates de début/fin.', '📢', 'Marketing & Promotions', 3, false, '', 2],
   ['verificateur_age', "Vérificateur d'âge", "Popup de vérification d'âge — 3 modes, écran de blocage si refus, entièrement personnalisable.", '🔞', 'Sécurité & Conformité', 5, false, '', 3],
-  ['reservation_ecole', 'Réservation — École/Cours', 'Créneaux de cours avec capacité, suivi des places en direct — Salle, Professeur, Niveau.', '📅', 'Réservations', 5, false, '', 4],
-  ['abonnement_ecole', 'Abonnement — École/Cours', "Forfaits récurrents (hebdomadaire, mensuel, annuel) — vos clients s'abonnent directement sur votre site.", '💳', 'Abonnements', 5, false, '', 5],
+  ['reservation_ecole', 'Vitrine Réservation', 'Créneaux de cours avec capacité, suivi des places en direct — Salle, Professeur, Niveau.', '📅', 'Réservations', 5, false, '', 4],
+  ['abonnement_ecole', 'Vitrine Abonnement', "Forfaits récurrents (hebdomadaire, mensuel, annuel) — vos clients s'abonnent directement sur votre site.", '💳', 'Abonnements', 5, false, '', 5],
   ['pub_sponsor', 'Espace Sponsors', "Affichez des publicités de commanditaires e-Vend sur votre site et touchez une part des revenus générés — vous gardez le contrôle : bloquez n'importe quelle pub ou sponsor en un clic.", '⭐', 'Publicité & Revenus', 0, true, 'https://www.e-vendstudio.ca/documents/guide-add-on-espace-sponsors', 6],
   ['analytique', 'Analytique', 'Suivez le trafic de votre site — visites, pages consultées, provenance géographique, appareils et sources de trafic. Respecte le consentement cookie de vos visiteurs (conforme Loi 25).', '📈', 'Statistiques', 5, false, 'https://www.e-vendstudio.ca/documents/guide-add-on-analytique', 7],
   ['chatbot', 'Chat bot', 'Un assistant virtuel sur votre site qui répond automatiquement aux questions de vos visiteurs — à partir de vos pages, produits et articles de blogue, ou de réponses que vous configurez vous-même. Sans intelligence artificielle : aucune donnée envoyée à un tiers.', '💬', 'Support & Communication', 5, false, 'https://www.e-vendstudio.ca/documents/guide-add-on-chat-bot', 8],
   ['favicon_vitrine', 'Favicon personnalisé', "La petite icône de votre site dans l'onglet du navigateur, avec une animation d'onglet pour faire revenir vos visiteurs.", '🖼️', 'Branding', 3, false, '', 9],
   ['pwa_vitrine', 'App installable (PWA)', 'Vos visiteurs installent votre site sur leur téléphone comme une vraie app : votre nom, vos couleurs et votre icône.', '📲', 'Branding', 10, false, '', 10],
   ['effets_vitrine', 'Effets de boutique', 'Décorations de saison (neige, traîneau, Halloween…), effets de vente (Vendredi noir, rubans, drapeaux…) et musique de fond sur votre site.', '🎃', 'Marketing & Promotions', 10, false, '', 11],
+  ['infolettre_vitrine', 'Infolettre', "Formulaire d'inscription au pied de page de votre site, preuve de consentement et export CSV. Les inscriptions peuvent être transmises à votre propre service de courriels (Mailchimp, Brevo, MailerLite, Amazon SES ou webhook).", '📧', 'Marketing & Promotions', 5, false, '', 12],
+];
+
+// Noms changés après le premier remplissage : [code, ancien nom, nouveau nom]. Un nom déjà différent n'est pas touché.
+const RENOMMAGES = [
+  ['reservation_ecole', 'Réservation — École/Cours', 'Vitrine Réservation'],
+  ['abonnement_ecole', 'Abonnement — École/Cours', 'Vitrine Abonnement'],
 ];
 
 let _pret = null;
@@ -64,11 +72,15 @@ function pret() {
       await pool.query(`ALTER TABLE options_gestionnaire
         ADD COLUMN IF NOT EXISTS favicon_vitrine BOOLEAN NOT NULL DEFAULT false,
         ADD COLUMN IF NOT EXISTS pwa_vitrine BOOLEAN NOT NULL DEFAULT false,
-        ADD COLUMN IF NOT EXISTS effets_vitrine BOOLEAN NOT NULL DEFAULT false`);
+        ADD COLUMN IF NOT EXISTS effets_vitrine BOOLEAN NOT NULL DEFAULT false,
+        ADD COLUMN IF NOT EXISTS infolettre_vitrine BOOLEAN NOT NULL DEFAULT false`);
       for (const a of DEPART) {
         await pool.query(
           `INSERT INTO vitrines_addons (code, nom, description, emoji, categorie, prix_ht, revenu_partage, guide_url, ordre)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (code) DO NOTHING`, a);
+      }
+      for (const [code, ancien, nouveau] of RENOMMAGES) {
+        await pool.query('UPDATE vitrines_addons SET nom = $3 WHERE code = $1 AND nom = $2', [code, ancien, nouveau]);
       }
     })().catch((e) => { _pret = null; throw e; });
   }

@@ -3,12 +3,13 @@
 // L'allure des premiers sites de la fin des années 90 : bandeau défilant, menu à
 // gauche aux liens bleus soulignés, fenêtres en relief, compteur de visiteurs,
 // bandes « en construction ». Adapté au téléphone (menu hamburger).
-// Add-ons branchés ici : Contact (« livre d'or »), Pub sponsor, « Cacher Propulsé par ».
+// Add-ons branchés ici : Contact (« livre d'or »), Pub sponsor, « Cacher Propulsé par », Infolettre.
 
 import { useEffect, useState } from 'react';
 import AddonContact from '../addons/contact/AddonContact';
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
-import { completer, lienWeb, pex, texteSur, useCacherBadge, useLargeur } from './communVitrine';
+import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
+import { completer, lienWeb, pex, texteSur, useCacherBadge, useLargeur, voile } from './communVitrine';
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
 
@@ -339,6 +340,12 @@ export default function TemplateRetro({ config: partiel, vendeurId, pubActive, i
         )}
 
         <footer style={{ textAlign: 'center', padding: '22px 6px', fontSize: 14, color: surFond }}>
+          {!!vendeurId && (
+            <div style={{ maxWidth: 900, margin: '0 auto', textAlign: 'left' }}>
+              <BoutiqueInfolettre gestionnaireId={vendeurId} couleur={'#ffd500'}
+                theme={{ titre: surFond, doux: surFond, bord: voile(surFond, '55'), champFond: '#ffffff', champBord: '#808080', champTexte: '#000000', boutonTexte: '#111111', erreur: surFond }} />
+            </div>
+          )}
           {sec.compteur && (
             <p style={{ margin: '0 0 12px' }}>
               Visiteurs :{' '}

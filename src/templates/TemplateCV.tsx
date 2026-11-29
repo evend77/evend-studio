@@ -3,11 +3,12 @@
 // Profil à la manière d'un réseau professionnel : bannière, photo, parcours,
 // formation, compétences, langues, réalisations, recommandations et contact.
 // Version imprimable / PDF intégrée.
-// Add-ons branchés ici : Contact, Pub sponsor, « Cacher Propulsé par ».
+// Add-ons branchés ici : Contact, Pub sponsor, « Cacher Propulsé par », Infolettre.
 
 import { useEffect, useState } from 'react';
 import AddonContact from '../addons/contact/AddonContact';
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
+import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
 import { completer, lienReseau, lienWeb, pex, texteSur, useCacherBadge, useLargeur, voile } from './communVitrine';
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
@@ -399,6 +400,12 @@ export default function TemplateCV({ config: partiel, vendeurId, pubActive, isPr
       </div>
 
       <footer className="cv-hors-impression" style={{ borderTop: `1px solid ${trait}`, padding: '26px 18px', textAlign: 'center', fontSize: 12, color: doux }}>
+        {!!vendeurId && (
+          <div style={{ maxWidth: 900, margin: '0 auto', textAlign: 'left' }}>
+            <BoutiqueInfolettre gestionnaireId={vendeurId} couleur={accent}
+              theme={{ titre: texte, doux, bord: trait, champFond: voile(texte, '0d'), champBord: voile(texte, '40'), champTexte: texte, boutonTexte: texteSur(accent) }} />
+          </div>
+        )}
         <p style={{ margin: 0 }}>© {new Date().getFullYear()} {c.nom}</p>
         {!cacherBadge && <p style={{ margin: '8px 0 0' }}>Propulsé par <span style={{ color: accent, fontWeight: 600 }}>e-Vend Studio</span></p>}
       </footer>

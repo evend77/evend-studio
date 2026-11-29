@@ -1,8 +1,14 @@
 // src/templates/TemplateVitrineProEntrepreneur.tsx
 // e-Vend Studio — Template PREMIUM 25$ — Vitrine Pro Entrepreneur
 // Inspiré design Wix Constructuro — 100% original
+// Contenu enregistré dans config.proEntrepreneur du site (les anciens sites « à plat » sont encore lus).
+// Add-ons branchés ici : Contact (soumission), Infolettre, Pub sponsor, « Cacher Propulsé par ».
 
 import { useState, useEffect, useRef } from 'react';
+import AddonContact from '../addons/contact/AddonContact';
+import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
+import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
+import { completer, lienReseau, texteSur, useCacherBadge, useLargeur, voile } from './communVitrine';
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
 
@@ -53,6 +59,7 @@ export interface ConfigVitrineProEntrepreneur {
 
   // Hero
   heroPhoto:           string;
+  heroSurtitre:        string;
   heroTitre:           string;
   heroSousTitre:       string;
   heroBouton1Texte:    string;
@@ -81,14 +88,17 @@ export interface ConfigVitrineProEntrepreneur {
   services:            Service[];
 
   // Équipe
+  equipeSousTitre:     string;
   equipeTitre:         string;
   equipe:              MembreEquipe[];
 
   // Témoignages
+  temoignagesSousTitre: string;
   temoignagesTitre:    string;
   temoignages:         Temoignage[];
 
   // Blog
+  blogSousTitre:       string;
   blogTitre:           string;
   articles:            ArticleBlog[];
 
@@ -126,6 +136,7 @@ export const CONFIG_VITRINE_PRO_ENTREPRENEUR_DEFAUT: ConfigVitrineProEntrepreneu
   police:            'moderne',
 
   heroPhoto:         'https://images.pexels.com/photos/1105766/pexels-photo-1105766.jpeg?auto=compress&cs=tinysrgb&w=1600',
+  heroSurtitre:      'BÂTIR L\'EXCELLENCE',
   heroTitre:         'Construire Votre\nVision avec\nPrécision',
   heroSousTitre:     'Chez BuildPro, nous créons des structures innovantes, durables et adaptées à vos besoins. Bâtissons l\'avenir ensemble.',
   heroBouton1Texte:  'Nos services',
@@ -162,6 +173,7 @@ export const CONFIG_VITRINE_PRO_ENTREPRENEUR_DEFAUT: ConfigVitrineProEntrepreneu
     { titre: 'Construction industrielle', description: 'Des structures industrielles durables et efficaces pour soutenir vos grandes opérations.', photo: 'https://images.pexels.com/photos/1216589/pexels-photo-1216589.jpeg?auto=compress&cs=tinysrgb&w=600', icone: '🏭' },
   ],
 
+  equipeSousTitre: 'NOTRE ÉQUIPE',
   equipeTitre: 'Notre équipe d\'experts',
   equipe: [
     { nom: 'Jean-François Laporte', role: 'Directeur général',      photo: 'https://images.pexels.com/photos/2379005/pexels-photo-2379005.jpeg?auto=compress&cs=tinysrgb&w=400' },
@@ -170,6 +182,7 @@ export const CONFIG_VITRINE_PRO_ENTREPRENEUR_DEFAUT: ConfigVitrineProEntrepreneu
     { nom: 'Sophie Tremblay',       role: 'Architecte principale',  photo: 'https://images.pexels.com/photos/3775087/pexels-photo-3775087.jpeg?auto=compress&cs=tinysrgb&w=400' },
   ],
 
+  temoignagesSousTitre: 'VRAIES HISTOIRES, VRAIE SATISFACTION',
   temoignagesTitre: 'Ce que disent nos clients',
   temoignages: [
     { nom: 'Martin Gagnon',     note: 5, texte: 'BuildPro a transformé notre vision en réalité. Travail impeccable, délais respectés et équipe professionnelle du début à la fin.', photo: 'https://images.pexels.com/photos/1222271/pexels-photo-1222271.jpeg?auto=compress&cs=tinysrgb&w=200' },
@@ -177,6 +190,7 @@ export const CONFIG_VITRINE_PRO_ENTREPRENEUR_DEFAUT: ConfigVitrineProEntrepreneu
     { nom: 'Robert Lefebvre',   note: 5, texte: 'Construction de notre entrepôt livrée en avance sur le calendrier. Qualité irréprochable et budget respecté.', photo: 'https://images.pexels.com/photos/2379004/pexels-photo-2379004.jpeg?auto=compress&cs=tinysrgb&w=200' },
   ],
 
+  blogSousTitre: 'CONSEILS D\'EXPERTS',
   blogTitre: 'Nos dernières actualités',
   articles: [
     { titre: '5 pratiques durables pour une construction écologique', extrait: 'La construction verte représente l\'avenir. Voici comment intégrer des matériaux durables dans vos projets...', photo: 'https://images.pexels.com/photos/1396122/pexels-photo-1396122.jpeg?auto=compress&cs=tinysrgb&w=600', categorie: 'Conseils construction', date: '2026-05-15' },
@@ -203,6 +217,20 @@ export const CONFIG_VITRINE_PRO_ENTREPRENEUR_DEFAUT: ConfigVitrineProEntrepreneu
 };
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
+
+export const completerProEntrepreneur = (c: any): ConfigVitrineProEntrepreneur => completer(CONFIG_VITRINE_PRO_ENTREPRENEUR_DEFAUT, c);
+
+// config.proEntrepreneur ; sinon l'ancien enregistrement à la racine de sites.config (reconnu à ses champs propres)
+export function lireConfigProEntrepreneur(config: any) {
+  if (config?.proEntrepreneur) return config.proEntrepreneur;
+  return typeof config?.heroTitre === 'string' && typeof config?.badgeTexte === 'string' && Array.isArray(config?.services) ? config : undefined;
+}
+
+// « AAAA-MM-JJ » lu en heure locale (new Date('2026-05-15') affichait le 14 au Québec)
+function dateLisible(d: string) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || '');
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('fr-CA', { year: 'numeric', month: 'long', day: 'numeric' }) : (d || '');
+}
 
 function getPolice(p: string) {
   if (p === 'classique') return "'Playfair Display', Georgia, serif";
@@ -337,12 +365,13 @@ function SectionTemoignages({ config, cp, cs }: { config: ConfigVitrineProEntrep
   const [actif, setActif] = useState(0);
 
   useEffect(() => {
+    if (config.temoignages.length < 2) return;
     const t = setInterval(() => setActif(prev => (prev + 1) % config.temoignages.length), 5000);
     return () => clearInterval(t);
   }, [config.temoignages.length]);
 
-  const t = config.temoignages[actif];
-  if (!t) return null;
+  if (!config.temoignages.length) return null;
+  const courant = actif % config.temoignages.length;
 
   return (
     <div style={{ background: cp, padding: '72px 24px', textAlign: 'center', position: 'relative', overflow: 'hidden' }}>
@@ -350,21 +379,21 @@ function SectionTemoignages({ config, cp, cs }: { config: ConfigVitrineProEntrep
 
       <div style={{ maxWidth: 860, margin: '0 auto' }}>
         <p style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.2em', textTransform: 'uppercase', color: cs + 'aa', marginBottom: 12 }}>
-          VRAIS HISTOIRES, VRAIE SATISFACTION
+          {config.temoignagesSousTitre}
         </p>
         <h2 style={{ fontSize: 'clamp(22px, 4vw, 36px)', fontWeight: 800, color: cs, marginBottom: 48 }}>{config.temoignagesTitre}</h2>
 
         <div style={{ display: 'flex', gap: 20, justifyContent: 'center', flexWrap: 'wrap' }}>
           {config.temoignages.map((tem, i) => (
             <div key={i} onClick={() => setActif(i)}
-              style={{ flex: '1 1 240px', maxWidth: 320, background: '#fff', borderRadius: 16, padding: '32px 24px', textAlign: 'center', cursor: 'pointer', transition: 'all 0.3s', transform: i === actif ? 'scale(1.03)' : 'scale(0.97)', opacity: i === actif ? 1 : 0.7, boxShadow: i === actif ? `0 20px 48px rgba(0,0,0,0.25)` : '0 4px 12px rgba(0,0,0,0.1)' }}>
+              style={{ flex: '1 1 240px', maxWidth: 320, background: '#fff', borderRadius: 16, padding: '32px 24px', textAlign: 'center', cursor: 'pointer', transition: 'all 0.3s', transform: i === courant ? 'scale(1.03)' : 'scale(0.97)', opacity: i === courant ? 1 : 0.7, boxShadow: i === courant ? `0 20px 48px rgba(0,0,0,0.25)` : '0 4px 12px rgba(0,0,0,0.1)' }}>
               {/* Citation */}
               <div style={{ width: 48, height: 48, borderRadius: '50%', background: cp + '20', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '-52px auto 16px', border: `3px solid #fff` }}>
                 <span style={{ fontSize: 22, color: cs }}>❝</span>
               </div>
               {/* Étoiles */}
               <div style={{ display: 'flex', justifyContent: 'center', gap: 3, marginBottom: 12 }}>
-                {Array.from({ length: tem.note }).map((_, j) => <span key={j} style={{ color: cp, fontSize: 16 }}>★</span>)}
+                {Array.from({ length: Math.max(0, Math.min(5, Math.round(Number(tem.note)) || 0)) }).map((_, j) => <span key={j} style={{ color: cp, fontSize: 16 }}>★</span>)}
               </div>
               <p style={{ fontSize: 14, color: '#555', lineHeight: 1.7, marginBottom: 20 }}>{tem.texte}</p>
               {/* Auteur */}
@@ -381,7 +410,7 @@ function SectionTemoignages({ config, cp, cs }: { config: ConfigVitrineProEntrep
         {/* Dots */}
         <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 32 }}>
           {config.temoignages.map((_, i) => (
-            <div key={i} onClick={() => setActif(i)} style={{ width: i === actif ? 24 : 8, height: 8, borderRadius: 4, background: i === actif ? cs : cs + '40', cursor: 'pointer', transition: 'all 0.3s' }} />
+            <div key={i} onClick={() => setActif(i)} style={{ width: i === courant ? 24 : 8, height: 8, borderRadius: 4, background: i === courant ? cs : cs + '40', cursor: 'pointer', transition: 'all 0.3s' }} />
           ))}
         </div>
       </div>
@@ -395,44 +424,41 @@ interface Props {
   config?: Partial<ConfigVitrineProEntrepreneur>;
   siteId?: number;
   vendeurId?: number;
+  pubActive?: boolean;
+  isPreview?: boolean;
 }
 
-export default function TemplateVitrineProEntrepreneur({ config: configProp }: Props) {
-  const config = { ...CONFIG_VITRINE_PRO_ENTREPRENEUR_DEFAUT, ...configProp };
+export default function TemplateVitrineProEntrepreneur({ config: configProp, vendeurId, pubActive, isPreview }: Props) {
+  const config = completerProEntrepreneur(configProp);
   const cp = config.couleurPrincipale;
   const cs = config.couleurSecondaire;
   const ca = config.couleurAccent;
   const police = getPolice(config.police);
   const [menuOuvert, setMenuOuvert] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
-  const [devisNom, setDevisNom] = useState('');
-  const [devisEmail, setDevisEmail] = useState('');
-  const [devisService, setDevisService] = useState('');
-  const [devisEnvoye, setDevisEnvoye] = useState(false);
+  // Largeur du conteneur : l'aperçu « téléphone » de l'éditeur se comporte comme un vrai téléphone
+  const { racine, largeur } = useLargeur();
+  const isMobile = largeur < 768;
+  const menuReduit = largeur < 980;
+  const cacherBadge = useCacherBadge(vendeurId);
+  const initiale = (config.nomEntreprise.trim()[0] || '').toUpperCase();
 
-  useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth < 768);
-    check();
-    window.addEventListener('resize', check);
-    return () => window.removeEventListener('resize', check);
-  }, []);
-
-  const scrollTo = (id: string) => { document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }); setMenuOuvert(false); };
+  const scrollTo = (id: string) => { racine.current?.querySelector(`#${id}`)?.scrollIntoView({ behavior: 'smooth' }); setMenuOuvert(false); };
 
   const navItems = [
     config.lienAbout    && { label: 'À propos',  id: 'apropos'  },
-    config.lienServices && { label: 'Services',  id: 'services' },
-    config.lienEquipe   && { label: 'Équipe',    id: 'equipe'   },
-    config.lienBlog     && { label: 'Blog',      id: 'blog'     },
+    config.lienServices && config.services.length > 0 && { label: 'Services',  id: 'services' },
+    config.lienEquipe   && config.equipe.length > 0   && { label: 'Équipe',    id: 'equipe'   },
+    config.lienBlog     && config.articles.length > 0 && { label: 'Blog',      id: 'blog'     },
     config.lienContact  && { label: 'Contact',   id: 'contact'  },
   ].filter(Boolean) as { label: string; id: string }[];
 
   return (
-    <div style={{ fontFamily: police, color: cs, overflowX: 'hidden' }}>
+    <div ref={racine} className="vpe" style={{ fontFamily: police, color: cs, overflowX: isPreview ? 'clip' : 'hidden' }}>
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Playfair+Display:wght@400;700;800&family=Oswald:wght@400;600;700&display=swap" />
       <style>{`
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        img { display: block; }
+        :where(.vpe) *, :where(.vpe) { box-sizing: border-box; margin: 0; padding: 0; }
+        :where(.vpe) img { display: block; }
+        .vpe section[id] { scroll-margin-top: 68px; }
         @keyframes fadeUp { from { opacity:0; transform:translateY(30px); } to { opacity:1; transform:translateY(0); } }
         @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
         .nav-link:hover { color: ${cp} !important; }
@@ -444,24 +470,23 @@ export default function TemplateVitrineProEntrepreneur({ config: configProp }: P
         .hero-text-2 { animation: fadeUp 0.9s ease 0.2s both; }
         .hero-text-3 { animation: fadeUp 0.9s ease 0.4s both; }
         .badge-wrap { animation: fadeIn 1.2s ease 0.6s both; }
-        input::placeholder, textarea::placeholder { color: rgba(255,255,255,0.5); }
         ::-webkit-scrollbar { width: 5px; } ::-webkit-scrollbar-thumb { background: ${cp}; border-radius: 3px; }
       `}</style>
 
       {/* ── NAVBAR ──────────────────────────────────────────────────────────── */}
-      <nav style={{ position: 'fixed', top: 0, width: '100%', zIndex: 100, background: cs + 'f0', backdropFilter: 'blur(10px)', borderBottom: `1px solid rgba(255,255,255,0.08)` }}>
-        <div style={{ maxWidth: 1280, margin: '0 auto', padding: '0 24px', height: 68, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <nav style={{ position: isPreview ? 'sticky' : 'fixed', top: 0, width: '100%', zIndex: 100, background: cs + 'f0', backdropFilter: 'blur(10px)', borderBottom: `1px solid rgba(255,255,255,0.08)` }}>
+        <div style={{ maxWidth: 1280, margin: '0 auto', padding: isMobile ? '0 14px' : '0 24px', height: 68, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
           {/* Logo */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
             {config.logoUrl
-              ? <img src={config.logoUrl} alt="logo" style={{ height: 40, objectFit: 'contain' }} />
-              : <div style={{ width: 40, height: 40, borderRadius: 8, background: cp, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: 18, color: cs }}>B</div>
+              ? <img src={config.logoUrl} alt={config.nomEntreprise} style={{ height: 40, objectFit: 'contain' }} />
+              : <div style={{ width: 40, height: 40, flexShrink: 0, borderRadius: 8, background: cp, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: 18, color: cs }}>{initiale}</div>
             }
-            <span style={{ fontWeight: 800, fontSize: 18, color: ca }}>{config.nomEntreprise}</span>
+            <span style={{ fontWeight: 800, fontSize: isMobile ? 16 : 18, color: ca, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{config.nomEntreprise}</span>
           </div>
 
           {/* Nav links desktop */}
-          {!isMobile && (
+          {!menuReduit && (
             <div style={{ display: 'flex', gap: 32 }}>
               {navItems.map(item => (
                 <span key={item.id} className="nav-link" onClick={() => scrollTo(item.id)}
@@ -472,13 +497,13 @@ export default function TemplateVitrineProEntrepreneur({ config: configProp }: P
             </div>
           )}
 
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-            <button onClick={() => scrollTo('contact')}
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexShrink: 0 }}>
+            {largeur >= 480 && <button onClick={() => scrollTo('contact')}
               style={{ background: cp, color: cs, border: 'none', borderRadius: 6, padding: '10px 22px', fontWeight: 800, fontSize: 13, cursor: 'pointer', letterSpacing: '0.03em' }}>
               {config.heroBouton2Texte}
-            </button>
-            {isMobile && (
-              <button onClick={() => setMenuOuvert(!menuOuvert)} style={{ background: 'none', border: 'none', color: ca, fontSize: 22, cursor: 'pointer' }}>
+            </button>}
+            {menuReduit && (
+              <button onClick={() => setMenuOuvert(!menuOuvert)} aria-label={menuOuvert ? 'Fermer le menu' : 'Ouvrir le menu'} aria-expanded={menuOuvert} style={{ background: 'none', border: 'none', color: ca, fontSize: 24, width: 44, height: 44, cursor: 'pointer' }}>
                 {menuOuvert ? '✕' : '☰'}
               </button>
             )}
@@ -486,7 +511,7 @@ export default function TemplateVitrineProEntrepreneur({ config: configProp }: P
         </div>
 
         {/* Mobile menu */}
-        {isMobile && menuOuvert && (
+        {menuReduit && menuOuvert && (
           <div style={{ background: cs, padding: '16px 24px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
             {navItems.map(item => (
               <div key={item.id} onClick={() => scrollTo(item.id)} style={{ padding: '12px 0', color: ca, fontWeight: 600, fontSize: 15, cursor: 'pointer', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
@@ -498,7 +523,7 @@ export default function TemplateVitrineProEntrepreneur({ config: configProp }: P
       </nav>
 
       {/* ── HERO ────────────────────────────────────────────────────────────── */}
-      <section style={{ position: 'relative', minHeight: '100vh', display: 'flex', alignItems: 'center', paddingTop: 68 }}>
+      <section style={{ position: 'relative', minHeight: isPreview ? 600 : '100vh', display: 'flex', alignItems: 'center', paddingTop: isPreview ? 0 : 68 }}>
         {/* Photo fond */}
         <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${config.heroPhoto})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />
         {/* Overlay gradient */}
@@ -508,16 +533,16 @@ export default function TemplateVitrineProEntrepreneur({ config: configProp }: P
           {/* Texte */}
           <div style={{ maxWidth: 580 }}>
             <p className="hero-text" style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.22em', textTransform: 'uppercase', color: cp, marginBottom: 16 }}>
-              BÂTIR L'EXCELLENCE
+              {config.heroSurtitre}
             </p>
             <h1 className="hero-text-2" style={{ fontSize: `clamp(32px, 5.5vw, 72px)`, fontWeight: 900, color: ca, lineHeight: 1.05, marginBottom: 20, whiteSpace: 'pre-line' }}>
-              {config.heroTitre}
+              {config.heroTitre.replace(/\\n/g, '\n')}
             </h1>
             <p className="hero-text-3" style={{ fontSize: `clamp(14px, 1.8vw, 18px)`, color: 'rgba(255,255,255,0.72)', lineHeight: 1.7, marginBottom: 36, maxWidth: 460 }}>
               {config.heroSousTitre}
             </p>
             <div className="hero-text-3" style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-              <button onClick={() => scrollTo('services')}
+              <button onClick={() => scrollTo(config.services.length ? 'services' : 'contact')}
                 style={{ background: cp, color: cs, border: 'none', borderRadius: 6, padding: '14px 32px', fontWeight: 800, fontSize: 15, cursor: 'pointer', letterSpacing: '0.02em' }}>
                 {config.heroBouton1Texte}
               </button>
@@ -544,12 +569,12 @@ export default function TemplateVitrineProEntrepreneur({ config: configProp }: P
       </section>
 
       {/* ── STATS ───────────────────────────────────────────────────────────── */}
-      <SectionStats config={config} cp={cp} />
+      {config.stats.length > 0 && <SectionStats config={config} cp={cp} />}
 
       {/* ── À PROPOS ────────────────────────────────────────────────────────── */}
       <section id="apropos" style={{ maxWidth: 1280, margin: '0 auto', padding: isMobile ? '64px 24px' : '96px 64px', display: 'flex', gap: 64, alignItems: 'center', flexWrap: 'wrap' }}>
         {/* Grille photos asymétrique */}
-        <div style={{ flex: '1 1 400px', display: 'grid', gridTemplateColumns: '1fr 1fr', gridTemplateRows: '240px 180px', gap: 12, maxWidth: 520 }}>
+        <div style={{ position: 'relative', flex: isMobile ? '1 1 100%' : '1 1 400px', display: 'grid', gridTemplateColumns: '1fr 1fr', gridTemplateRows: '240px 180px', gap: 12, maxWidth: 520 }}>
           {config.aproposPhotos[0] && (
             <div style={{ gridRow: '1 / 3', borderRadius: 12, overflow: 'hidden' }}>
               <img src={config.aproposPhotos[0]} alt="à propos" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
@@ -566,14 +591,14 @@ export default function TemplateVitrineProEntrepreneur({ config: configProp }: P
             </div>
           )}
           {/* Badge clients */}
-          <div style={{ position: 'absolute', bottom: -10, left: -10, background: cp, borderRadius: 12, padding: '14px 20px', boxShadow: '0 8px 24px rgba(0,0,0,0.2)', display: 'inline-block' }}>
+          {config.aproposNbClients.trim() && <div style={{ position: 'absolute', bottom: -10, left: -10, background: cp, borderRadius: 12, padding: '14px 20px', boxShadow: '0 8px 24px rgba(0,0,0,0.2)', display: 'inline-block' }}>
             <p style={{ fontSize: 22, fontWeight: 900, color: cs, margin: 0 }}>{config.aproposNbClients.split(' ')[0]}</p>
             <p style={{ fontSize: 11, color: cs, margin: 0, fontWeight: 700 }}>{config.aproposNbClients.split(' ').slice(1).join(' ')}</p>
-          </div>
+          </div>}
         </div>
 
         {/* Texte */}
-        <div style={{ flex: '1 1 340px' }}>
+        <div style={{ flex: isMobile ? '1 1 100%' : '1 1 340px' }}>
           <p style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.2em', textTransform: 'uppercase', color: cp, marginBottom: 12 }}>
             {config.aproposSousTitre}
           </p>
@@ -581,7 +606,7 @@ export default function TemplateVitrineProEntrepreneur({ config: configProp }: P
             {config.aproposTitre}
           </h2>
           <p style={{ fontSize: 15, color: '#555', lineHeight: 1.8, marginBottom: 28 }}>{config.aproposTexte}</p>
-          <button onClick={() => scrollTo('services')}
+          <button onClick={() => scrollTo(config.services.length ? 'services' : 'contact')}
             style={{ background: cp, color: cs, border: 'none', borderRadius: 6, padding: '12px 28px', fontWeight: 800, fontSize: 14, cursor: 'pointer' }}>
             En savoir plus →
           </button>
@@ -589,6 +614,7 @@ export default function TemplateVitrineProEntrepreneur({ config: configProp }: P
       </section>
 
       {/* ── SERVICES ────────────────────────────────────────────────────────── */}
+      {config.services.length > 0 && (
       <section id="services" style={{ background: '#f9fafb', padding: isMobile ? '64px 24px' : '96px 64px' }}>
         <div style={{ maxWidth: 1280, margin: '0 auto' }}>
           <div style={{ textAlign: 'center', marginBottom: 56 }}>
@@ -599,7 +625,7 @@ export default function TemplateVitrineProEntrepreneur({ config: configProp }: P
             {config.services.map((s, i) => (
               <div key={i} className="service-card" style={{ borderRadius: 14, overflow: 'hidden', boxShadow: '0 4px 20px rgba(0,0,0,0.08)', background: '#fff', cursor: 'pointer' }}>
                 <div style={{ position: 'relative', height: 220, overflow: 'hidden' }}>
-                  <img src={s.photo} alt={s.titre} style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.4s' }} onError={e => { (e.target as HTMLImageElement).style.background = '#f3f4f6'; }} />
+                  {s.photo && <img src={s.photo} alt={s.titre} style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.4s' }} onError={e => { (e.target as HTMLImageElement).style.background = '#f3f4f6'; }} />}
                   <div className="service-overlay" style={{ position: 'absolute', inset: 0, background: `${cp}cc`, opacity: 0, transition: 'opacity 0.3s', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <span style={{ fontSize: 40 }}>{s.icone}</span>
                   </div>
@@ -617,20 +643,22 @@ export default function TemplateVitrineProEntrepreneur({ config: configProp }: P
           </div>
         </div>
       </section>
+      )}
 
       {/* ── ÉQUIPE ──────────────────────────────────────────────────────────── */}
+      {config.equipe.length > 0 && (
       <section id="equipe" style={{ background: cs, padding: isMobile ? '64px 24px' : '96px 64px' }}>
         <div style={{ maxWidth: 1280, margin: '0 auto' }}>
           <div style={{ textAlign: 'center', marginBottom: 56 }}>
-            <p style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.2em', textTransform: 'uppercase', color: cp, marginBottom: 12 }}>NOTRE ÉQUIPE</p>
+            <p style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.2em', textTransform: 'uppercase', color: cp, marginBottom: 12 }}>{config.equipeSousTitre}</p>
             <h2 style={{ fontSize: `clamp(24px, 3.5vw, 40px)`, fontWeight: 800, color: ca }}>{config.equipeTitre}</h2>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isMobile ? '48%' : '220px'}, 1fr))`, gap: 20 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isMobile ? '140px' : '220px'}, 1fr))`, gap: 20 }}>
             {config.equipe.map((m, i) => (
               <div key={i} className="membre-card" style={{ borderRadius: 14, overflow: 'hidden', border: '1px solid rgba(255,255,255,0.1)' }}>
                 <div style={{ position: 'relative', paddingBottom: 8 }}>
                   <div style={{ height: isMobile ? 200 : 260, overflow: 'hidden' }}>
-                    <img src={m.photo} alt={m.nom} style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.4s', objectPosition: 'top' }} onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+                    {m.photo && <img src={m.photo} alt={m.nom} style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.4s', objectPosition: 'top' }} onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }} />}
                   </div>
                   <div style={{ position: 'absolute', top: 12, left: 12 }}>
                     <span style={{ background: cp, color: cs, fontSize: 10, fontWeight: 800, padding: '3px 10px', borderRadius: 20 }}>{m.role}</span>
@@ -644,34 +672,37 @@ export default function TemplateVitrineProEntrepreneur({ config: configProp }: P
           </div>
         </div>
       </section>
+      )}
 
       {/* ── TÉMOIGNAGES ─────────────────────────────────────────────────────── */}
       <SectionTemoignages config={config} cp={cp} cs={cs} />
 
       {/* ── BLOG ────────────────────────────────────────────────────────────── */}
+      {config.articles.length > 0 && (
       <section id="blog" style={{ background: '#f9fafb', padding: isMobile ? '64px 24px' : '96px 64px' }}>
         <div style={{ maxWidth: 1280, margin: '0 auto' }}>
           <div style={{ textAlign: 'center', marginBottom: 56 }}>
-            <p style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.2em', textTransform: 'uppercase', color: cp, marginBottom: 12 }}>CONSEILS D'EXPERTS</p>
+            <p style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.2em', textTransform: 'uppercase', color: cp, marginBottom: 12 }}>{config.blogSousTitre}</p>
             <h2 style={{ fontSize: `clamp(24px, 3.5vw, 40px)`, fontWeight: 800, color: cs }}>{config.blogTitre}</h2>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isMobile ? '100%' : '320px'}, 1fr))`, gap: 24 }}>
             {config.articles.map((a, i) => (
-              <article key={i} className="article-card" style={{ borderRadius: 14, overflow: 'hidden', background: '#fff', boxShadow: '0 4px 16px rgba(0,0,0,0.06)', transition: 'all 0.3s', cursor: 'pointer' }}>
+              <article key={i} className="article-card" style={{ borderRadius: 14, overflow: 'hidden', background: '#fff', boxShadow: '0 4px 16px rgba(0,0,0,0.06)', transition: 'all 0.3s' }}>
                 <div style={{ height: 200, overflow: 'hidden' }}>
-                  <img src={a.photo} alt={a.titre} style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+                  {a.photo && <img src={a.photo} alt={a.titre} style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }} />}
                 </div>
                 <div style={{ padding: '20px' }}>
                   <span style={{ display: 'inline-block', background: cp + '20', color: cs, fontSize: 11, fontWeight: 700, padding: '4px 12px', borderRadius: 20, marginBottom: 12, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{a.categorie}</span>
                   <h3 style={{ fontSize: 16, fontWeight: 800, color: cs, lineHeight: 1.4, marginBottom: 10 }}>{a.titre}</h3>
-                  <p style={{ fontSize: 13, color: '#666', lineHeight: 1.7 }}>{a.extrait.slice(0, 120)}...</p>
-                  <p style={{ fontSize: 11, color: '#aaa', marginTop: 12 }}>{new Date(a.date).toLocaleDateString('fr-CA', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+                  <p style={{ fontSize: 13, color: '#666', lineHeight: 1.7 }}>{a.extrait.length > 120 ? `${a.extrait.slice(0, 120).trimEnd()}…` : a.extrait}</p>
+                  <p style={{ fontSize: 11, color: '#aaa', marginTop: 12 }}>{dateLisible(a.date)}</p>
                 </div>
               </article>
             ))}
           </div>
         </div>
       </section>
+      )}
 
       {/* ── FORMULAIRE DEVIS ────────────────────────────────────────────────── */}
       <section id="contact" style={{ position: 'relative', padding: isMobile ? '64px 24px' : '96px 64px', textAlign: 'center' }}>
@@ -682,30 +713,37 @@ export default function TemplateVitrineProEntrepreneur({ config: configProp }: P
           <p style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.2em', textTransform: 'uppercase', color: cs + 'cc', marginBottom: 12 }}>{config.devisTitre}</p>
           <h2 style={{ fontSize: `clamp(26px, 4vw, 48px)`, fontWeight: 900, color: cs, marginBottom: 48 }}>{config.devisSousTitre}</h2>
 
-          {devisEnvoye ? (
-            <div style={{ background: 'rgba(255,255,255,0.95)', borderRadius: 14, padding: '40px 24px', maxWidth: 500, margin: '0 auto' }}>
-              <p style={{ fontSize: 36, marginBottom: 12 }}>✅</p>
-              <h3 style={{ fontWeight: 800, color: cs, fontSize: 20, marginBottom: 8 }}>Demande envoyée!</h3>
-              <p style={{ color: '#555', fontSize: 14 }}>Nous vous contacterons dans les 24 heures.</p>
-            </div>
-          ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(${isMobile ? '100%' : '200px'}, 1fr))`, gap: 14, maxWidth: 900, margin: '0 auto 16px' }}>
-              {[
-                { placeholder: 'Prénom *', value: devisNom, onChange: setDevisNom, type: 'text' },
-                { placeholder: 'Courriel *', value: devisEmail, onChange: setDevisEmail, type: 'email' },
-                { placeholder: 'Type de service', value: devisService, onChange: setDevisService, type: 'text' },
-              ].map(({ placeholder, value, onChange, type }, i) => (
-                <input key={i} type={type} placeholder={placeholder} value={value} onChange={e => onChange(e.target.value)}
-                  style={{ padding: '14px 18px', background: 'rgba(255,255,255,0.15)', border: '1.5px solid rgba(255,255,255,0.4)', borderRadius: 8, color: cs, fontSize: 14, outline: 'none', backdropFilter: 'blur(4px)', fontFamily: police }} />
-              ))}
-              <button onClick={() => { if (!devisNom || !devisEmail) { alert('Remplissez votre nom et courriel.'); return; } setDevisEnvoye(true); }}
-                style={{ padding: '14px 28px', background: cs, color: cp, border: 'none', borderRadius: 8, fontWeight: 900, fontSize: 14, cursor: 'pointer', letterSpacing: '0.04em', fontFamily: police }}>
-                Envoyer →
-              </button>
-            </div>
-          )}
+          <div style={{ maxWidth: 640, margin: '0 auto', textAlign: 'left', background: '#fff', borderRadius: 14, overflow: 'hidden' }}>
+            <AddonContact
+              isMobile={isMobile}
+              theme={{ primary: cs, bg: '#ffffff', text: '#111827', textDim: '#4b5563', border: '#d1d5db', fontTitre: police, fontTexte: police }}
+              data={{
+                titre: 'Votre projet',
+                champs: [
+                  { id: 'nom', type: 'text', label: 'Nom', requis: true },
+                  { id: 'email', type: 'email', label: 'Courriel', requis: true },
+                  { id: 'telephone', type: 'tel', label: 'Téléphone' },
+                  { id: 'service', type: 'select', label: 'Type de service', options: [...config.services.map(x => x.titre).filter(Boolean), 'Autre'] },
+                  { id: 'message', type: 'textarea', label: 'Message', requis: true, largeurPleine: true },
+                ],
+                boutonTexte: 'Envoyer →',
+                messageSuccesTitre: 'Demande envoyée',
+                messageSuccesTexte: 'Merci ! Nous vous répondons dès que possible.',
+                endpoint: '/api/studio/contact',
+                vendeurId: vendeurId || 0,
+                templateId: 'vitrine-pro-entrepreneur',
+              }}
+            />
+          </div>
         </div>
       </section>
+
+      {pubActive && !!vendeurId && (
+        <AddonPubSponsor
+          theme={{ primary: cp, bg: '#f9fafb', cardBg: '#ffffff', border: '#e5e7eb', text: cs, textDim: '#6b7280', fontTitre: police, fontTexte: police }}
+          data={{ siteId: vendeurId, gestionnaireId: vendeurId, pubActive, categorieSite: 'general', titreLabel: 'Nos partenaires' }}
+        />
+      )}
 
       {/* ── FOOTER ──────────────────────────────────────────────────────────── */}
       <footer style={{ background: cs === '#111827' ? '#0a0f1a' : cs, padding: isMobile ? '48px 24px' : '64px 64px 32px', color: ca }}>
@@ -715,22 +753,12 @@ export default function TemplateVitrineProEntrepreneur({ config: configProp }: P
             <div style={{ gridColumn: isMobile ? '1 / -1' : undefined }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
                 {config.logoUrl
-                  ? <img src={config.logoUrl} alt="logo" style={{ height: 36, objectFit: 'contain' }} />
-                  : <div style={{ width: 36, height: 36, borderRadius: 8, background: cp, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, color: cs }}>B</div>
+                  ? <img src={config.logoUrl} alt={config.nomEntreprise} style={{ height: 36, objectFit: 'contain' }} />
+                  : <div style={{ width: 36, height: 36, flexShrink: 0, borderRadius: 8, background: cp, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, color: cs }}>{initiale}</div>
                 }
                 <span style={{ fontWeight: 800, fontSize: 17 }}>{config.nomEntreprise}</span>
               </div>
               <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.45)', lineHeight: 1.7, maxWidth: 200 }}>{config.description}</p>
-            </div>
-
-            {/* S'abonner */}
-            <div>
-              <h4 style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.15em', textTransform: 'uppercase', color: cp, marginBottom: 14 }}>S'ABONNER</h4>
-              <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginBottom: 14, lineHeight: 1.6 }}>Recevez nos actualités et conseils.</p>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <input placeholder="Votre courriel" style={{ flex: 1, padding: '8px 12px', background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 6, color: ca, fontSize: 12, outline: 'none', fontFamily: police }} />
-                <button style={{ background: cp, border: 'none', borderRadius: 6, padding: '8px 14px', color: cs, fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>OK</button>
-              </div>
             </div>
 
             {/* Contact */}
@@ -739,9 +767,9 @@ export default function TemplateVitrineProEntrepreneur({ config: configProp }: P
               {[
                 config.email     && { label: config.email,     href: `mailto:${config.email}` },
                 config.telephone && { label: config.telephone, href: `tel:${config.telephone}` },
-                config.adresse   && { label: config.adresse,   href: '#' },
+                config.adresse   && { label: config.adresse,   href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(config.adresse)}` },
               ].filter(Boolean).map((item: any, i) => (
-                <a key={i} href={item.href} style={{ display: 'block', fontSize: 13, color: 'rgba(255,255,255,0.4)', marginBottom: 8, textDecoration: 'none', lineHeight: 1.5 }}>{item.label}</a>
+                <a key={i} href={item.href} target={item.href.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer" style={{ overflowWrap: 'anywhere', display: 'block', fontSize: 13, color: 'rgba(255,255,255,0.4)', marginBottom: 8, textDecoration: 'none', lineHeight: 1.5 }}>{item.label}</a>
               ))}
             </div>
 
@@ -757,9 +785,9 @@ export default function TemplateVitrineProEntrepreneur({ config: configProp }: P
             <div>
               <h4 style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.15em', textTransform: 'uppercase', color: cp, marginBottom: 14 }}>RÉSEAUX</h4>
               {[
-                config.instagram && { label: 'Instagram', href: `https://instagram.com/${config.instagram}` },
-                config.facebook  && { label: 'Facebook',  href: `https://facebook.com/${config.facebook}` },
-                config.linkedin  && { label: 'LinkedIn',  href: `https://linkedin.com/company/${config.linkedin}` },
+                config.instagram && { label: 'Instagram', href: lienReseau(config.instagram, 'https://instagram.com/') },
+                config.facebook  && { label: 'Facebook',  href: lienReseau(config.facebook, 'https://facebook.com/') },
+                config.linkedin  && { label: 'LinkedIn',  href: lienReseau(config.linkedin, 'https://linkedin.com/company/') },
               ].filter(Boolean).map((s: any, i) => (
                 <a key={i} href={s.href} target="_blank" rel="noopener noreferrer"
                   style={{ display: 'block', fontSize: 13, color: 'rgba(255,255,255,0.4)', marginBottom: 8, textDecoration: 'none' }}>{s.label}</a>
@@ -767,14 +795,19 @@ export default function TemplateVitrineProEntrepreneur({ config: configProp }: P
             </div>
           </div>
 
+          {!!vendeurId && (
+            <BoutiqueInfolettre gestionnaireId={vendeurId} couleur={cp}
+              theme={{ titre: ca, doux: voile(ca, '99'), bord: 'rgba(255,255,255,0.08)', champFond: 'rgba(255,255,255,0.08)', champBord: 'rgba(255,255,255,0.2)', champTexte: ca, boutonTexte: texteSur(cp) }} />
+          )}
+
           {/* Bas footer */}
           <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 24, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
             <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.2)' }}>
               © {new Date().getFullYear()} {config.nomEntreprise} · Tous droits réservés
             </p>
-            <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.15)' }}>
+            {!cacherBadge && <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)' }}>
               Propulsé par <span style={{ color: cp }}>e-Vend Studio</span>
-            </p>
+            </p>}
           </div>
         </div>
       </footer>

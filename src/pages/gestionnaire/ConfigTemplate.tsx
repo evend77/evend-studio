@@ -14,7 +14,7 @@ import ConfigTemplateVitrineProSante    from '../studio/ConfigTemplateVitrinePro
 import ConfigTemplateVitrineProMariage  from '../studio/ConfigTemplateVitrineProMariage';
 import ConfigTemplateVitrineProBeaute   from '../studio/ConfigTemplateVitrineProBeaute';
 import ConfigTemplateVitrineProTech     from '../studio/ConfigTemplateVitrineProTech';
-import ConfigTemplateVitrineProEntrepreneur from '../studio/ConfigTemplateVitrineProEntrepreneur';
+import ConfigTemplateVitrineProEntrepreneur from './ConfigTemplateVitrineProEntrepreneur';
 import MesEncheresSite                 from './MesEncheresSite';
 import MesAnnoncesSite                 from './MesAnnoncesSite';
 import ConfigTemplateSalon              from '../studio/ConfigTemplateSalon';
@@ -210,7 +210,7 @@ export default function ConfigTemplate({ vendeurId, templateId, ...resetProps }:
       return wrapper('Boulangerie & Pâtisserie', '#8b4513', <ConfigTemplateBoulangerie key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
     if (templateId === 'cours-coach')
       return <ConfigTemplateCoachVie key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />;
-    return <ConfigTemplateVitrineProEntrepreneur key={templateId} vendeurId={vendeurId.toString()} templateId={templateId} onSauvegarde={onSauvegarde} />;
+    return wrapper('Pro Entrepreneur', '#b45309', <ConfigTemplateVitrineProEntrepreneur key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
   }
 
   // ── Enchères ──

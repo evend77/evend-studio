@@ -1680,14 +1680,15 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
         { id: 'vitrine-plan', label: 'Mon plan & add-ons', icon: '📊' },
         ...(options?.verificateur_age ? [itemVerificateurAge] : []),
         ...(options?.popup_annonce ? [itemPopupAnnonce] : []),
-        ...(options?.reservation_ecole ? [{ id: 'mes-reservations', label: 'Réservations écoles', icon: '📅' }] : []),
-        ...(options?.abonnement_ecole ? [{ id: 'abonnements-clients', label: 'Abonnements clients', icon: '💳' }] : []),
+        ...(options?.reservation_ecole ? [{ id: 'mes-reservations', label: 'Vitrine Réservation', icon: '📅' }] : []),
+        ...(options?.abonnement_ecole ? [{ id: 'abonnements-clients', label: 'Vitrine Abonnement', icon: '💳' }] : []),
         ...(options?.pub_sponsor ? [{ id: 'mes-sponsors', label: 'Mes sponsors', icon: '⭐' }] : []),
         ...(options?.analytique ? [{ id: 'mes-analytique', label: 'Analytique', icon: '📈' }] : []),
         ...(options?.chatbot ? [{ id: 'mes-chatbot', label: 'Chat bot', icon: '💬' }] : []),
         ...(options?.favicon_vitrine ? [{ id: 'vitrine-favicon', label: 'Favicon', icon: '🖼️' }] : []),
         ...(options?.pwa_vitrine ? [{ id: 'vitrine-pwa', label: 'App installable', icon: '📲' }] : []),
         ...(options?.effets_vitrine ? [{ id: 'vitrine-effets', label: 'Effets de boutique', icon: '🎃' }] : []),
+        ...(options?.infolettre_vitrine ? [{ id: 'vitrine-infolettre', label: 'Infolettre', icon: '📧' }] : []),
       ],
     };
     const anciens = ['mes-reservations', 'abonnements-clients', 'mes-sponsors', 'mes-analytique', 'mes-chatbot', 'branding-options', menuMesEffetsVisuels.id,
@@ -2119,6 +2120,7 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
     if (pageActive === 'vitrine-favicon' && IDS_SITES_VITRINE.has(templateActif)) return <VitrineFavicon />;
     if (pageActive === 'vitrine-pwa' && IDS_SITES_VITRINE.has(templateActif)) return <VitrinePwa />;
     if (pageActive === 'vitrine-effets' && IDS_SITES_VITRINE.has(templateActif)) return <VitrineEffets />;
+    if (pageActive === 'vitrine-infolettre' && IDS_SITES_VITRINE.has(templateActif)) return <BoutiqueInfolettre vitrine gestionnaireId={gestionnaire.id} isMobile={isMobile} pagePlan="vitrine-plan" naviguerVers={setPageActive} />;
     if (pageActive === 'mv-premium-branding')    return <AddOn />;
     if (pageActive === 'mv-contact')             return <StudioContactMessages gestionnaireId={gestionnaire.id} />;
     if (pageActive === 'beaute-branding')        return <BrandingEtOptions          gestionnaireId={gestionnaire.id} onOptionsUpdated={rechargerOptions} />;

@@ -59,8 +59,32 @@ function appelantEstAdmin(req) {
     } catch { return false; }
 }
 
+// 🔒 Qui appelle ? true seulement pour le gestionnaire lui-même (même id) ou un admin.
+// Jeton lu dans l'en-tête Bearer ou le cookie ; tout jeton absent, expiré ou invalide = visiteur.
+function appelantProprietaireOuAdmin(req, id) {
+    const h = req.headers['authorization'] || '';
+    const jetons = [h.startsWith('Bearer ') ? h.slice(7) : null, req.cookies && req.cookies['evend_studio_token']];
+    for (const t of jetons) {
+        if (!t || !process.env.JWT_SECRET) continue;
+        try {
+            const u = jwt.verify(t, process.env.JWT_SECRET);
+            if (u.role === 'admin' || u.role === 'administration') return true;
+            if (u.role === 'gestionnaire' && Number(u.id) === id) return true;
+        } catch { /* jeton refusé : on essaie le suivant */ }
+    }
+    return false;
+}
+
+// 🔒 Un visiteur ne reçoit que les interrupteurs (vrai/faux) des add-ons. Tout le reste de options_gestionnaire
+// (courriel et identifiant PayPal, compte Stripe, frais…) est réservé au propriétaire et à l'admin.
+const optionsPubliques = (row) => Object.fromEntries(
+    Object.entries(row).filter(([k, v]) => k === 'gestionnaire_id' || typeof v === 'boolean')
+);
+
 // GET / — liste tous les vendeurs (avec filtre statut optionnel)
 router.get('/', async (req, res) => {
+    // 🔒 Liste complète des gestionnaires : admin seulement
+    if (!appelantProprietaireOuAdmin(req, null)) return res.status(403).json({ error: 'Accès non autorisé.' });
     try {
         const { statut } = req.query;
         // 🐛 CORRECTION : la table `produits` utilise `gestionnaire_id` dans Studio
@@ -112,6 +136,8 @@ router.get('/:id', async (req, res, next) => {
     try {
         const { id } = req.params;
         if (!/^\d+$/.test(id)) return next();   // ex. « taux-reference » : route déclarée plus bas
+        // 🔒 Fiche complète : le gestionnaire lui-même ou un admin
+        if (!appelantProprietaireOuAdmin(req, Number(id))) return res.status(403).json({ error: 'Accès non autorisé.' });
         const result = await pool.query('SELECT * FROM gestionnaires WHERE id = $1', [id]);
         if (result.rows.length === 0) return res.status(404).json({ error: 'Gestionnaire non trouvé' });
         res.json(sansSecrets(result.rows[0]));
@@ -421,65 +447,10 @@ router.post('/:id/renvoyer-verification', authenticateToken, async (req, res) =>
     }
 });
 
-// PUT /profil/plan — changer le plan du vendeur connecté
-// ⚠️ DOIT être avant PUT /:id sinon Express matche /profil comme un :id
-router.put('/profil/plan', authenticateToken, async (req, res) => {
-    try {
-        // 🔒 Seul un gestionnaire (ou un admin en « ouvrir en tant que ») : un jeton d'acheteur/commanditaire de même numéro n'a pas le droit
-        if (req.user.role !== 'gestionnaire') return res.status(403).json({ error: 'Accès non autorisé.' });
-        const vendeurId = req.user.id;
-        const plan = req.body && req.body.plan;
-        if (typeof plan !== 'string' || !/^[\w\- ]{1,50}$/.test(plan)) return res.status(400).json({ error: 'Plan invalide.' });
-
-        console.log(`PUT /profil/plan — vendeurId: ${vendeurId} (${typeof vendeurId}), plan: ${plan}`);
-
-        // 1. Mettre à jour vendeurs.plan
-        await pool.query(
-            'UPDATE gestionnaires SET plan = $1, updated_at = NOW() WHERE id = $2',
-            [plan, vendeurId]
-        );
-
-        // 2. Mettre à jour abonnements.plan (abonnement actif)
-        // abonnements.seller_id = vendeurs.id (integer)
-        const aboRes = await pool.query(
-            `UPDATE abonnements SET plan = $1 
-             WHERE seller_id = $2 AND statut = 'actif'
-             RETURNING *`,
-            [plan, vendeurId]
-        );
-
-        console.log(`PUT /profil/plan — abonnements mis à jour: ${aboRes.rowCount} ligne(s)`);
-
-        // 3. Si aucun abonnement actif, en créer un
-        if (aboRes.rowCount === 0) {
-            console.log(`PUT /profil/plan — aucun abonnement actif, création...`);
-            const planRes = await pool.query(
-                `SELECT prix_ht, tps, tvq FROM plans WHERE LOWER(TRIM(nom)) = LOWER(TRIM($1)) LIMIT 1`,
-                [plan]
-            );
-            const planData = planRes.rows[0] || {};
-            await pool.query(
-                `INSERT INTO abonnements 
-                    (seller_id, nom_boutique, email, plan, plan_type, statut, paiement_statut, date_debut, date_fin, prix_mensuel)
-                 SELECT $1, nom_boutique, email, $2, 'mensuel', 'actif', 'Actif',
-                        CURRENT_DATE, CURRENT_DATE + INTERVAL '30 days', $3
-                 FROM gestionnaires WHERE id = $4`,
-                [vendeurId, plan, parseFloat(planData.prix_ht) || 0, vendeurId]
-            );
-            console.log(`PUT /profil/plan — abonnement créé`);
-        }
-
-        console.log(`✅ Plan changé: vendeur ${vendeurId} → ${plan}`);
-        res.json({ success: true, plan });
-
-    } catch (err) {
-        console.error('❌ Erreur PUT /profil/plan:', err);
-        res.status(500).json({ error: 'Erreur serveur' });
-    }
-});
+// PUT /profil/plan retirée : aucune page ne l'utilisait et elle permettait de se créer un abonnement « Actif » avec n'importe quel forfait.
 
 
-// GET /:id/options — lire les options payantes du gestionnaire (public — lu par les composants du site)
+// GET /:id/options — public : interrupteurs d'add-ons seulement ; ligne complète pour le propriétaire ou l'admin
 router.get('/:id/options', async (req, res) => {
     try {
         const gestionnaireId = parseInt(req.params.id);
@@ -498,7 +469,8 @@ router.get('/:id/options', async (req, res) => {
                 chatbot: false,
             });
         }
-        return res.json(result.rows[0]);
+        const row = result.rows[0];
+        return res.json(appelantProprietaireOuAdmin(req, gestionnaireId) ? row : optionsPubliques(row));
     } catch (err) {
         console.error('Erreur GET /gestionnaires/:id/options:', err);
         return res.status(500).json({ success: false, error: 'Erreur serveur' });

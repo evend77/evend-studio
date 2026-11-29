@@ -2,11 +2,12 @@
 // e-Vend Studio — Template « Carte & Présentation » (vitrine-carte)
 // Ambiance chaleureuse : grande photo, menu flottant, « Pourquoi nous », carte
 // (menu ou services), photos, avis, horaires avec badge Ouvert / Fermé, plan.
-// Add-ons branchés ici : Contact, Pub sponsor, « Cacher Propulsé par ».
+// Add-ons branchés ici : Contact, Pub sponsor, « Cacher Propulsé par », Infolettre.
 
 import { useEffect, useState } from 'react';
 import AddonContact from '../addons/contact/AddonContact';
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
+import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
 import { completer, lienReseau, lienWeb, pex, texteSur, useCacherBadge, useLargeur, voile } from './communVitrine';
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
@@ -454,6 +455,12 @@ export default function TemplateCarte({ config: partiel, vendeurId, pubActive, i
       )}
 
       <footer style={{ borderTop: `1px solid ${trait}`, padding: '34px 18px', textAlign: 'center', fontSize: 12, color: doux }}>
+        {!!vendeurId && (
+          <div style={{ maxWidth: 900, margin: '0 auto', textAlign: 'left' }}>
+            <BoutiqueInfolettre gestionnaireId={vendeurId} couleur={accent}
+              theme={{ titre: texte, doux, bord: trait, champFond: voile(texte, '0d'), champBord: voile(texte, '40'), champTexte: texte, boutonTexte: texteSur(accent) }} />
+          </div>
+        )}
         <p style={{ margin: 0, fontFamily: police.titre, fontSize: 18, color: texte }}>{c.nom}</p>
         <p style={{ margin: '8px 0 0' }}>© {new Date().getFullYear()} {c.nom}</p>
         {!cacherBadge && <p style={{ margin: '8px 0 0' }}>Propulsé par <span style={{ fontWeight: 600 }}>e-Vend Studio</span></p>}

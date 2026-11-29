@@ -1,5 +1,5 @@
 // CHEMIN : src/pages/gestionnaire/BoutiqueInfolettre.tsx
-// e-Vend Studio — Add-on « Infolettre » (boutique solo). Le gestionnaire branche SON service de courriels (Mailchimp, Brevo, MailerLite, Amazon SES ou webhook) :
+// e-Vend Studio — Add-on « Infolettre » (boutique solo ; prop `vitrine` pour les sites vitrine : mêmes réglages, sans la caisse). Le gestionnaire branche SON service de courriels (Mailchimp, Brevo, MailerLite, Amazon SES ou webhook) :
 // Studio n'envoie jamais de courriels de masse. Chaque inscription (pied de page ou case de la caisse) est gardée ici avec sa preuve de consentement
 // et transmise à son service. Les campagnes se rédigent et s'envoient chez son fournisseur.
 // API : /api/boutique/gestionnaire/infolettre  (etat, config, cles, tester, abonnes, renvoyer, export.csv)
@@ -24,7 +24,7 @@ const lbl: React.CSSProperties = { display: 'block', fontSize: 11, fontWeight: 7
 const aide: React.CSSProperties = { fontSize: 12, color: T.light, lineHeight: 1.5, marginTop: 5 };
 
 const FOURNISSEURS: { id: Fournisseur; nom: string; aide: string }[] = [
-  { id: 'aucun', nom: 'Aucun (garder les courriels seulement)', aide: "Les inscriptions restent dans votre boutique. Vous pouvez les exporter en CSV et les importer où vous voulez." },
+  { id: 'aucun', nom: 'Aucun (garder les courriels seulement)', aide: "Les inscriptions restent ici. Vous pouvez les exporter en CSV et les importer où vous voulez." },
   { id: 'mailchimp', nom: 'Mailchimp', aide: "Clé API : dans Mailchimp, section « Extras → API keys » (elle se termine par -us21 ou similaire). ID d'audience : « Audience → Settings → Audience name and defaults »." },
   { id: 'brevo', nom: 'Brevo', aide: "Clé API : « SMTP & API → API Keys » dans Brevo. ID de liste : le numéro de la liste dans « Contacts → Lists »." },
   { id: 'mailerlite', nom: 'MailerLite', aide: "Clé API : « Integrations → MailerLite API ». ID du groupe : le numéro du groupe qui recevra les abonnés." },
@@ -34,8 +34,10 @@ const FOURNISSEURS: { id: Fournisseur; nom: string; aide: string }[] = [
 
 const fmtDate = (d: string) => { try { return new Date(d).toLocaleString('fr-CA', { dateStyle: 'short', timeStyle: 'short' }); } catch (e) { return d; } };
 
-export default function BoutiqueInfolettre({ accent, isMobile, pagePlan, naviguerVers }: { gestionnaireId?: number; accent?: string; isMobile?: boolean; pagePlan?: string; naviguerVers?: (page: string) => void }) {
+export default function BoutiqueInfolettre({ accent, isMobile, pagePlan, naviguerVers, vitrine }: { gestionnaireId?: number; accent?: string; isMobile?: boolean; pagePlan?: string; naviguerVers?: (page: string) => void; vitrine?: boolean }) {
   const couleur = accent || '#2d6a9f';
+  const lieu = vitrine ? 'site' : 'boutique';
+  const nomPlan = vitrine ? 'Mon plan & add-ons' : 'Mon plan & limites';
   const [actif, setActif] = useState<boolean | null>(null);
   const [cfg, setCfg] = useState<Config | null>(null);
   const [defauts, setDefauts] = useState<Record<string, string>>({});
@@ -68,8 +70,9 @@ export default function BoutiqueInfolettre({ accent, isMobile, pagePlan, navigue
 
   useEffect(() => {
     charger();
+    if (vitrine) return;   // le guide vient du catalogue des add-ons boutique
     bq('/addons').then(a => { if (a.ok && a.data && Array.isArray(a.data.addons)) { const g = a.data.addons.find((y: any) => y.code === 'infolettre'); if (g && g.guide_url) setGuide(g.guide_url); } });
-  }, [charger]);
+  }, [charger, vitrine]);
   useEffect(() => { if (actif) chargerAbonnes(page, qAppl, statut); }, [actif, page, qAppl, statut, chargerAbonnes]);
 
   const appel = async (cleOcc: string, chemin: string, options: { method?: string; body?: any } = {}, succes?: string) => {
@@ -98,7 +101,7 @@ export default function BoutiqueInfolettre({ accent, isMobile, pagePlan, navigue
   };
   const tester = async () => { const r = await appel('test', '/infolettre/tester', { method: 'POST' }); if (r) { setModale({ type: 'succes', message: r.data.message || 'Connexion réussie.' }); await charger(); } };
   const effacerCles = () => setModale({ type: 'confirmer', titre: 'Effacer les clés ?', message: "Les clés enregistrées seront supprimées. Le formulaire du site se cachera jusqu'à ce que vous les entriez de nouveau.", texte: 'Effacer', action: async () => { const r = await appel('del', '/infolettre/cles', { method: 'DELETE' }, 'Clés effacées.'); await recharger(r); } });
-  const supprimer = (a: Abonne) => setModale({ type: 'confirmer', titre: 'Supprimer cet abonné ?', message: `${a.email} sera retiré de la liste de votre boutique. Si l'adresse est déjà dans votre service de courriels, elle y reste : retirez-la aussi là-bas.`, texte: 'Supprimer', action: async () => { const r = await appel('sup', `/infolettre/abonnes/${a.id}`, { method: 'DELETE' }); if (r) { await charger(); await chargerAbonnes(page, qAppl, statut); } } });
+  const supprimer = (a: Abonne) => setModale({ type: 'confirmer', titre: 'Supprimer cet abonné ?', message: `${a.email} sera retiré de la liste de votre ${lieu}. Si l'adresse est déjà dans votre service de courriels, elle y reste : retirez-la aussi là-bas.`, texte: 'Supprimer', action: async () => { const r = await appel('sup', `/infolettre/abonnes/${a.id}`, { method: 'DELETE' }); if (r) { await charger(); await chargerAbonnes(page, qAppl, statut); } } });
   const renvoyer = async () => { const r = await appel('renvoi', '/infolettre/renvoyer', { method: 'POST' }); if (r) { setModale({ type: r.data.erreurs ? 'erreur' : 'succes', message: `${r.data.traites} inscription(s) renvoyée(s) : ${r.data.ok} réussie(s), ${r.data.erreurs} en échec.` }); await charger(); await chargerAbonnes(page, qAppl, statut); } };
   const exporter = async () => {
     setOccupe('csv');
@@ -120,7 +123,7 @@ export default function BoutiqueInfolettre({ accent, isMobile, pagePlan, navigue
   const entete = (
     <div style={{ marginBottom: 14 }}>
       <h2 style={{ margin: '0 0 6px', fontSize: isMobile ? 20 : 24 }}>📧 Infolettre {guide && <a href={guide} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12, fontWeight: 700, color: couleur, textDecoration: 'none', border: `1px solid ${couleur}`, borderRadius: 12, padding: '2px 10px', marginLeft: 10, verticalAlign: 'middle' }}>📖 Guide</a>}</h2>
-      <p style={{ margin: 0, fontSize: 14, color: T.light, lineHeight: 1.6 }}>Ajoutez un formulaire d'inscription dans le pied de page de votre site et une case à la caisse. Les courriels sont envoyés à <strong>votre propre service d'emailing</strong> : vous y rédigez et envoyez vos campagnes, et c'est votre réputation d'expéditeur qui est en jeu, pas celle de Studio.</p>
+      <p style={{ margin: 0, fontSize: 14, color: T.light, lineHeight: 1.6 }}>Ajoutez un formulaire d'inscription dans le pied de page de votre site{vitrine ? '' : ' et une case à la caisse'}. Les courriels sont envoyés à <strong>votre propre service d'emailing</strong> : vous y rédigez et envoyez vos campagnes, et c'est votre réputation d'expéditeur qui est en jeu, pas celle de Studio.</p>
     </div>
   );
 
@@ -129,15 +132,15 @@ export default function BoutiqueInfolettre({ accent, isMobile, pagePlan, navigue
       <div style={{ maxWidth: 860, color: T.text }}>
         {entete}
         <div style={{ background: '#fff7ed', border: '1px solid #fed7aa', color: '#9a3412', borderRadius: 10, padding: '12px 14px', fontSize: 13 }}>
-          🔒 L'add-on <strong>Infolettre</strong> n'est pas activé : activez-le dans <strong>Mon plan &amp; limites</strong>.
-          {pagePlan && naviguerVers && <button type="button" onClick={() => naviguerVers(pagePlan)} style={{ marginLeft: 10, border: '1px solid #fdba74', background: '#fff', color: '#9a3412', borderRadius: 8, padding: '5px 10px', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>Voir « Mon plan &amp; limites »</button>}
+          🔒 L'add-on <strong>Infolettre</strong> n'est pas activé : activez-le dans <strong>{nomPlan}</strong>.
+          {pagePlan && naviguerVers && <button type="button" onClick={() => naviguerVers(pagePlan)} style={{ marginLeft: 10, border: '1px solid #fdba74', background: '#fff', color: '#9a3412', borderRadius: 8, padding: '5px 10px', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>Voir « {nomPlan} »</button>}
         </div>
       </div>
     );
   }
 
   const fo = FOURNISSEURS.find(x => x.id === f)!;
-  const visible = !!cfg && cfg.existe && cfg.configuree && cfg.actif && (cfg.afficher_footer || cfg.afficher_caisse);
+  const visible = !!cfg && cfg.existe && cfg.configuree && cfg.actif && (cfg.afficher_footer || (!vitrine && cfg.afficher_caisse));
   const phold = (k: string) => defauts[k] || '';
   const ligneAff = (cleAff: 'titre' | 'texte' | 'placeholder' | 'texte_bouton' | 'texte_succes' | 'consentement_texte' | 'texte_caisse', etiquette: string, long?: boolean) => (
     <div style={{ marginBottom: 12 }}>
@@ -156,7 +159,7 @@ export default function BoutiqueInfolettre({ accent, isMobile, pagePlan, navigue
       <div style={{ ...carte, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         {visible ? pastille('● Visible sur votre site', '#dcfce7', '#166534') : pastille('○ Caché sur votre site', '#fef3c7', '#92400e')}
         <span style={{ fontSize: 13, color: T.light, flex: 1, minWidth: 200 }}>
-          {!cfg || !cfg.existe ? "Enregistrez les réglages de votre service ci-dessous pour afficher le formulaire." : !cfg.configuree ? "Réglages incomplets : le formulaire reste caché tant qu'ils ne sont pas complets." : !cfg.actif ? 'En pause : le formulaire est caché.' : !(cfg.afficher_footer || cfg.afficher_caisse) ? "Aucun emplacement n'est activé (pied de page ou caisse)." : 'Le formulaire est affiché dans le pied de page et/ou à la caisse.'}
+          {!cfg || !cfg.existe ? "Enregistrez les réglages de votre service ci-dessous pour afficher le formulaire." : !cfg.configuree ? "Réglages incomplets : le formulaire reste caché tant qu'ils ne sont pas complets." : !cfg.actif ? 'En pause : le formulaire est caché.' : !(cfg.afficher_footer || (!vitrine && cfg.afficher_caisse)) ? (vitrine ? "Le formulaire du pied de page est désactivé." : "Aucun emplacement n'est activé (pied de page ou caisse).") : vitrine ? 'Le formulaire est affiché dans le pied de page.' : 'Le formulaire est affiché dans le pied de page et/ou à la caisse.'}
         </span>
         {stats && <span style={{ fontSize: 13, color: T.light }}><strong style={{ color: T.text }}>{stats.total}</strong> inscription{stats.total > 1 ? 's' : ''}{stats.erreur > 0 && <> · <strong style={{ color: T.danger }}>{stats.erreur} en échec</strong></>}</span>}
       </div>
@@ -228,7 +231,7 @@ export default function BoutiqueInfolettre({ accent, isMobile, pagePlan, navigue
         <div style={{ ...aide, marginTop: 0, marginBottom: 12 }}>Laissez un champ vide pour garder le texte par défaut (affiché en gris).</div>
         <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', marginBottom: 14 }}>
           <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, cursor: 'pointer' }}><input type="checkbox" checked={aff.afficher_footer} onChange={e => setAff({ ...aff, afficher_footer: e.target.checked })} /> Dans le pied de page du site</label>
-          <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, cursor: 'pointer' }}><input type="checkbox" checked={aff.afficher_caisse} onChange={e => setAff({ ...aff, afficher_caisse: e.target.checked })} /> Case à cocher à la caisse</label>
+          {!vitrine && <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, cursor: 'pointer' }}><input type="checkbox" checked={aff.afficher_caisse} onChange={e => setAff({ ...aff, afficher_caisse: e.target.checked })} /> Case à cocher à la caisse</label>}
         </div>
         {ligneAff('titre', 'Titre')}
         {ligneAff('texte', 'Sous-titre', true)}
@@ -242,7 +245,7 @@ export default function BoutiqueInfolettre({ accent, isMobile, pagePlan, navigue
           <span><strong>Case de consentement obligatoire</strong> (recommandé — la case n'est jamais cochée d'avance et la preuve est gardée avec chaque inscription)</span>
         </label>
         {ligneAff('consentement_texte', 'Texte du consentement', true)}
-        {ligneAff('texte_caisse', 'Texte de la case à la caisse')}
+        {!vitrine && ligneAff('texte_caisse', 'Texte de la case à la caisse')}
         <button type="button" onClick={enregistrerAffichage} disabled={!!occupe} style={btn(true)}>{occupe === 'aff' ? 'Enregistrement…' : 'Enregistrer les textes'}</button>
       </div>
 

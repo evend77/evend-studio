@@ -71,7 +71,7 @@ import TemplateVitrineProSante        from '../templates/TemplateVitrineProSante
 import TemplateVitrineProMariage      from '../templates/TemplateVitrineProMariage';
 import TemplateVitrineProBeaute       from '../templates/TemplateVitrineProBeaute';
 import TemplateVitrineProTech         from '../templates/TemplateVitrineProTech';
-import TemplateVitrineProEntrepreneur from '../templates/TemplateVitrineProEntrepreneur';
+import TemplateVitrineProEntrepreneur, { lireConfigProEntrepreneur } from '../templates/TemplateVitrineProEntrepreneur';
 import TemplateEnchereGalerie         from '../templates/TemplateEnchereGalerie';
 import TemplateAnnoncesClassique      from '../templates/TemplateAnnoncesClassique';
 import TemplateAnnoncesAutoClassique  from '../templates/TemplateAnnoncesAutoClassique';
@@ -2155,7 +2155,7 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
     if (templateId === 'vitrine-pro-mariage')      return <TemplateVitrineProMariage config={config} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
     if (templateId === 'vitrine-pro-beaute')       return <TemplateVitrineProBeaute config={config} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
     if (templateId === 'vitrine-pro-tech')         return <TemplateVitrineProTech config={config} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
-    if (templateId === 'vitrine-pro-entrepreneur') return <TemplateVitrineProEntrepreneur config={config} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
+    if (templateId === 'vitrine-pro-entrepreneur') return <TemplateVitrineProEntrepreneur config={lireConfigProEntrepreneur(config)} siteId={siteId} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
     if (templateId === 'enchere-galerie')          return <TemplateEnchereGalerie config={{ ...(config as any), ...(((config as any).enchere && typeof (config as any).enchere === 'object') ? (config as any).enchere : {}) }} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
     if (templateId === 'annonces-classique')       return <TemplateAnnoncesClassique config={{ ...(config as any), ...(((config as any).annonces && typeof (config as any).annonces === 'object') ? (config as any).annonces : {}) }} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
     if (templateId === 'annonces-auto-classique')   return <TemplateAnnoncesAutoClassique config={{ ...(config as any), ...(((config as any).annonces && typeof (config as any).annonces === 'object') ? (config as any).annonces : {}) }} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;

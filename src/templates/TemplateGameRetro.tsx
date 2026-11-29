@@ -3,11 +3,12 @@
 // Vitrine d'un magasin de jeux rétro : pixels, néon, cartouches, table des scores.
 // Tous les dessins sont originaux (aucun personnage, logo ou nom de jeu existant).
 // Adapté au téléphone (menu hamburger).
-// Add-ons branchés ici : Contact, Pub sponsor, « Cacher Propulsé par ».
+// Add-ons branchés ici : Contact, Pub sponsor, « Cacher Propulsé par », Infolettre.
 
 import { useEffect, useState } from 'react';
 import AddonContact from '../addons/contact/AddonContact';
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
+import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
 import { completer, texteSur, useCacherBadge, useLargeur, voile } from './communVitrine';
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
@@ -466,6 +467,12 @@ export default function TemplateGameRetro({ config: partiel, vendeurId, pubActiv
       )}
 
       <footer style={{ borderTop: `3px solid ${c1}`, textAlign: 'center', padding: '30px 14px' }}>
+        {!!vendeurId && (
+          <div style={{ maxWidth: 900, margin: '0 auto', textAlign: 'left' }}>
+            <BoutiqueInfolettre gestionnaireId={vendeurId} couleur={c3}
+              theme={{ titre: texte, doux, bord: voile(c2, '55'), champFond: '#ffffff14', champBord: voile(c2, '77'), champTexte: texte, boutonTexte: texteSur(c3) }} />
+          </div>
+        )}
         <div style={{ display: 'flex', justifyContent: 'center', gap: 14, marginBottom: 14 }}>
           {(['piece', 'coeur', 'etoile'] as SpriteRetro[]).map(n => <Sprite key={n} nom={n} couleurs={couleurs} taille={26} />)}
         </div>

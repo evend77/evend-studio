@@ -2,11 +2,12 @@
 // e-Vend Studio — Template « Événementiel » (vitrine-evenementiel)
 // Noir et or : compte à rebours, à propos, programme numéroté, invités,
 // billetterie, photos, lieu avec plan et contact.
-// Add-ons branchés ici : Contact, Pub sponsor, « Cacher Propulsé par ».
+// Add-ons branchés ici : Contact, Pub sponsor, « Cacher Propulsé par », Infolettre.
 
 import { useEffect, useState } from 'react';
 import AddonContact from '../addons/contact/AddonContact';
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
+import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
 import { completer, lienReseau, lienWeb, pex, texteSur, useCacherBadge, useLargeur, voile } from './communVitrine';
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
@@ -463,6 +464,12 @@ export default function TemplateEvenementiel({ config: partiel, vendeurId, pubAc
       )}
 
       <footer style={{ borderTop: `1px solid ${trait}`, padding: '36px 18px', textAlign: 'center', fontSize: 12, color: doux }}>
+        {!!vendeurId && (
+          <div style={{ maxWidth: 900, margin: '0 auto', textAlign: 'left' }}>
+            <BoutiqueInfolettre gestionnaireId={vendeurId} couleur={accent}
+              theme={{ titre: texte, doux, bord: trait, champFond: voile(texte, '0d'), champBord: voile(texte, '40'), champTexte: texte, boutonTexte: texteSur(accent) }} />
+          </div>
+        )}
         {(c.courriel || c.telephone || reseaux.length > 0) && (
           <p style={{ display: 'flex', flexWrap: 'wrap', gap: 18, justifyContent: 'center', margin: '0 0 16px', fontSize: 13, color: texte }}>
             {c.courriel && <a href={`mailto:${c.courriel}`}>{c.courriel}</a>}

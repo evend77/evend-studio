@@ -1,5 +1,5 @@
 // CHEMIN : services/boutique_infolettre.js
-// e-Vend Studio — Add-on « Infolettre » (boutique solo). Le gestionnaire branche SON service de courriels : Studio n'envoie jamais de courriels de masse
+// e-Vend Studio — Add-on « Infolettre » (boutique solo ET sites vitrine). Le gestionnaire branche SON service de courriels : Studio n'envoie jamais de courriels de masse
 // (la réputation de Studio n'est jamais engagée). Quand quelqu'un s'inscrit (pied de page ou case de la caisse), le courriel est :
 //   1) gardé dans la boutique (table boutique_infolettre_abonnes, avec la preuve de consentement, export CSV) ;
 //   2) transmis au service du gestionnaire : Mailchimp, Brevo, MailerLite, Amazon SES (liste de contacts) ou webhook. Un échec est noté et peut être renvoyé.
@@ -13,10 +13,13 @@ const dns = require('dns').promises;
 const net = require('net');
 const pool = require('../db');
 const A = require('./boutique_addons');
+const V = require('./vitrines_addons');
+const { estVitrine } = require('./vitrines_templates');
 const { ErreurBoutique } = require('./boutique_limites');
 const { chiffrer, dechiffrer } = require('../src/utils/chiffrement');
 
 const CODE_ADDON = 'infolettre';
+const CODE_VITRINE = 'infolettre_vitrine';   // add-on des sites vitrine (services/vitrines_addons.js)
 const FOURNISSEURS = ['aucun', 'mailchimp', 'brevo', 'mailerlite', 'ses', 'webhook'];
 const DELAI_MS = 12000;
 const MAX_EMAIL = 254;
@@ -32,6 +35,7 @@ const DEFAUTS = {
   consentement_texte: "J'accepte de recevoir les courriels de cette boutique. Je peux me désabonner en tout temps.",
   texte_caisse: "M'inscrire à l'infolettre de la boutique",
 };
+const DEFAUTS_VITRINE = { ...DEFAUTS, consentement_texte: "J'accepte de recevoir les courriels de cette entreprise. Je peux me désabonner en tout temps." };
 
 const refus = (m, s, extra) => { throw new ErreurBoutique(m, s || 400, extra); };
 const lire = (v) => { if (!v) return null; try { return dechiffrer(v) || null; } catch (e) { return null; } };
@@ -39,9 +43,22 @@ const masquer = (v, n) => { const c = lire(v); return c ? `${c.slice(0, n || 4)}
 const texte = (v) => (typeof v === 'string' ? v.trim() : '');
 const nettoyer = (v, max) => texte(v).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 
-const autorise = (gid, db) => A.addonActif(gid, CODE_ADDON, db || pool);
-const refusAddon = () => refus("L'option « Infolettre » n'est pas activée pour votre boutique.", 403, { addon_inactif: true });
-async function exigerAddon(gid) { if (!(await autorise(gid))) refusAddon(); }
+// Un site vitrine suit SON add-on (options_gestionnaire) ; tout le reste suit l'add-on boutique, comme avant.
+async function estSiteVitrine(gid, db) {
+  try {
+    const r = await (db || pool).query('SELECT template_id FROM sites WHERE gestionnaire_id = $1 LIMIT 1', [gid]);
+    return !!(r.rows[0] && estVitrine(r.rows[0].template_id));
+  } catch (e) { console.error('[boutique_infolettre] type de site', e && e.message); return false; }
+}
+async function autorise(gid, db) {
+  if (await estSiteVitrine(gid, db)) return V.actif(gid, CODE_VITRINE);
+  return A.addonActif(gid, CODE_ADDON, db || pool);
+}
+async function exigerAddon(gid) {
+  if (await autorise(gid)) return;
+  refus(`L'option « Infolettre » n'est pas activée pour votre ${(await estSiteVitrine(gid)) ? 'site' : 'boutique'}.`, 403, { addon_inactif: true });
+}
+const defautsPour = async (gid) => ((await estSiteVitrine(gid)) ? DEFAUTS_VITRINE : DEFAUTS);
 
 // ─── Limites en mémoire ───────────────────────────────────────────────────────
 const compteurs = new Map();
@@ -90,7 +107,8 @@ function vue(c) {
 
 async function etat(gid) {
   const addon = await autorise(gid);
-  if (!addon) return { addon_actif: false, config: null, defauts: DEFAUTS, stats: null };
+  const defauts = await defautsPour(gid);
+  if (!addon) return { addon_actif: false, config: null, defauts, stats: null };
   const c = await ligneConfig(gid);
   const s = (await pool.query(
     `SELECT COUNT(*)::int AS total,
@@ -99,7 +117,7 @@ async function etat(gid) {
             COUNT(*) FILTER (WHERE statut_envoi = 'local')::int AS local,
             COUNT(*) FILTER (WHERE statut_envoi = 'en_attente')::int AS en_attente
        FROM boutique_infolettre_abonnes WHERE gestionnaire_id = $1`, [gid])).rows[0];
-  return { addon_actif: true, config: vue(c), defauts: DEFAUTS, stats: s };
+  return { addon_actif: true, config: vue(c), defauts, stats: s };
 }
 
 const REG_CLE = {
@@ -192,10 +210,13 @@ async function configPublique(gid) {
   if (!(await autorise(gid))) return null;
   const c = await ligneConfig(gid);
   if (!c || c.actif === false || !configuree(c)) return null;
-  if (c.afficher_footer === false && c.afficher_caisse === false) return null;
-  const d = (k) => c[k] || DEFAUTS[k];
+  const vitrine = await estSiteVitrine(gid);   // un site vitrine n'a pas de caisse
+  const caisse = !vitrine && c.afficher_caisse !== false;
+  if (c.afficher_footer === false && !caisse) return null;
+  const defauts = vitrine ? DEFAUTS_VITRINE : DEFAUTS;
+  const d = (k) => c[k] || defauts[k];
   return {
-    afficher_footer: c.afficher_footer !== false, afficher_caisse: c.afficher_caisse !== false,
+    afficher_footer: c.afficher_footer !== false, afficher_caisse: caisse,
     titre: d('titre'), texte: d('texte'), placeholder: d('placeholder'), texte_bouton: d('texte_bouton'), texte_succes: c.double_optin ? "Merci ! Vérifiez votre boîte courriel pour confirmer votre inscription." : d('texte_succes'),
     consentement_texte: d('consentement_texte'), consentement_obligatoire: c.consentement_obligatoire !== false, texte_caisse: d('texte_caisse'),
   };
@@ -420,7 +441,7 @@ async function inscrire(gid, { email, consentement, source, piege, delaiMs, ip, 
   const mail = email.trim().toLowerCase();
   if (!(await domaineRecoitCourriel(mail))) refus("Ce domaine de courriel n'existe pas.");
   const src = source === 'caisse' ? 'caisse' : 'footer';
-  const consTexte = nettoyer(texteConsentement || c.consentement_texte || DEFAUTS.consentement_texte, 400);
+  const consTexte = nettoyer(texteConsentement || c.consentement_texte || (await defautsPour(gid)).consentement_texte, 400);
   const ins = await pool.query(
     `INSERT INTO boutique_infolettre_abonnes (gestionnaire_id, email, source, consentement_texte) VALUES ($1,$2,$3,$4) ON CONFLICT (gestionnaire_id, email) DO NOTHING RETURNING *`,
     [gid, mail, src, consTexte]);

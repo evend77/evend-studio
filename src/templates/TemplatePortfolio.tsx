@@ -3,11 +3,12 @@
 // Rendu public : couverture plein écran, galerie en mosaïque filtrable, visionneuse,
 // à propos, prestations et contact. S'adapte à la largeur de son conteneur
 // (vrai site ET aperçu de l'éditeur).
-// Add-ons branchés ici : Contact, Pub sponsor, « Cacher Propulsé par ».
+// Add-ons branchés ici : Contact, Pub sponsor, « Cacher Propulsé par », Infolettre.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AddonContact from '../addons/contact/AddonContact';
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
+import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
 
@@ -487,6 +488,12 @@ export default function TemplatePortfolio({ config: partiel, vendeurId, pubActiv
 
       {/* ── PIED DE PAGE ── */}
       <footer style={{ borderTop: `1px solid ${trait}`, padding: '34px 18px', textAlign: 'center', fontSize: 12, color: doux }}>
+        {!!vendeurId && (
+          <div style={{ maxWidth: 900, margin: '0 auto', textAlign: 'left' }}>
+            <BoutiqueInfolettre gestionnaireId={vendeurId} couleur={accent}
+              theme={{ titre: texte, doux, bord: trait, champFond: voile(texte, '0d'), champBord: voile(texte, '40'), champTexte: texte, boutonTexte: texteSur(accent) }} />
+          </div>
+        )}
         <p style={{ margin: 0 }}>© {new Date().getFullYear()} {c.nom}</p>
         {!cacherBadge && <p style={{ margin: '8px 0 0' }}>Propulsé par <span style={{ color: accent }}>e-Vend Studio</span></p>}
       </footer>

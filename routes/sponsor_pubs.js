@@ -1,8 +1,9 @@
 // routes/sponsor_pubs.js
 const express = require('express');
+const crypto = require('crypto');
 const router = express.Router();
 const pool = require('../db');
-const { authenticateToken, isAdmin } = require('../middleware/auth');
+const { authenticateToken, isAdmin, isCommanditaire } = require('../middleware/auth');
 const { getTousLesPlansPub, versDictionnaire: versDictPub, PLAN_PUB_DEFAUT } = require('../config/plansPub');
 const { verifierModerationIA, doitEtreRejetee } = require('./moderationIA');
 const { getMontantParClic } = require('../src/utils/monetisationPub');
@@ -58,7 +59,7 @@ async function deletePubImageFromR2(url) {
 }
 
 // POST — Upload d'une image/vidéo de PUB (ne touche PAS à sponsor_photos)
-router.post('/pubs/upload-image', authenticateToken, uploadPub.single('image'), async (req, res) => {
+router.post('/pubs/upload-image', authenticateToken, isCommanditaire, uploadPub.single('image'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'Aucun fichier reçu' });
 
@@ -87,7 +88,7 @@ router.post('/pubs/upload-image', authenticateToken, uploadPub.single('image'), 
 // ════════════════════════════════════════════════════════════════
 
 // GET — Récupérer les pubs du sponsor
-router.get('/pubs', authenticateToken, async (req, res) => {
+router.get('/pubs', authenticateToken, isCommanditaire, async (req, res) => {
   try {
     const sponsor_id = req.user.id;
     const result = await pool.query(
@@ -114,7 +115,7 @@ router.get('/pubs', authenticateToken, async (req, res) => {
 });
 
 // POST — Créer une pub (sponsor)
-router.post('/pubs', authenticateToken, async (req, res) => {
+router.post('/pubs', authenticateToken, isCommanditaire, async (req, res) => {
   try {
     const {
       titre, description, url_lien, type, effet,
@@ -261,20 +262,20 @@ router.post('/pubs', authenticateToken, async (req, res) => {
 });
 
 // PUT — Modifier une pub (édition complète)
-router.put('/pubs/:id', authenticateToken, async (req, res) => {
+router.put('/pubs/:id', authenticateToken, isCommanditaire, async (req, res) => {
   try {
     const { id } = req.params;
     const sponsor_id = req.user.id;
     const {
       titre, description, url_lien, type, effet,
-      images, prix_par_click, budget_type, budget_montant,
+      images, budget_type, budget_montant,
       categories,
       roue_active, codes_promo_roue,
       question, choix, compteur, code_promo, note, auteur
     } = req.body;
 
     const check = await pool.query(
-      'SELECT id, url_image FROM sponsor_pubs WHERE id = $1 AND sponsor_id = $2',
+      'SELECT id, url_image, statut FROM sponsor_pubs WHERE id = $1 AND sponsor_id = $2',
       [id, sponsor_id]
     );
     if (check.rows.length === 0) {
@@ -295,26 +296,31 @@ router.put('/pubs/:id', authenticateToken, async (req, res) => {
     // Si aucune nouvelle image fournie, on garde l'image existante
     const nouvelleUrlImage = (images && images.length > 0) ? images[0] : check.rows[0].url_image;
     const codesPromoArray = codes_promo_roue && codes_promo_roue.length > 0 ? codes_promo_roue : [];
+    // 🔒 Nouvelle photo : la pub est retirée de la diffusion jusqu'à ce que l'admin l'approuve (une pub rejetée reste rejetée)
+    const aReapprouver = nouvelleUrlImage !== check.rows[0].url_image && check.rows[0].statut !== 'rejete';
 
     const result = await pool.query(
       `UPDATE sponsor_pubs SET
         titre = $1, description = $2, url_image = $3, url_lien = $4,
-        type = $5, effet = $6, prix_par_click = $7, extra_data = $8,
-        budget_type = $9, budget_montant = $10,
-        categories = $11, roue_active = $12, codes_promo = $13,
+        type = $5, effet = $6, extra_data = $7,
+        budget_type = $8, budget_montant = $9,
+        categories = $10, roue_active = $11, codes_promo = $12,
+        actif = CASE WHEN $13::boolean THEN false ELSE actif END,
+        statut = CASE WHEN $13::boolean THEN 'en_attente' ELSE statut END,
         updated_at = NOW()
        WHERE id = $14 AND sponsor_id = $15
        RETURNING *`,
       [
         titre, description, nouvelleUrlImage, url_lien,
-        type || 'basique', effet || null, prix_par_click || 0.50, JSON.stringify(extra_data),
+        type || 'basique', effet || null, JSON.stringify(extra_data),
         budget_type || 'jour', budget_montant || 10,
         categories || [], roue_active || false, codesPromoArray,
+        aReapprouver,
         id, sponsor_id
       ]
     );
 
-    res.json({ success: true, message: 'Publicité modifiée avec succès', pub: result.rows[0] });
+    res.json({ success: true, message: aReapprouver ? 'Publicité modifiée — nouvelle photo en attente d\'approbation' : 'Publicité modifiée avec succès', pub: result.rows[0] });
   } catch (error) {
     console.error('❌ Erreur modification pub:', error);
     res.status(500).json({ error: 'Erreur lors de la modification de la publicité' });
@@ -322,7 +328,7 @@ router.put('/pubs/:id', authenticateToken, async (req, res) => {
 });
 
 // PUT — Activer/Désactiver une pub
-router.put('/pubs/:id/toggle', authenticateToken, async (req, res) => {
+router.put('/pubs/:id/toggle', authenticateToken, isCommanditaire, async (req, res) => {
   try {
     const { id } = req.params;
     const { actif } = req.body;
@@ -336,7 +342,8 @@ router.put('/pubs/:id/toggle', authenticateToken, async (req, res) => {
       return res.status(404).json({ error: 'Publicité non trouvée' });
     }
 
-    if (actif && ['en_attente', 'rejete'].includes(check.rows[0].statut)) {
+    // 🔒 Dans les deux sens : mettre « en pause » une pub en attente ou rejetée permettait ensuite de la publier
+    if (['en_attente', 'rejete'].includes(check.rows[0].statut)) {
       return res.status(403).json({
         error: check.rows[0].statut === 'rejete'
           ? 'Cette publicité a été rejetée et ne peut pas être réactivée. Contactez le support si vous pensez que c\'est une erreur.'
@@ -345,6 +352,12 @@ router.put('/pubs/:id/toggle', authenticateToken, async (req, res) => {
     }
 
     if (actif) {
+      await verifierBudgets();   // si la période vient de se terminer, le compteur repart d'abord à zéro
+      const budget = await pool.query('SELECT budget_depense >= budget_montant AS atteint FROM sponsor_pubs WHERE id = $1', [id]);
+      if (budget.rows[0]?.atteint) {
+        return res.status(403).json({ error: 'Le budget de cette publicité est atteint pour la période. Augmentez le budget ou attendez la prochaine période.' });
+      }
+
       const sponsorForfaitResult = await pool.query(
         'SELECT forfait_pub FROM sponsors WHERE id = $1',
         [sponsor_id]
@@ -384,7 +397,7 @@ router.put('/pubs/:id/toggle', authenticateToken, async (req, res) => {
 });
 
 // DELETE — Supprimer une pub
-router.delete('/pubs/:id', authenticateToken, async (req, res) => {
+router.delete('/pubs/:id', authenticateToken, isCommanditaire, async (req, res) => {
   try {
     const { id } = req.params;
     const sponsor_id = req.user.id;
@@ -420,7 +433,7 @@ router.delete('/pubs/:id', authenticateToken, async (req, res) => {
 // ════════════════════════════════════════════════════════════════
 
 // GET — Statistiques des pubs du sponsor
-router.get('/pubs/stats', authenticateToken, async (req, res) => {
+router.get('/pubs/stats', authenticateToken, isCommanditaire, async (req, res) => {
   try {
     const sponsor_id = req.user.id;
     const { periode = '30' } = req.query;
@@ -490,7 +503,7 @@ router.get('/pubs/stats', authenticateToken, async (req, res) => {
 
 // GET — Récupérer UNE pub du sponsor (pour pré-remplir le formulaire d'édition)
 // ⚠️ Doit rester APRÈS /pubs/stats, sinon /pubs/:id capte 'stats' comme un id.
-router.get('/pubs/:id', authenticateToken, async (req, res) => {
+router.get('/pubs/:id', authenticateToken, isCommanditaire, async (req, res) => {
   try {
     const { id } = req.params;
     const sponsor_id = req.user.id;
@@ -657,6 +670,28 @@ router.get('/pub/random/:categorieSite', async (req, res) => {
   }
 });
 
+// 🔒 Un seul clic PAYANT par visiteur, par pub, par 24 h. Le visiteur est son adresse IP, gardée seulement sous forme d'empreinte.
+let tableClics = null;
+function preparerTableClics() {
+  if (!tableClics) {
+    tableClics = pool.query(`CREATE TABLE IF NOT EXISTS pub_clics_payes (
+        pub_id TEXT NOT NULL, visiteur TEXT NOT NULL, clique_le TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (pub_id, visiteur))`).catch((e) => { tableClics = null; throw e; });
+  }
+  return tableClics;
+}
+// true = ce clic doit être facturé. Une seule requête : deux clics simultanés ne peuvent pas passer tous les deux.
+async function premierClicDu24h(pubId, req) {
+  await preparerTableClics();
+  const visiteur = crypto.createHash('sha256').update(`${process.env.JWT_SECRET}|${req.ip || 'inconnue'}`).digest('hex');
+  await pool.query(`DELETE FROM pub_clics_payes WHERE clique_le < NOW() - INTERVAL '24 hours'`);
+  const r = await pool.query(
+    `INSERT INTO pub_clics_payes (pub_id, visiteur) VALUES ($1, $2) ON CONFLICT (pub_id, visiteur) DO NOTHING RETURNING 1`,
+    [String(pubId), visiteur]
+  );
+  return r.rowCount === 1;
+}
+
 // POST — Track un clic sur une pub
 router.post('/pub/:id/click', async (req, res) => {
   try {
@@ -664,17 +699,26 @@ router.post('/pub/:id/click', async (req, res) => {
     const { gestionnaireId } = req.body;
 
     const pubResult = await pool.query(
-      'SELECT sponsor_id, prix_par_click, budget_depense FROM sponsor_pubs WHERE id = $1',
+      `SELECT sp.id AS pub_id, sp.sponsor_id, sp.prix_par_click,
+              (sp.actif = true AND s.active = true AND s.solde_portefeuille > 0) AS diffusable
+         FROM sponsor_pubs sp JOIN sponsors s ON s.id = sp.sponsor_id WHERE sp.id = $1`,
       [id]
     );
     if (pubResult.rows.length === 0) {
       return res.status(404).json({ error: 'Publicité non trouvée' });
     }
-    const { sponsor_id, prix_par_click } = pubResult.rows[0];
-    const prixClic = parseFloat(prix_par_click) || 0;
+    const { sponsor_id, prix_par_click, diffusable } = pubResult.rows[0];
+    // 🔒 Pub en pause, rejetée, en attente ou portefeuille vide : aucun débit, aucun crédit
+    if (!diffusable) return res.json({ success: true });
+    // Clic répété du même visiteur : le lien s'ouvre quand même, rien n'est compté ni facturé
+    if (!(await premierClicDu24h(pubResult.rows[0].pub_id, req))) return res.json({ success: true });
+    const prixClic = Math.max(0, parseFloat(prix_par_click) || 0);
 
     await pool.query(
-      `UPDATE sponsor_pubs SET clics = clics + 1, budget_depense = budget_depense + $2 WHERE id = $1`,
+      `UPDATE sponsor_pubs SET clics = clics + 1, budget_depense = budget_depense + $2,
+         actif  = CASE WHEN budget_depense + $2 >= budget_montant THEN false ELSE actif END,
+         statut = CASE WHEN budget_depense + $2 >= budget_montant THEN 'budget_epuise' ELSE statut END
+       WHERE id = $1`,
       [id, prixClic]
     );
 
@@ -1057,95 +1101,61 @@ router.delete('/admin/:id', authenticateToken, isAdmin, async (req, res) => {
   }
 });
 
-// ── VÉRIFICATION DES BUDGETS (CRON) ──────────────────────────────────
-router.get('/verifier-budgets', async (req, res) => {
+// ── VÉRIFICATION DES BUDGETS — lancée par le serveur lui-même, chaque heure (aucune tâche planifiée à installer) ──
+// Périodes : jour = 24 h, semaine = 7 jours, mois et année = changement de mois ou d'année civile.
+// Le budget compte les CLICS seulement (budget_depense) ; les apparitions sont débitées du portefeuille sans compter ici.
+async function verifierBudgets() {
+  // 1. Nouvelle période : compteur à zéro. Une pub coupée pour budget repart seulement s'il reste de l'argent au portefeuille.
+  const resets = await pool.query(`
+    UPDATE sponsor_pubs sp SET
+      budget_depense = 0,
+      actif  = CASE WHEN sp.statut = 'budget_epuise' AND s.solde_portefeuille > 0 THEN true ELSE sp.actif END,
+      statut = CASE WHEN sp.statut = 'budget_epuise' AND s.solde_portefeuille > 0 THEN 'active' ELSE sp.statut END,
+      budget_date_debut = LOCALTIMESTAMP,
+      budget_date_fin = LOCALTIMESTAMP + CASE sp.budget_type
+        WHEN 'jour' THEN INTERVAL '1 day'
+        WHEN 'semaine' THEN INTERVAL '7 days'
+        WHEN 'mois' THEN INTERVAL '1 month'
+        WHEN 'annee' THEN INTERVAL '1 year'
+      END
+    FROM sponsors s
+    WHERE s.id = sp.sponsor_id AND (
+         (sp.budget_type = 'jour'    AND (sp.budget_date_debut IS NULL OR sp.budget_date_debut <= LOCALTIMESTAMP - INTERVAL '1 day'))
+      OR (sp.budget_type = 'semaine' AND (sp.budget_date_debut IS NULL OR sp.budget_date_debut <= LOCALTIMESTAMP - INTERVAL '7 days'))
+      OR (sp.budget_type = 'mois'    AND (sp.budget_date_debut IS NULL OR date_trunc('month', sp.budget_date_debut) < date_trunc('month', LOCALTIMESTAMP)))
+      OR (sp.budget_type = 'annee'   AND (sp.budget_date_debut IS NULL OR date_trunc('year', sp.budget_date_debut) < date_trunc('year', LOCALTIMESTAMP))))
+    RETURNING sp.id, sp.budget_type`);
+
+  // 2. Budget de la période atteint : pause
+  const coupees = await pool.query(`
+    UPDATE sponsor_pubs SET actif = false, statut = 'budget_epuise', updated_at = NOW()
+    WHERE actif = true AND budget_depense >= budget_montant
+    RETURNING id, budget_depense, budget_montant`);
+
+  return {
+    desactives: coupees.rowCount,
+    budgetExpires: [
+      ...resets.rows.map((r) => ({ id: r.id, raison: 'reset_periode', type: r.budget_type })),
+      ...coupees.rows.map((r) => ({ id: r.id, raison: 'budget_atteint', depense: parseFloat(r.budget_depense), budget: r.budget_montant })),
+    ],
+  };
+}
+
+async function verificationPlanifiee() {
   try {
-    const result = await pool.query(`
-      SELECT 
-        sp.id, sp.statut, sp.budget_type, sp.budget_montant, sp.budget_depense,
-        sp.budget_date_debut, sp.budget_date_fin,
-        COALESCE(SUM(asp.clics * sp.prix_par_click), 0) as cout_estime
-      FROM sponsor_pubs sp
-      LEFT JOIN addon_pub_stats asp ON asp.pub_id = sp.id 
-        AND asp.date >= DATE_TRUNC('day', NOW())
-      WHERE sp.actif = true OR sp.statut = 'budget_epuise'
-      GROUP BY sp.id
-    `);
+    const r = await verifierBudgets();
+    if (r.budgetExpires.length) console.log('💰 Budgets de pubs :', JSON.stringify(r.budgetExpires));
+  } catch (error) {
+    console.error('❌ Erreur vérification budgets:', error.message);
+  }
+}
+setTimeout(verificationPlanifiee, 60 * 1000).unref();               // peu après le démarrage
+setInterval(verificationPlanifiee, 60 * 60 * 1000).unref();         // puis chaque heure
 
-    const now = new Date();
-    let desactives = 0;
-    let budgetExpires = [];
-
-    for (const pub of result.rows) {
-      const debut = new Date(pub.budget_date_debut);
-      let reset = false;
-
-      if (pub.budget_type === 'jour') {
-        const diffJours = Math.floor((now.getTime() - debut.getTime()) / (1000 * 60 * 60 * 24));
-        if (diffJours >= 1) reset = true;
-      } else if (pub.budget_type === 'semaine') {
-        const diffSemaines = Math.floor((now.getTime() - debut.getTime()) / (1000 * 60 * 60 * 24 * 7));
-        if (diffSemaines >= 1) reset = true;
-      } else if (pub.budget_type === 'mois') {
-        const diffMois = (now.getFullYear() - debut.getFullYear()) * 12 + now.getMonth() - debut.getMonth();
-        if (diffMois >= 1) reset = true;
-      } else if (pub.budget_type === 'annee') {
-        const diffAnnees = now.getFullYear() - debut.getFullYear();
-        if (diffAnnees >= 1) reset = true;
-      }
-
-      // Nouvelle période : on réinitialise le budget ET on réactive si elle avait été
-      // coupée pour budget épuisé (mais pas si le sponsor l'avait lui-même mise en pause).
-      if (reset) {
-        await pool.query(
-          `UPDATE sponsor_pubs SET 
-            budget_depense = 0,
-            actif = CASE WHEN statut = 'budget_epuise' THEN true ELSE actif END,
-            statut = CASE WHEN statut = 'budget_epuise' THEN 'active' ELSE statut END,
-            budget_date_debut = NOW(),
-            budget_date_fin = NOW() + INTERVAL '1 ' || 
-              CASE budget_type 
-                WHEN 'jour' THEN 'day'
-                WHEN 'semaine' THEN 'week'
-                WHEN 'mois' THEN 'month'
-                WHEN 'annee' THEN 'year'
-              END
-           WHERE id = $1`,
-          [pub.id]
-        );
-        budgetExpires.push({
-          id: pub.id,
-          raison: 'reset_periode',
-          type: pub.budget_type
-        });
-        continue; // période fraîche — pas de vérification de dépassement ce tour-ci
-      }
-
-      const depense = parseFloat(pub.budget_depense || 0);
-      const coutEstime = parseFloat(pub.cout_estime || 0);
-      const totalDepense = Math.max(depense, coutEstime);
-
-      if (totalDepense >= pub.budget_montant) {
-        await pool.query(
-          `UPDATE sponsor_pubs SET actif = false, statut = 'budget_epuise' WHERE id = $1`,
-          [pub.id]
-        );
-        desactives++;
-        budgetExpires.push({
-          id: pub.id,
-          raison: 'budget_atteint',
-          depense: totalDepense,
-          budget: pub.budget_montant
-        });
-      }
-    }
-
-    res.json({
-      success: true,
-      pubs_verifies: result.rows.length,
-      desactives,
-      budgetExpires
-    });
+// 🔒 Admin seulement : lancement à la main
+router.get('/verifier-budgets', authenticateToken, isAdmin, async (req, res) => {
+  try {
+    res.json({ success: true, ...(await verifierBudgets()) });
   } catch (error) {
     console.error('❌ Erreur vérification budgets:', error);
     res.status(500).json({ error: 'Erreur lors de la vérification des budgets' });
@@ -1153,7 +1163,8 @@ router.get('/verifier-budgets', async (req, res) => {
 });
 
 // ── WEBHOOK POUR LES CLICS (mise à jour du budget) ──────────────────
-router.post('/webhook/click', async (req, res) => {
+// 🔒 Admin seulement : aucune page ne l'appelle, et il permettait à n'importe qui de vider le budget d'une pub
+router.post('/webhook/click', authenticateToken, isAdmin, async (req, res) => {
   try {
     const { pub_id, cout } = req.body;
 

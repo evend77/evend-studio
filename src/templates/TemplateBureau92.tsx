@@ -3,11 +3,12 @@
 // Un site présenté comme un bureau d'ordinateur du début des années 90 : icônes,
 // fenêtres qu'on déplace, barre de menu, écran de démarrage. Pensé pour une agence
 // qui fait des sites web. Dessins et couleurs originaux. Adapté au téléphone.
-// Add-ons branchés ici : Contact, Pub sponsor, « Cacher Propulsé par ».
+// Add-ons branchés ici : Contact, Pub sponsor, « Cacher Propulsé par », Infolettre.
 
 import { useEffect, useRef, useState } from 'react';
 import AddonContact from '../addons/contact/AddonContact';
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
+import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
 import { completer, lienWeb, texteSur, useCacherBadge, useLargeur } from './communVitrine';
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
@@ -326,6 +327,12 @@ export default function TemplateBureau92({ config: partiel, vendeurId, pubActive
             }}
           />
         </div>
+        {!!vendeurId && (
+          <div style={{ maxWidth: 900, margin: '0 auto', textAlign: 'left' }}>
+            <BoutiqueInfolettre gestionnaireId={vendeurId} couleur={c.couleurBarre}
+              theme={{ titre: '#111111', doux: '#333333', bord: '#8a8a8a', champFond: '#ffffff', champBord: '#8a8a8a', champTexte: '#111111', boutonTexte: texteSur(c.couleurBarre), erreur: '#b91c1c' }} />
+          </div>
+        )}
         <div style={{ textAlign: 'right', marginTop: 8 }}><button type="button" className="b92-btn" onClick={() => fermer('contact')}>Annuler</button></div>
       </>
     ),
