@@ -46,6 +46,7 @@ export const PHOTOS: Record<string, string> = {
   'boutique-pop':             'https://images.pexels.com/photos/5382917/pexels-photo-5382917.jpeg?auto=compress&cs=tinysrgb&w=800',
   'boutique-nocturne':        '/apercus/boutique-nocturne.jpg',
   'boutique-orbite':          '/apercus/boutique-orbite.jpg',
+  'boutique-retro':           '/apercus/boutique-retro.jpg',
   'agricole':                     'https://images.pexels.com/photos/2255801/pexels-photo-2255801.jpeg?auto=compress&cs=tinysrgb&w=800',
   'boutique-agricole':             'https://images.pexels.com/photos/2255801/pexels-photo-2255801.jpeg?auto=compress&cs=tinysrgb&w=800',
   // Multi-vendeur
@@ -415,6 +416,14 @@ export const TEMPLATES: Template[] = [
     description: "Style cosmique : marine profond et crème, grand titre sur photo, sphères colorées qui flottent, cartes en verre, fonds photo en bandes, titres à chasse fixe. Mode clair ou sombre. Tout est réglable, avec panier, compte acheteur et tous les add-ons.",
     fonctionnalites: ['Marine, crème et sphères colorées réglables, mode clair ou sombre', 'Grand titre sur photo, fonds photo en bandes, cartes en verre', 'Sections masquables et réordonnables', 'Panier, paiement Stripe ou PayPal et compte acheteur'],
     disponible: true, nouveau: true, couleur: '#d81b60',
+  },
+  {
+    id: 'boutique-retro',
+    nom: 'Simplisse Rétro',
+    groupe: 'boutique-generique',
+    description: "Boutique au look des années 90 : fond sarcelle, fenêtres grises à barre bleue, bandeau défilant, menu de gauche, compteur de visiteurs et bande « en construction ». Page produit dans le même style. Tout est réglable, avec panier, compte acheteur et tous les add-ons.",
+    fonctionnalites: ['Fenêtres style Windows 98, bandeau défilant et compteur de visiteurs', 'Page produit, catalogue, blogue et pied de page dans le même style', 'Sections masquables et réordonnables', 'Panier, paiement Stripe ou PayPal et compte acheteur'],
+    disponible: true, nouveau: true, couleur: '#008080',
   },
   {
     id: 'boutique-agricole',

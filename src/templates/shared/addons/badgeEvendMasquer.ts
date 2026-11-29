@@ -249,3 +249,9 @@ export function configOrbiteAvecBadge(config: any, addons: Record<string, boolea
   const orbite = (base && typeof base === 'object') ? base : {};
   return { ...config, orbite: { ...orbite, footer: { ...(orbite.footer || {}), afficherPropulse: !badgeMasque(addons) } } };
 }
+// Template Simplisse Rétro : le pied de page se lit dans config.retro.footer.afficherPropulse.
+// `base` = config.retro déjà lue : on n'écrase jamais la config du gestionnaire.
+export function configRetroAvecBadge(config: any, addons: Record<string, boolean> | null | undefined, base: any): any {
+  const retro = (base && typeof base === 'object') ? base : {};
+  return { ...config, retro: { ...retro, footer: { ...(retro.footer || {}), afficherPropulse: !badgeMasque(addons) } } };
+}
