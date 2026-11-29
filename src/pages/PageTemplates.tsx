@@ -47,6 +47,7 @@ export const PHOTOS: Record<string, string> = {
   'boutique-nocturne':        '/apercus/boutique-nocturne.jpg',
   'boutique-orbite':          '/apercus/boutique-orbite.jpg',
   'boutique-retro':           '/apercus/boutique-retro.jpg',
+  'boutique-arcade':          '/apercus/boutique-arcade.jpg',
   'agricole':                     'https://images.pexels.com/photos/2255801/pexels-photo-2255801.jpeg?auto=compress&cs=tinysrgb&w=800',
   'boutique-agricole':             'https://images.pexels.com/photos/2255801/pexels-photo-2255801.jpeg?auto=compress&cs=tinysrgb&w=800',
   // Multi-vendeur
@@ -424,6 +425,14 @@ export const TEMPLATES: Template[] = [
     description: "Boutique au look des années 90 : fond sarcelle, fenêtres grises à barre bleue, bandeau défilant, menu de gauche, compteur de visiteurs et bande « en construction ». Page produit dans le même style. Tout est réglable, avec panier, compte acheteur et tous les add-ons.",
     fonctionnalites: ['Fenêtres style Windows 98, bandeau défilant et compteur de visiteurs', 'Page produit, catalogue, blogue et pied de page dans le même style', 'Sections masquables et réordonnables', 'Panier, paiement Stripe ou PayPal et compte acheteur'],
     disponible: true, nouveau: true, couleur: '#008080',
+  },
+  {
+    id: 'boutique-arcade',
+    nom: 'Simplisse Arcade',
+    groupe: 'boutique-generique',
+    description: "Boutique de salle d'arcade : nuit violette, néons, dessins en pixels, barre de score, bouton START et cartes en cartouche. Tout est réglable, avec panier, compte acheteur et tous les add-ons.",
+    fonctionnalites: ['Écran d\'accueil arcade : score, dessins cliquables et bouton START', 'Néons rouge, bleu et jaune réglables, titres en pixels', 'Sections masquables et réordonnables', 'Panier, paiement Stripe ou PayPal et compte acheteur'],
+    disponible: true, nouveau: true, couleur: '#ff3b4e',
   },
   {
     id: 'boutique-agricole',

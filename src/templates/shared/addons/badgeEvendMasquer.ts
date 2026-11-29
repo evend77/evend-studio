@@ -255,3 +255,10 @@ export function configRetroAvecBadge(config: any, addons: Record<string, boolean
   const retro = (base && typeof base === 'object') ? base : {};
   return { ...config, retro: { ...retro, footer: { ...(retro.footer || {}), afficherPropulse: !badgeMasque(addons) } } };
 }
+
+// Template Simplisse Arcade : le pied de page se lit dans config.arcade.footer.afficherPropulse.
+// `base` = config.arcade déjà lue : on n'écrase jamais la config du gestionnaire.
+export function configArcadeAvecBadge(config: any, addons: Record<string, boolean> | null | undefined, base: any): any {
+  const arcade = (base && typeof base === 'object') ? base : {};
+  return { ...config, arcade: { ...arcade, footer: { ...(arcade.footer || {}), afficherPropulse: !badgeMasque(addons) } } };
+}
