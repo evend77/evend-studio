@@ -1049,17 +1049,13 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
       couleurGroupe: '#c9a96e',
       sousGroupes: [
         {
-          titre: 'Présentation simple',
-          templates: [
-            { id: 'vitrine-carte',        titre: 'Carte & Présentation', desc: "Restaurants, cafés, commerces. Carte avec prix, horaires avec badge Ouvert / Fermé, photos et plan.",         icone: '📍', couleur: '#f97316', disponible: true },
-            { id: 'vitrine-evenementiel', titre: 'Événementiel',         desc: "Conférences, galas, festivals. Compte à rebours, programme, invités, billetterie externe et plan.",       icone: '🎉', couleur: '#ec4899', disponible: true },
-          ]
-        },
-        {
           titre: 'Portfolio & Services professionnels',
           templates: [
             { id: 'vitrine-portfolio',        titre: 'Portfolio',               desc: "Photographes, artistes, artisans. Galerie filtrable plein écran, à propos, prestations et formulaire.",                                                     icone: '🖼',  couleur: '#c9a96e', disponible: true },
             { id: 'vitrine-cv',               titre: 'CV Professionnel',        desc: "Votre profil professionnel : expérience, formation, compétences, réalisations, PDF et formulaire.",                                                          icone: '💼',  couleur: '#0ea5e9', disponible: true },
+            { id: 'vitrine-carte',        titre: 'Carte & Présentation', desc: "Restaurants, cafés, commerces. Carte avec prix, horaires avec badge Ouvert / Fermé, photos, plan et formulaire.",         icone: '📍', couleur: '#f97316', disponible: true },
+            { id: 'vitrine-evenementiel', titre: 'Événementiel',         desc: "Conférences, galas, festivals. Compte à rebours, programme, invités, billetterie externe, plan et formulaire.",       icone: '🎉', couleur: '#ec4899', disponible: true },
+            { id: 'vitrine-retro',        titre: 'Rétro',               desc: "Style fin des années 90 : bandeau défilant, menu à gauche, compteur de visiteurs et livre d'or.", icone: '💾', couleur: '#008080', disponible: true },
             { id: 'vitrine-pro-entrepreneur', titre: 'Pro Entrepreneur ⭐',     desc: 'Badge rotatif, stats animées, équipe, blog, témoignages, formulaire devis. 25$.',                                               icone: '🏗️', couleur: '#f59e0b', disponible: true, prix: '25$' },
             { id: 'vitrine-pro-tech',         titre: 'Pro Tech / SaaS ⭐',      desc: 'Ticker défilant, hero vidéo/photo, solutions, tarifs, partenaires. 25$.',                                                        icone: '💻',  couleur: '#c026d3', disponible: true, prix: '25$' },
             { id: 'vitrine-pro-sante',        titre: 'Pro Santé / Clinique ⭐', desc: 'Carte Google Maps, formulaire contact, équipe médicale, FAQ, scroll reveal. 25$.',                                              icone: '🏥',  couleur: '#1e6fa8', disponible: true, prix: '25$' },
@@ -2020,7 +2016,7 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
             {categorie.id === 'boutiques' && !(grilleBoutiques && grilleBoutiques.length) && <EncadrePrixListe icone="🛍" titre="Combien coûtent les boutiques ?" texte={<>Le prix d'une boutique dépend du <b style={{ color: '#fff' }}>nombre de produits</b> dont vous avez besoin (paliers). Le prix de chaque palier s'affiche ici dès qu'il est réglé. Les taxes s'ajoutent au prix.</>} lignes={[]} toujours />}
             {categorie.id === 'multivendeur' && forfaitsMV.length > 0 && <EncadrePrixMV plans={forfaitsMV} />}
             {categorie.id === 'vitrines' && <EncadrePrixListe icone="🖼" titre="Combien coûte un site vitrine ?" texte={<>Un <b style={{ color: '#fff' }}>prix fixe par type de site</b> : tous les templates d'une même sous-catégorie ont le même prix. Les taxes s'ajoutent au prix.</>}
-              lignes={SOUS_CATEGORIES_VITRINES.map(g => ({ icone: g.icone, label: g.label, prix: prixGroupesVitrines[g.id] || '' })).filter(l => l.prix)} />}
+              lignes={SOUS_CATEGORIES_VITRINES.filter(g => CATALOGUE_TEMPLATES.some(t => t.groupe === g.id)).map(g => ({ icone: g.icone, label: g.label, prix: prixGroupesVitrines[g.id] || '' })).filter(l => l.prix)} />}
             {categorie.id === 'locations' && grilleLocations && <EncadrePrixLocations grille={{ paliers: grilleLocations.paliers }} />}
             {categorie.id === 'locations' && !grilleLocations && <EncadrePrixListe icone="🏠" titre="Combien coûte la location de biens ?" texte={<>Le prix du template de location de biens (calendrier de disponibilité et dépôt inclus). Les taxes s'ajoutent au prix.</>}
               lignes={(categorie.sousGroupes || []).reduce((acc: any[], sg: any) => acc.concat(sg.templates || []), []).map((t: any) => ({ label: String(t.titre), prix: prixParTemplate[t.id] || '' })).filter((l: any) => l.prix)} />}

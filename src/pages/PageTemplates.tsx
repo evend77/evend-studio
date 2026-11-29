@@ -52,6 +52,7 @@ export const PHOTOS: Record<string, string> = {
   'multi-vendeur-premium': 'https://images.pexels.com/photos/4483610/pexels-photo-4483610.jpeg?auto=compress&cs=tinysrgb&w=800',
   'multi-vendeur-local':   'https://images.pexels.com/photos/375880/pexels-photo-375880.jpeg?auto=compress&cs=tinysrgb&w=800',
   // Vitrine
+  'vitrine-retro':        'https://images.pexels.com/photos/12821604/pexels-photo-12821604.jpeg?auto=compress&cs=tinysrgb&w=800',
   'vitrine-portfolio':    'https://images.pexels.com/photos/4974914/pexels-photo-4974914.jpeg?auto=compress&cs=tinysrgb&w=800',
   'vitrine-carte':        'https://images.pexels.com/photos/6347888/pexels-photo-6347888.jpeg?auto=compress&cs=tinysrgb&w=800',
   'vitrine-cv':           'https://images.pexels.com/photos/3184291/pexels-photo-3184291.jpeg?auto=compress&cs=tinysrgb&w=800',
@@ -438,21 +439,21 @@ export const TEMPLATES: Template[] = [
     fonctionnalites: ['Produits locaux & artisans', 'Marketplace régionale', 'Catalogue unifié', 'Bientôt disponible'],
     disponible: false, nouveau: false, couleur: '#78350f',
   },
-  // ── VITRINE SANS FORMULAIRE ──
+  // ── VITRINE AVEC FORMULAIRE (carte et événement) ──
   {
     id: 'vitrine-carte',
     nom: 'Carte & Présentation',
-    groupe: 'vitrine',
+    groupe: 'vitrine-contact',
     description: 'Restaurants, cafés et commerces locaux. Grande photo, menu ou services avec prix, horaires avec badge Ouvert / Fermé, photos et plan.',
-    fonctionnalites: ['Carte ou menu par catégories', 'Horaires avec badge Ouvert / Fermé', 'Adresse, itinéraire et plan', 'Photos et avis'],
+    fonctionnalites: ['Carte ou menu par catégories', 'Horaires avec badge Ouvert / Fermé', 'Adresse, itinéraire et plan', 'Photos et avis', 'Formulaire contact'],
     disponible: true, nouveau: false, couleur: '#f97316',
   },
   {
     id: 'vitrine-evenementiel',
     nom: 'Événementiel',
-    groupe: 'vitrine',
+    groupe: 'vitrine-contact',
     description: 'Conférences, galas, mariages, festivals. Compte à rebours, programme sur un ou plusieurs jours, invités et billetterie externe.',
-    fonctionnalites: ['Compte à rebours', 'Programme et invités', 'Billetterie externe', 'Photos, lieu et plan'],
+    fonctionnalites: ['Compte à rebours', 'Programme et invités', 'Billetterie externe', 'Photos, lieu et plan', 'Formulaire contact'],
     disponible: true, nouveau: false, couleur: '#ec4899',
   },
   // ── VITRINE AVEC FORMULAIRE ──
@@ -463,6 +464,14 @@ export const TEMPLATES: Template[] = [
     description: 'Photographes, artistes, artisans. Galerie en mosaïque avec filtres et visionneuse plein écran, à propos, prestations et contact.',
     fonctionnalites: ['Galerie filtrable plein écran', 'À propos et prestations', 'Formulaire contact', 'Liens réseaux sociaux'],
     disponible: true, nouveau: false, couleur: '#c9a96e',
+  },
+  {
+    id: 'vitrine-retro',
+    nom: 'Rétro',
+    groupe: 'vitrine-contact',
+    description: "L'allure des premiers sites de la fin des années 90 : bandeau défilant, menu à gauche, compteur de visiteurs et livre d'or. Adapté au téléphone.",
+    fonctionnalites: ['Style fin des années 90', 'Spécialités et album photos', "Livre d'or (contact)", 'Compteur et bandeau défilant'],
+    disponible: true, nouveau: true, couleur: '#008080',
   },
   {
     id: 'vitrine-cv',
@@ -832,7 +841,7 @@ export const GROUPES: { id: Groupe; label: string; icone: string; couleur: strin
   { id: 'boutique-industrie', label: 'Boutique en ligne — Par industrie',   icone: '🎨', couleur: '#d97706', desc: "Boutiques prêtes-à-l'emploi avec thème visuel dédié à votre secteur" },
   { id: 'multi-vendeur',      label: 'Transactionnel multi-produit — multi-vendeur', icone: '🏪', couleur: '#fbbf24', desc: 'Marketplace complète avec plusieurs vendeurs indépendants' },
   { id: 'vitrine',            label: 'Sites vitrine (sans formulaire)',     icone: '🖼', couleur: '#c9a96e', desc: 'Présence en ligne simple — carte de visite, événement, horaires' },
-  { id: 'vitrine-contact',    label: 'Sites vitrine (avec formulaire)',     icone: '✉️', couleur: '#0ea5e9', desc: 'Portfolio, CV, pages pro avec formulaire de contact ou devis' },
+  { id: 'vitrine-contact',    label: 'Sites vitrine (avec formulaire)',     icone: '✉️', couleur: '#0ea5e9', desc: 'Portfolio, CV, carte, événement et pages pro avec formulaire de contact ou devis' },
   { id: 'cours',              label: 'Cours & Formation',                  icone: '🎹', couleur: '#e8a87c', desc: 'Portfolio artistique et page de cours pour musiciens, coachs et formateurs' },
   { id: 'resto',              label: 'Restaurant & Fast Food',             icone: '🍔', couleur: '#e8820a', desc: 'Menu, réservation de table, avis et carte Google Maps' },
   { id: 'profession',         label: 'Profession',                        icone: '💼', couleur: '#c9a84c', desc: "Sites professionnels dédiés aux services : avocat, coiffure et plus" },

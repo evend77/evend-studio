@@ -22,6 +22,7 @@ import TemplatePortfolio              from '../templates/TemplatePortfolio';
 import TemplateCV                     from '../templates/TemplateCV';
 import TemplateCarte                  from '../templates/TemplateCarte';
 import TemplateEvenementiel           from '../templates/TemplateEvenementiel';
+import TemplateRetro                  from '../templates/TemplateRetro';
 import TemplateReservation            from '../templates/TemplateReservation';
 import TemplateLocationAstro          from '../templates/TemplateLocationAstro';
 import TemplateSpectacle              from '../templates/TemplateSpectacle';
@@ -2312,6 +2313,7 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
     if (templateId === 'vitrine-cv')               return <TemplateCV config={(config as any).cv} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
     if (templateId === 'vitrine-carte')            return <TemplateCarte config={(config as any).carte} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
     if (templateId === 'vitrine-evenementiel')     return <TemplateEvenementiel config={(config as any).evenement} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
+    if (templateId === 'vitrine-retro')            return <TemplateRetro config={(config as any).retro} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
     return <TemplateVitrine config={config} />;
   };
 

@@ -157,6 +157,12 @@ async function envoyerEmail({ to, subject, html, replyTo }) {
 // COULEURS PAR TEMPLATE — pour le branding de l'email
 // ─────────────────────────────────────────────────────────────────────────────
 const TEMPLATE_BRANDING = {
+  // Vitrines simples
+  'vitrine-portfolio':    { couleur: '#c9a96e', fond: '#0f0f11', nom: 'Portfolio',             icone: '🖼️' },
+  'vitrine-cv':           { couleur: '#1f4e79', fond: '#14304a', nom: 'CV Professionnel',      icone: '💼' },
+  'vitrine-carte':        { couleur: '#6b4f38', fond: '#2c2620', nom: 'Carte & Présentation',  icone: '📍' },
+  'vitrine-evenementiel': { couleur: '#a8873f', fond: '#0b0b0c', nom: 'Événementiel',          icone: '🎉' },
+  'vitrine-retro':        { couleur: '#000080', fond: '#008080', nom: 'Rétro',                 icone: '💾' },
   'cours-coach':        { couleur: '#C9A96E', fond: '#2C3E35', nom: 'Coach de Vie',          icone: '🌿' },
   'cours-danse':        { couleur: '#e91e8c', fond: '#0a0a0f', nom: 'École de Danse',         icone: '💃' },
   'cours-peinture':     { couleur: '#e63946', fond: '#1a1a2e', nom: 'École de Peinture',      icone: '🎨' },

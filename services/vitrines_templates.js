@@ -5,7 +5,7 @@
 'use strict';
 
 const TEMPLATES_VITRINE = new Set([
-  'vitrine-carte', 'vitrine-evenementiel', 'vitrine-portfolio', 'vitrine-cv',
+  'vitrine-carte', 'vitrine-evenementiel', 'vitrine-portfolio', 'vitrine-cv', 'vitrine-retro',
   'vitrine-pro-entrepreneur', 'vitrine-pro-tech', 'vitrine-pro-beaute', 'vitrine-pro-mariage',
   'vitrine-pro-sante', 'vitrine-paysager', 'cours-danse', 'cours-peinture',
   'cours-equitation', 'cours-yoga', 'cours-cuisine', 'cours-web',
