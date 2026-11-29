@@ -22,7 +22,7 @@ import TemplatePortfolio              from '../templates/TemplatePortfolio';
 import TemplateCV                     from '../templates/TemplateCV';
 import TemplateCarte                  from '../templates/TemplateCarte';
 import TemplateEvenementiel           from '../templates/TemplateEvenementiel';
-import TemplateRetro                  from '../templates/TemplateRetro';
+import TemplateRetro, { lireConfigRetro } from '../templates/TemplateRetro';
 import TemplateBureau92               from '../templates/TemplateBureau92';
 import TemplateGameRetro              from '../templates/TemplateGameRetro';
 import TemplateReservation            from '../templates/TemplateReservation';
@@ -2499,7 +2499,7 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
     if (templateId === 'vitrine-cv')               return <TemplateCV config={(config as any).cv} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
     if (templateId === 'vitrine-carte')            return <TemplateCarte config={(config as any).carte} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
     if (templateId === 'vitrine-evenementiel')     return <TemplateEvenementiel config={(config as any).evenement} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
-    if (templateId === 'vitrine-retro')            return <TemplateRetro config={(config as any).retro} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
+    if (templateId === 'vitrine-retro')            return <TemplateRetro config={lireConfigRetro(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
     if (templateId === 'vitrine-bureau92')         return <TemplateBureau92 config={(config as any).bureau92} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
     if (templateId === 'vitrine-gameretro')        return <TemplateGameRetro config={(config as any).gameretro} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} />;
     return <TemplateVitrine config={config} />;

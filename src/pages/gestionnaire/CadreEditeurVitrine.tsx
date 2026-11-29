@@ -188,13 +188,14 @@ interface PropsCadre<C extends object> {
   nom: string;                          // pour les messages (ex. « votre CV »)
   defaut: C;
   completer: (c: any) => C;
+  lire?: (configSite: any) => any;      // pour relire une ancienne clé (sinon sites.config[cle])
   onSauvegarde: (config: any) => Promise<void>;
   onglets: { id: string; nom: string }[];
   panneau: (onglet: string, config: C, maj: <K extends keyof C>(champ: K, valeur: C[K]) => void, outils: OutilsPhoto) => React.ReactNode;
   apercu: (config: C) => React.ReactNode;
 }
 
-export default function CadreEditeurVitrine<C extends object>({ vendeurId, cle, nom, defaut, completer, onSauvegarde, onglets, panneau, apercu }: PropsCadre<C>) {
+export default function CadreEditeurVitrine<C extends object>({ vendeurId, cle, nom, defaut, completer, lire, onSauvegarde, onglets, panneau, apercu }: PropsCadre<C>) {
   const [config, setConfig] = useState<C>(defaut);
   const [chargement, setChargement] = useState<'en-cours' | 'ok' | 'erreur'>('en-cours');
   const [essai, setEssai] = useState(0);
@@ -228,12 +229,12 @@ export default function CadreEditeurVitrine<C extends object>({ vendeurId, cle, 
       })
       .then(site => {
         if (annule) return;
-        setConfig(completer(site?.config?.[cle]));
+        setConfig(completer(lire ? lire(site?.config) : site?.config?.[cle]));
         setChargement('ok');
       })
       .catch(() => { if (!annule) setChargement('erreur'); });
     return () => { annule = true; };
-  }, [vendeurId, cle, completer, essai]);
+  }, [vendeurId, cle, completer, lire, essai]);
 
   useEffect(() => {
     if (!modifie) return;

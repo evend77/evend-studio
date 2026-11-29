@@ -1,8 +1,8 @@
 // src/pages/gestionnaire/ConfigTemplateRetro.tsx
 // e-Vend Studio — Page config du template « Rétro » (vitrine-retro)
-// Le contenu est enregistré dans config.retro du site.
+// Le contenu est enregistré dans config.vitrineRetro du site.
 
-import TemplateRetro, { CONFIG_RETRO_DEFAUT, POLICES_RETRO, completerRetro } from '../../templates/TemplateRetro';
+import TemplateRetro, { CONFIG_RETRO_DEFAUT, POLICES_RETRO, completerRetro, lireConfigRetro } from '../../templates/TemplateRetro';
 import type { ConfigRetro, PoliceRetro, SectionRetro } from '../../templates/TemplateRetro';
 import CadreEditeurVitrine, { Champ, ChampPhoto, Liste, Titre, styleBouton, styleChamp } from './CadreEditeurVitrine';
 
@@ -36,7 +36,8 @@ export default function ConfigTemplateRetro({ vendeurId, onSauvegarde }: Props) 
   return (
     <CadreEditeurVitrine<ConfigRetro>
       vendeurId={vendeurId}
-      cle="retro"
+      cle="vitrineRetro"
+      lire={lireConfigRetro}
       nom="votre site rétro"
       defaut={CONFIG_RETRO_DEFAUT}
       completer={completerRetro}

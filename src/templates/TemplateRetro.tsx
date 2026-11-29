@@ -98,6 +98,15 @@ export const CONFIG_RETRO_DEFAUT: ConfigRetro = {
 
 export const completerRetro = (c: any): ConfigRetro => completer(CONFIG_RETRO_DEFAUT, c);
 
+// Contenu enregistré de la vitrine : config.vitrineRetro. La clé config.retro appartient à la boutique
+// « Simplisse Rétro » ; on la relit seulement si elle contient une ancienne sauvegarde de CETTE vitrine
+// (ces deux champs à la racine n'existent pas dans la boutique).
+export const lireConfigRetro = (config: any): any => {
+  if (config?.vitrineRetro) return config.vitrineRetro;
+  const ancien = config?.retro;
+  return typeof ancien?.couleurPanneau === 'string' && typeof ancien?.texteBandeau === 'string' ? ancien : undefined;
+};
+
 export const POLICES_RETRO: Record<PoliceRetro, { nom: string; texte: string }> = {
   times:   { nom: 'Times New Roman', texte: "'Times New Roman', Times, serif" },
   comic:   { nom: 'Comic Sans',      texte: "'Comic Sans MS', 'Comic Neue', cursive" },
