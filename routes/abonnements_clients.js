@@ -37,6 +37,10 @@ async function envoyerSES(destinataire, sujet, html) {
   }));
 }
 
+const ECHAPPEMENTS = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const echapper = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ECHAPPEMENTS[c]);
+const borner = (v, max) => (typeof v === 'string' && v.trim() ? Array.from(v.trim()).slice(0, max).join('') : null);
+
 function substituerVariables(texte, vars) {
   let resultat = texte;
   for (const [cle, val] of Object.entries(vars)) {
@@ -45,16 +49,12 @@ function substituerVariables(texte, vars) {
   return resultat;
 }
 
-const ECHAPPEMENTS = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-const echapper = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ECHAPPEMENTS[c]);
-const courrielValide = (v) => typeof v === 'string' && v.length <= 160 && /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$/.test(v);
-
 const LABEL_FREQUENCE = { hebdomadaire: 'semaine', mensuel: 'mois', annuel: 'an' };
 
 // ── Fallbacks HTML si le gestionnaire n'a pas de modèle actif pour ce type ────
 function templateFallbackAbonnement(type, couleur, nomSite, abonnement, formation, lienGestion, lienPaiement) {
   const details = `
-    <p><strong>📋 Forfait :</strong> ${echapper(formation?.titre || abonnement.objet_abonnement || '')}</p>
+    <p><strong>📋 Forfait :</strong> ${formation?.titre || abonnement.objet_abonnement || ''}</p>
     <p style="margin-top:8px"><strong>💳 Montant :</strong> ${Number(abonnement.montant).toFixed(2)} ${(abonnement.devise || 'CAD').toUpperCase()} / ${LABEL_FREQUENCE[abonnement.frequence] || abonnement.frequence}</p>
     <p style="margin-top:8px"><strong>🪪 Numéro de membre :</strong> #${String(abonnement.numero_membre).padStart(4, '0')}</p>`;
 
@@ -129,14 +129,26 @@ function templateFallbackAbonnement(type, couleur, nomSite, abonnement, formatio
 
 // ── Point d'entrée : envoie confirmation / annulation / recu_paiement ─────────
 // Réutilise sites.config.modeles_courriel[type] si actif, même mécanique que reservations.js.
+// Sites vitrine : comme les réservations, le courriel part UNIQUEMENT du SMTP du gestionnaire (sinon rien).
 async function envoyerCourrielAbonnement(type, abonnement, configSite, formation, options = {}) {
   try {
+    const { TEMPLATES_ADDON_RESERVATION } = require('./reservations');
+    const site = (await pool.query('SELECT template_id, gestionnaire_id FROM sites WHERE id = $1', [abonnement.site_id])).rows[0];
+    let envoyer = async (a, s, h) => { await envoyerSES(a, s, h); return { envoye: true }; };
+    let nomSmtp = null;
+    if (site && TEMPLATES_ADDON_RESERVATION.has(site.template_id)) {
+      const courriels = require('../services/studio_courriels');
+      const smtp = await courriels.chargerSmtp(site.gestionnaire_id);
+      if (!smtp || !smtp.actif) return { envoye: false };
+      nomSmtp = smtp.expediteur_nom;
+      envoyer = (a, s, h) => courriels.envoyerDirect({ gestionnaireId: site.gestionnaire_id, a, sujet: s, html: h });
+    }
     const couleur = configSite?.couleurPrincipale || '#c9a96e';
-    const nomSite = configSite?.nomEntreprise || 'Notre service';
+    const nomSite = configSite?.nomEntreprise || nomSmtp || 'Notre service';
     const lienGestion = options.lienGestion || ''; // TODO: lien d'auto-annulation, une fois le token équivalent ajouté (comme reservations.js)
     const lienPaiement = options.lienPaiement || '';
     const detailsBloc = `
-      <p><strong>📋 Forfait :</strong> ${echapper(formation?.titre || '')}</p>
+      <p><strong>📋 Forfait :</strong> ${echapper(formation?.titre)}</p>
       <p style="margin-top:8px"><strong>💳 Montant :</strong> ${Number(abonnement.montant || 0).toFixed(2)} ${(abonnement.devise || 'CAD').toUpperCase()} ${LABEL_FREQUENCE[abonnement.frequence] || ''}</p>`;
 
     const modele = configSite?.modeles_courriel?.[type];
@@ -157,19 +169,23 @@ async function envoyerCourrielAbonnement(type, abonnement, configSite, formation
         '{$couleur}':          couleur,
       };
       sujet = substituerVariables(modele.sujet || '', vars);
+      // Dans le corps HTML, tout ce qui vient d'une saisie est échappé
       const varsHtml = { ...vars };
       ['{$nomClient}', '{$emailClient}', '{$objetAbonnement}'].forEach((k) => { varsHtml[k] = echapper(vars[k]); });
       html  = substituerVariables(modele.html, varsHtml);
     } else {
-      const fallback = templateFallbackAbonnement(type, couleur, nomSite, { ...abonnement, nom_client: echapper(abonnement.nom_client) }, formation, lienGestion, lienPaiement);
+      const fallback = templateFallbackAbonnement(type, couleur, nomSite, { ...abonnement, nom_client: echapper(abonnement.nom_client) },
+        { ...formation, titre: echapper(formation?.titre) }, lienGestion, lienPaiement);
       sujet = fallback.sujet;
       html  = fallback.html;
     }
 
-    await envoyerSES(abonnement.email_client, sujet, html);
-    console.log(`✅ Courriel abonnement (${type}) envoyé — abonnement #${abonnement.id}`);
+    const resultat = await envoyer(abonnement.email_client, sujet, html);
+    if (resultat.envoye) console.log(`✅ Courriel abonnement (${type}) envoyé — abonnement #${abonnement.id}`);
+    return { envoye: resultat.envoye };
   } catch (err) {
     console.error(`❌ Erreur envoi courriel abonnement (${type}):`, err.message);
+    return { envoye: false };
   }
 }
 
@@ -227,16 +243,14 @@ router.get('/formations/:siteId', async (req, res) => {
 // ⚠️ Sans Stripe branché : accepté directement, statut 'actif'. À corriger plus
 // tard pour rediriger vers Stripe Checkout et n'activer qu'après webhook.
 router.post('/', async (req, res) => {
-  const corps = req.body || {};
-  const { frequence } = corps;
-  const formation_id = Number(corps.formation_id);
-  const nom_client = court(corps.nom_client, 120);
-  const email_client = court(corps.email_client, 200);
-  const telephone = court(corps.telephone, 30);
-  if (!Number.isInteger(formation_id) || !formation_id || !nom_client || !email_client || !frequence) {
+  const { formation_id, frequence } = req.body || {};
+  const nom_client = borner(req.body?.nom_client, 120);
+  const email_client = borner(req.body?.email_client, 200);
+  const telephone = borner(req.body?.telephone, 30);
+  if (!formation_id || !nom_client || !email_client || !frequence) {
     return res.status(400).json({ message: 'Champs requis manquants.' });
   }
-  if (!courrielValide(email_client)) return res.status(400).json({ message: 'Courriel invalide.' });
+  if (!/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/.test(email_client)) return res.status(400).json({ message: 'Courriel invalide.' });
   if (!['hebdomadaire', 'mensuel', 'annuel'].includes(frequence)) {
     return res.status(400).json({ message: 'Fréquence invalide.' });
   }
@@ -244,14 +258,6 @@ router.post('/', async (req, res) => {
     const formationResult = await pool.query(`SELECT * FROM formations WHERE id = $1 AND actif = true`, [formation_id]);
     if (!formationResult.rows.length) return res.status(404).json({ message: 'Forfait introuvable.' });
     const formation = formationResult.rows[0];
-
-    const optionResult = await pool.query(
-      `SELECT o.abonnement_ecole FROM sites s JOIN options_gestionnaire o ON o.gestionnaire_id = s.gestionnaire_id WHERE s.id = $1`,
-      [formation.site_id]
-    );
-    if (!optionResult.rows[0]?.abonnement_ecole) {
-      return res.status(403).json({ message: "Les abonnements en ligne ne sont pas activés pour ce site." });
-    }
 
     const colonnePrix = { hebdomadaire: 'prix_hebdomadaire', mensuel: 'prix_mensuel', annuel: 'prix_annuel' }[frequence];
     const montant = formation[colonnePrix];

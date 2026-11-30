@@ -6,6 +6,7 @@ const router  = express.Router();
 const pool    = require('../db');
 const crypto  = require('crypto');
 const { authenticateToken } = require('../middleware/auth');
+const { paypalDuSite } = require('../utils/paypal');
 
 const BACKEND_URL = process.env.BACKEND_URL || 'https://www.e-vendstudio.ca';
 // ⚠️ À vérifier : je n'ai pas trouvé de variable d'environnement existante pour
@@ -397,7 +398,7 @@ router.post('/', async (req, res) => {
       const prix = lirePrix(dispoResult.rows[0].prix);
       if (prix === 0) {
         paiementActif = false;
-      } else if (prix === null || !options.stripe_account_id || !options.stripe_verifie) {
+      } else if (prix === null || (!(options.stripe_account_id && options.stripe_verifie) && !(await paypalDuSite(site_id)))) {
         return res.status(409).json({ message: "Le paiement en ligne n'est pas disponible pour ce créneau. Veuillez contacter le commerce." });
       } else {
         montant = Math.round(prix * nb_personnes * 100) / 100;
@@ -779,3 +780,4 @@ router.post('/:id/rembourser', authenticateToken, async (req, res) => {
 
 module.exports = router;
 module.exports.envoyerCourrielReservation = envoyerCourrielReservation;
+module.exports.TEMPLATES_ADDON_RESERVATION = TEMPLATES_ADDON_RESERVATION;

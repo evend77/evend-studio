@@ -5,7 +5,7 @@
 // Stripe Checkout (hébergé, PCI géré par Stripe) ou capture PayPal côté
 // navigateur (SDK JS PayPal). Neutre visuellement — sert tous les templates.
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 const API_BASE = '/api';
@@ -39,6 +39,8 @@ export default function PagePaiement({ mode }: { mode: 'payer' | 'confirme' | 'a
   const [erreur, setErreur] = useState('');
   const [redirection, setRedirection] = useState(false);
   const [paypalPret, setPaypalPret] = useState(false);
+  const [erreurPaypal, setErreurPaypal] = useState('');
+  const boutonsPaypal = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!id) { setErreur('Lien de paiement invalide.'); setChargement(false); return; }
@@ -53,52 +55,45 @@ export default function PagePaiement({ mode }: { mode: 'payer' | 'confirme' | 'a
   useEffect(() => {
     if (mode !== 'payer' || !details?.paypal_disponible || !details.paypal_client_id) return;
     const script = document.createElement('script');
-    script.src = `https://www.paypal.com/sdk/js?client-id=${details.paypal_client_id}&currency=${(details.devise || 'CAD').toUpperCase()}`;
+    script.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(details.paypal_client_id)}&currency=${encodeURIComponent((details.devise || 'CAD').toUpperCase())}&intent=capture`;
     script.onload = () => setPaypalPret(true);
+    script.onerror = () => setErreurPaypal('Impossible de charger PayPal. Vérifiez votre bloqueur de publicités, puis rechargez la page.');
     document.body.appendChild(script);
     return () => { document.body.removeChild(script); };
   }, [mode, details?.paypal_disponible, details?.paypal_client_id]);
 
-  // Rendre les boutons PayPal une fois le SDK chargé
+  // Boutons PayPal : le serveur crée la commande, la vérifie et l'encaisse
   useEffect(() => {
-    if (!paypalPret || !details || type !== 'reservation') return;
-    const w = window as any;
-    if (!w.paypal) return;
-    w.paypal.Buttons({
-      createOrder: (_: any, actions: any) => {
-        const devise = (details.devise || 'CAD').toUpperCase();
-        const taxTotal = (details.taxes?.tps || 0) + (details.taxes?.provincial || 0);
-        const montantHT = details.taxes?.montantHT ?? Number(details.montant);
-        const total = details.taxes?.total ?? Number(details.montant);
-        return actions.order.create({
-          purchase_units: [{
-            amount: {
-              value: total.toFixed(2),
-              currency_code: devise,
-              breakdown: taxTotal > 0 ? {
-                item_total: { value: montantHT.toFixed(2), currency_code: devise },
-                tax_total: { value: taxTotal.toFixed(2), currency_code: devise },
-              } : undefined,
-            },
-            items: taxTotal > 0 ? [{
-              name: details.objet_reserve || 'Réservation',
-              unit_amount: { value: montantHT.toFixed(2), currency_code: devise },
-              tax: { value: taxTotal.toFixed(2), currency_code: devise },
-              quantity: '1',
-            }] : undefined,
-          }],
-        });
+    const zone = boutonsPaypal.current;
+    const paypal = (window as any).paypal;
+    if (!paypalPret || !zone || !paypal || type !== 'reservation') return;
+    zone.innerHTML = '';
+    const appeler = async (action: string, corps?: object) => {
+      const r = await fetch(`${API_BASE}/paiements/reservation/${encodeURIComponent(id || '')}/${action}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps || {}),
+      });
+      return { ok: r.ok, data: await r.json().catch(() => ({})) };
+    };
+    paypal.Buttons({
+      createOrder: async () => {
+        setErreurPaypal('');
+        const { ok, data } = await appeler('paypal-creer');
+        if (!ok) { setErreurPaypal(data.message || 'Erreur PayPal.'); throw new Error('paypal-creer'); }
+        return data.orderID;
       },
-      onApprove: async (_: any, actions: any) => {
-        await actions.order.capture();
-        await fetch(`${API_BASE}/paiements/reservation/${id}/confirmer-paypal`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ orderID: _.orderID }),
-        });
-        window.location.href = `/paiement-confirme?type=reservation&id=${id}`;
+      onApprove: async (approbation: any, actions: any) => {
+        try {
+          const { ok, data } = await appeler('paypal-capturer', { orderID: approbation.orderID });
+          if (data.code === 'INSTRUMENT_DECLINED') return actions.restart();
+          if (!ok) { setErreurPaypal(data.message || 'Le paiement n’a pas été confirmé.'); return; }
+          window.location.href = `/paiement-confirme?type=reservation&id=${encodeURIComponent(id || '')}`;
+        } catch {
+          setErreurPaypal('Connexion perdue. Contactez le commerce avant de payer de nouveau.');
+        }
       },
-    }).render('#paypal-boutons');
-  }, [paypalPret, details, type, id]);
+      onError: () => setErreurPaypal(m => m || 'Le paiement PayPal n’a pas abouti.'),
+    }).render(zone);
+  }, [paypalPret, type, id, chargement]);
 
   const payerStripe = async () => {
     setRedirection(true);
@@ -115,7 +110,7 @@ export default function PagePaiement({ mode }: { mode: 'payer' | 'confirme' | 'a
 
   return (
     <div style={{ minHeight: '100vh', background: C.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, fontFamily: "'Inter', sans-serif" }}>
-      <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: '36px 32px', maxWidth: 440, width: '100%', boxShadow: '0 8px 32px rgba(0,0,0,0.06)' }}>
+      <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 'clamp(20px, 6vw, 36px) clamp(16px, 6vw, 32px)', maxWidth: 440, width: '100%', boxSizing: 'border-box', boxShadow: '0 8px 32px rgba(0,0,0,0.06)' }}>
 
         {chargement ? (
           <p style={{ textAlign: 'center', color: C.textLight, fontSize: 14 }}>Chargement...</p>
@@ -130,7 +125,7 @@ export default function PagePaiement({ mode }: { mode: 'payer' | 'confirme' | 'a
           <div style={{ textAlign: 'center' }}>
             <div style={{ fontSize: 48, marginBottom: 14 }}>✅</div>
             <p style={{ fontSize: 18, fontWeight: 800, color: C.text, marginBottom: 8 }}>Paiement confirmé!</p>
-            <p style={{ fontSize: 13, color: C.textLight }}>Un courriel de confirmation vous a été envoyé. Vous pouvez fermer cette page.</p>
+            <p style={{ fontSize: 13, color: C.textLight }}>Votre paiement a bien été reçu. Vous pouvez fermer cette page.</p>
           </div>
 
         ) : mode === 'annule' ? (
@@ -190,8 +185,9 @@ export default function PagePaiement({ mode }: { mode: 'payer' | 'confirme' | 'a
             )}
 
             {details?.paypal_disponible && type === 'reservation' && (
-              <div id="paypal-boutons" style={{ marginTop: 8 }} />
+              <div ref={boutonsPaypal} style={{ marginTop: 8 }} />
             )}
+            {erreurPaypal && <p role="alert" style={{ fontSize: 13, color: C.red, textAlign: 'center' }}>{erreurPaypal}</p>}
           </>
         )}
       </div>

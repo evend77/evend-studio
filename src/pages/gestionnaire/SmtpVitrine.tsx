@@ -69,7 +69,7 @@ export default function SmtpVitrine({ gestionnaireId }: { gestionnaireId: number
     <div style={{ padding: 16, maxWidth: 560, margin: '0 auto', color: '#1a1a1a' }}>
       <h2 style={{ fontSize: 20, margin: '0 0 6px' }}>📮 Serveur de courriel (SMTP)</h2>
       <p style={{ fontSize: 13, color: '#666', marginTop: 0 }}>
-        Les confirmations et annulations de réservation partent de <strong>votre</strong> serveur. Sans réglage actif, <strong>aucun courriel n’est envoyé</strong> ; les réservations restent visibles dans « Vitrine Réservation ».
+        Les courriels de réservation et d’abonnement partent de <strong>votre</strong> serveur. Sans réglage actif, <strong>aucun courriel n’est envoyé</strong> ; tout reste visible dans votre tableau de bord.
       </p>
       <div style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12, padding: 16 }}>
         {saisie('host', 'Serveur (ex. smtp.exemple.com)')}

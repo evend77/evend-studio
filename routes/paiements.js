@@ -8,24 +8,15 @@
 // récurrents PayPal nécessitent une API complètement différente (PayPal
 // Subscriptions), pas construite ici.
 //
-// ⛔ PayPal est DÉSACTIVÉ (PAYPAL_ACTIVE = false) tant que le paiement ne peut pas être vérifié côté serveur.
-//
-// ⚠️ Vérification PayPal plus faible que Stripe : le gestionnaire ne nous a
-// donné que son Client ID (public), pas de Secret. La capture se fait côté
-// navigateur (SDK JS PayPal), et notre backend fait confiance au résultat
-// renvoyé par le frontend après capture — on ne peut pas revérifier
-// indépendamment côté serveur sans le Secret PayPal du gestionnaire. Ajouter
-// le Secret + vérification serveur (OAuth + GET /v2/checkout/orders/:id)
-// serait un renforcement futur recommandé.
+// PayPal : le SERVEUR crée la commande (montant et taxes calculés ici), la vérifie puis l'encaisse avec le
+// Secret du gestionnaire (voir utils/paypal.js). Sans Secret enregistré, PayPal n'est pas offert.
 
 const express = require('express');
 const router  = express.Router();
 const pool    = require('../db');
 const { dechiffrer } = require('../src/utils/chiffrement');
 const { calculerTaxesParSite } = require('../src/utils/taxes');
-
-// Remettre à true seulement quand la vérification serveur (Secret PayPal du gestionnaire) sera faite.
-const PAYPAL_ACTIVE = false;
+const { appelPaypal, paypalDuSite } = require('../utils/paypal');
 
 function getStripePlateforme(config) {
   const { Stripe } = require('stripe');
@@ -40,8 +31,7 @@ async function chargerConfigAdmin() {
 
 async function chargerOptionsGestionnaire(siteId) {
   const r = await pool.query(
-    `SELECT o.reservation_ecole_paiement, o.stripe_account_id, o.stripe_verifie,
-            o.paypal_actif, o.paypal_email, o.paypal_client_id
+    `SELECT o.reservation_ecole_paiement, o.stripe_account_id, o.stripe_verifie
      FROM sites s
      JOIN options_gestionnaire o ON o.gestionnaire_id = s.gestionnaire_id
      WHERE s.id = $1`,
@@ -83,14 +73,14 @@ router.get('/moyens/:siteId', async (req, res) => {
     const configAdmin = await chargerConfigAdmin();
 
     const stripeDisponible = !!(opts.reservation_ecole_paiement && opts.stripe_account_id && opts.stripe_verifie);
-    const paypalDisponible = !!(PAYPAL_ACTIVE && opts.reservation_ecole_paiement && opts.paypal_actif && opts.paypal_email && opts.paypal_client_id);
+    const paypal = opts.reservation_ecole_paiement ? await paypalDuSite(req.params.siteId) : null;
 
     res.json({
       stripe_disponible: stripeDisponible,
       stripe_publishable_key: stripeDisponible ? (configAdmin.sandbox ? configAdmin.dev_publish_key : configAdmin.prod_publish_key) : null,
       stripe_account_id: stripeDisponible ? opts.stripe_account_id : null,
-      paypal_disponible: paypalDisponible,
-      paypal_client_id: paypalDisponible ? opts.paypal_client_id : null,
+      paypal_disponible: !!paypal,
+      paypal_client_id: paypal ? paypal.clientId : null,
     });
   } catch (err) {
     console.error('GET /api/paiements/moyens/:siteId', err);
@@ -151,37 +141,100 @@ router.post('/reservation/:id/stripe-checkout', async (req, res) => {
   }
 });
 
-// POST /api/paiements/reservation/:id/confirmer-paypal — après capture côté navigateur (SDK JS PayPal)
-router.post('/reservation/:id/confirmer-paypal', async (req, res) => {
+// ── PayPal (réservations) ─────────────────────────────────────────────────────
+// Réservation encore à payer + PayPal prêt pour son site + montant exact (taxes comprises)
+async function preparerPaypal(id) {
+  if (!/^\d{1,9}$/.test(String(id))) return { code: 404, message: 'Réservation introuvable.' };
+  const r = await pool.query('SELECT * FROM reservations WHERE id = $1', [id]);
+  const reservation = r.rows[0];
+  if (!reservation) return { code: 404, message: 'Réservation introuvable.' };
+  if (reservation.statut_paiement === 'recu') return { dejaPaye: true };
+  if (reservation.statut === 'annulee' || !(Number(reservation.montant) > 0)) return { code: 400, message: "Cette réservation n'est plus à payer." };
+  const opts = await chargerOptionsGestionnaire(reservation.site_id);
+  const paypal = opts.reservation_ecole_paiement ? await paypalDuSite(reservation.site_id) : null;
+  if (!paypal) return { code: 400, message: 'PayPal non disponible pour ce site.' };
+  const montant = Number(reservation.montant);
+  const taxes = await calculerTaxesParSite(pool, montant, reservation.site_id);
+  return {
+    reservation, paypal,
+    total: Number(taxes?.total ?? montant).toFixed(2),
+    devise: String(reservation.devise || 'cad').toUpperCase(),
+    reference: `reservation:${reservation.id}`,
+  };
+}
+
+// POST /api/paiements/reservation/:id/paypal-creer — le serveur crée la commande PayPal
+router.post('/reservation/:id/paypal-creer', async (req, res) => {
   try {
-    if (!PAYPAL_ACTIVE) return res.status(503).json({ message: "Le paiement PayPal n'est pas disponible pour le moment." });
+    const p = await preparerPaypal(req.params.id);
+    if (p.dejaPaye) return res.status(400).json({ message: 'Cette réservation est déjà payée.' });
+    if (p.code) return res.status(p.code).json({ message: p.message });
+    const r = await appelPaypal(p.paypal, 'POST', '/v2/checkout/orders', {
+      intent: 'CAPTURE',
+      purchase_units: [{
+        custom_id: p.reference,
+        description: Array.from(p.reservation.objet_reserve || 'Réservation').slice(0, 120).join(''),
+        amount: { currency_code: p.devise, value: p.total },
+      }],
+      application_context: { shipping_preference: 'NO_SHIPPING', user_action: 'PAY_NOW' },
+    });
+    if (!r.ok || !r.data.id) {
+      console.error('PayPal creer :', r.status, r.data?.name || '');
+      return res.status(502).json({ message: 'PayPal est indisponible pour le moment. Réessayez.' });
+    }
+    res.json({ orderID: r.data.id });
+  } catch (err) {
+    console.error('POST /reservation/:id/paypal-creer', err.message);
+    res.status(500).json({ message: 'Erreur lors de la création du paiement PayPal.' });
+  }
+});
 
-    const { orderID } = req.body;
-    if (!orderID) return res.status(400).json({ message: 'orderID requis.' });
+// POST /api/paiements/reservation/:id/paypal-capturer — vérifie la commande, l'encaisse, puis confirme
+router.post('/reservation/:id/paypal-capturer', async (req, res) => {
+  try {
+    const orderID = String(req.body?.orderID || '');
+    if (!/^[A-Z0-9]{8,40}$/.test(orderID)) return res.status(400).json({ message: 'Commande PayPal invalide.' });
+    const p = await preparerPaypal(req.params.id);
+    if (p.dejaPaye) return res.json({ success: true }); // jamais encaissé deux fois
+    if (p.code) return res.status(p.code).json({ message: p.message });
 
-    const result = await pool.query(`SELECT * FROM reservations WHERE id = $1`, [req.params.id]);
-    if (!result.rows.length) return res.status(404).json({ message: 'Réservation introuvable.' });
-    const reservation = result.rows[0];
-    if (reservation.statut_paiement === 'recu') return res.json({ success: true }); // déjà confirmé
+    // La commande doit appartenir à CETTE réservation, au bon montant (le compte marchand est celui des identifiants)
+    const bonMontant = (m) => m && m.currency_code === p.devise && Number(m.value).toFixed(2) === p.total;
+    const lue = await appelPaypal(p.paypal, 'GET', `/v2/checkout/orders/${orderID}`);
+    const unite = lue.data?.purchase_units?.[0];
+    if (!lue.ok || unite?.custom_id !== p.reference || !bonMontant(unite.amount)) {
+      return res.status(400).json({ message: 'Cette commande PayPal ne correspond pas à la réservation.' });
+    }
 
-    await pool.query(
-      `UPDATE reservations SET statut = 'confirmee', statut_paiement = 'recu' WHERE id = $1`,
-      [reservation.id]
+    let capture = unite.payments?.captures?.[0];
+    if (lue.data.status === 'APPROVED') {
+      const r = await appelPaypal(p.paypal, 'POST', `/v2/checkout/orders/${orderID}/capture`, {}, { 'PayPal-Request-Id': `resa-${p.reservation.id}-${orderID}` });
+      if (r.data?.details?.[0]?.issue === 'INSTRUMENT_DECLINED') return res.status(402).json({ code: 'INSTRUMENT_DECLINED', message: 'Paiement refusé. Choisissez un autre moyen.' });
+      capture = r.ok ? r.data?.purchase_units?.[0]?.payments?.captures?.[0] : null;
+    }
+    if (capture?.status === 'PENDING') return res.status(409).json({ message: 'PayPal garde ce paiement en attente. Ne payez pas une 2e fois : contactez le commerce.' });
+    if (capture?.status !== 'COMPLETED' || !bonMontant(capture.amount)) return res.status(400).json({ message: "Le paiement PayPal n'a pas été complété." });
+
+    const maj = await pool.query(
+      `UPDATE reservations SET statut = 'confirmee', statut_paiement = 'recu'
+       WHERE id = $1 AND statut_paiement IS DISTINCT FROM 'recu' RETURNING *`,
+      [p.reservation.id]
     );
-
-    const { envoyerCourrielReservation } = require('./reservations');
-    const siteResult = await pool.query(
-      `SELECT s.config, g.email as gestionnaire_email FROM sites s JOIN gestionnaires g ON g.id = s.gestionnaire_id WHERE s.id = $1`,
-      [reservation.site_id]
-    );
-    const siteData = siteResult.rows[0];
-    const configSite = { ...(siteData?.config || {}), gestionnaireEmail: siteData?.gestionnaire_email };
-    envoyerCourrielReservation('confirmation', { ...reservation, statut_paiement: 'recu' }, configSite);
-
+    console.log(`✅ PayPal : réservation #${p.reservation.id} payée (capture ${capture.id})`);
+    if (maj.rows.length) {
+      const { envoyerCourrielReservation } = require('./reservations');
+      const siteResult = await pool.query(
+        `SELECT s.config, g.email as gestionnaire_email FROM sites s JOIN gestionnaires g ON g.id = s.gestionnaire_id WHERE s.id = $1`,
+        [p.reservation.site_id]
+      );
+      const siteData = siteResult.rows[0];
+      const configSite = { ...(siteData?.config || {}), gestionnaireEmail: siteData?.gestionnaire_email };
+      envoyerCourrielReservation('confirmation', maj.rows[0], configSite);
+    }
     res.json({ success: true });
   } catch (err) {
-    console.error('POST /reservation/:id/confirmer-paypal', err);
-    res.status(500).json({ message: 'Erreur lors de la confirmation du paiement.' });
+    console.error('POST /reservation/:id/paypal-capturer', err.message);
+    res.status(500).json({ message: 'Erreur lors de la confirmation du paiement. Contactez le commerce avant de repayer.' });
   }
 });
 
@@ -282,13 +335,13 @@ router.get('/reservation/:id', async (req, res) => {
     const opts = await chargerOptionsGestionnaire(reservation.site_id);
     const configAdmin = await chargerConfigAdmin();
     const stripeDisponible = !!(opts.reservation_ecole_paiement && opts.stripe_account_id && opts.stripe_verifie);
-    const paypalDisponible = !!(PAYPAL_ACTIVE && opts.reservation_ecole_paiement && opts.paypal_actif && opts.paypal_email && opts.paypal_client_id);
+    const paypal = opts.reservation_ecole_paiement ? await paypalDuSite(reservation.site_id) : null;
     const taxInfo = await calculerTaxesParSite(pool, reservation.montant, reservation.site_id);
     res.json({
       ...reservation,
       stripe_disponible: stripeDisponible,
-      paypal_disponible: paypalDisponible,
-      paypal_client_id: paypalDisponible ? opts.paypal_client_id : null,
+      paypal_disponible: !!paypal,
+      paypal_client_id: paypal ? paypal.clientId : null,
       taxes: taxInfo,
     });
   } catch (err) {

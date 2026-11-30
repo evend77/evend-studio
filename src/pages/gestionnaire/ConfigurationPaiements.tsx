@@ -49,6 +49,8 @@ export default function ConfigurationPaiements({ gestionnaireId }: Props) {
   const [paypalActif, setPaypalActifState] = useState(false);
   const [paypalEmail, setPaypalEmail] = useState('');
   const [paypalClientId, setPaypalClientId] = useState('');
+  const [paypalSecret, setPaypalSecret] = useState('');
+  const [paypalEnregistre, setPaypalEnregistre] = useState({ actif: false, clientId: '', secret: false }); // ce qui est réellement sauvegardé
   const [sauvPaypal, setSauvPaypal] = useState(false);
 
   const token = () => localStorage.getItem('token');
@@ -75,6 +77,7 @@ export default function ConfigurationPaiements({ gestionnaireId }: Props) {
       setPaypalActifState(!!data.paypal_actif);
       setPaypalEmail(data.paypal_email || '');
       setPaypalClientId(data.paypal_client_id || '');
+      setPaypalEnregistre({ actif: !!data.paypal_actif, clientId: data.paypal_client_id || '', secret: !!data.paypal_secret_defini });
     } catch {}
   };
 
@@ -115,27 +118,35 @@ export default function ConfigurationPaiements({ gestionnaireId }: Props) {
     });
   };
 
-  const sauvegarderPaypal = async (actif: boolean, email: string, clientId: string) => {
+  const sauvegarderPaypal = async (actif: boolean) => {
     setSauvPaypal(true);
     try {
       const res = await fetch(`${API_BASE}/gestionnaires/${gestionnaireId}/paypal`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token()}` },
-        body: JSON.stringify({ paypal_actif: actif, paypal_email: email, paypal_client_id: clientId }),
+        // Désactiver ne touche à rien d'autre
+        body: JSON.stringify(actif
+          ? { paypal_actif: true, paypal_email: paypalEmail, paypal_client_id: paypalClientId, paypal_client_secret: paypalSecret }
+          : { paypal_actif: false }),
       });
       if (!res.ok) { const d = await res.json(); throw new Error(d.message || 'Erreur.'); }
-      afficherToast('PayPal mis à jour.', 'ok');
+      setPaypalSecret('');
+      await chargerPaypal();
+      afficherToast(actif ? 'PayPal activé ✅' : 'PayPal désactivé.', 'ok');
     } catch (err: any) {
       afficherToast(err.message || 'Erreur lors de la sauvegarde.', 'err');
     }
     setSauvPaypal(false);
   };
 
+  const secretValide = paypalEnregistre.secret && paypalClientId.trim() === paypalEnregistre.clientId;
+  const paypalEnService = paypalEnregistre.actif && paypalEnregistre.secret;
+
   return (
     <div style={{ width: '100%', minHeight: 'calc(100vh - 96px)', background: C.bg, fontFamily: "'Inter', sans-serif" }}>
       <style>{`@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap');`}</style>
 
-      <div style={{ maxWidth: 900, margin: '0 auto', padding: '40px 32px' }}>
+      <div style={{ maxWidth: 900, margin: '0 auto', padding: 'clamp(20px, 5vw, 40px) clamp(12px, 4vw, 32px)' }}>
 
         {toast && (
           <div style={{ position: 'fixed', top: 24, right: 24, zIndex: 2000, background: toast.type === 'ok' ? C.green : C.red, color: '#fff', padding: '12px 20px', borderRadius: 10, fontSize: 13, fontWeight: 700, boxShadow: '0 8px 24px rgba(0,0,0,0.4)' }}>
@@ -190,7 +201,7 @@ export default function ConfigurationPaiements({ gestionnaireId }: Props) {
         )}
 
         {/* ── Carte Stripe ──────────────────────────────────────────────── */}
-        <div style={{ background: C.cardBg, border: `1.5px solid ${stripeConnecte && stripeVerifie ? C.green + '50' : C.border}`, borderRadius: 16, padding: '24px 26px', marginBottom: 20 }}>
+        <div style={{ background: C.cardBg, border: `1.5px solid ${stripeConnecte && stripeVerifie ? C.green + '50' : C.border}`, borderRadius: 16, padding: 'clamp(16px, 4vw, 26px)', marginBottom: 20 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
             <span style={{ fontSize: 26 }}>💳</span>
             <div>
@@ -234,7 +245,7 @@ export default function ConfigurationPaiements({ gestionnaireId }: Props) {
             <>
               <div style={{ background: C.greenLight, border: `1px solid ${C.green}40`, borderRadius: 10, padding: '14px 18px', marginBottom: 16 }}>
                 <p style={{ fontSize: 13, fontWeight: 700, color: C.green, margin: '0 0 6px' }}>✅ Compte Stripe actif et vérifié</p>
-                <p style={{ fontSize: 12, color: C.textLight, margin: '0 0 2px' }}><strong>Compte :</strong> {stripeAccountId}</p>
+                <p style={{ fontSize: 12, color: C.textLight, margin: '0 0 2px', overflowWrap: 'anywhere' }}><strong>Compte :</strong> {stripeAccountId}</p>
                 <p style={{ fontSize: 12, color: C.textLight, margin: 0 }}><strong>Type :</strong> {stripeAccountType}</p>
               </div>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -246,16 +257,18 @@ export default function ConfigurationPaiements({ gestionnaireId }: Props) {
         </div>
 
         {/* ── Carte PayPal ──────────────────────────────────────────────── */}
-        <div style={{ background: C.cardBg, border: `1px solid ${C.border}`, borderRadius: 16, padding: '24px 26px' }}>
+        <div style={{ background: C.cardBg, border: `1px solid ${C.border}`, borderRadius: 16, padding: 'clamp(16px, 4vw, 26px)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: paypalActif ? 18 : 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <span style={{ fontSize: 26 }}>🅿️</span>
               <div>
                 <p style={{ fontSize: 16, fontWeight: 800, color: C.text, margin: 0 }}>PayPal</p>
-                <p style={{ fontSize: 12, color: C.textDim, margin: 0 }}>Offrez PayPal en plus de Stripe à vos clients</p>
+                <p style={{ fontSize: 12, color: C.textDim, margin: 0 }}>Offrez PayPal à vos clients, avec ou sans Stripe</p>
               </div>
             </div>
-            <div onClick={() => { const v = !paypalActif; setPaypalActifState(v); sauvegarderPaypal(v, paypalEmail, paypalClientId); }}
+            <div role="switch" aria-checked={paypalActif} aria-label="Activer PayPal" tabIndex={0}
+              onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+              onClick={() => { const v = !paypalActif; setPaypalActifState(v); if (!v && paypalEnregistre.actif) sauvegarderPaypal(false); }}
               style={{ width: 44, height: 24, borderRadius: 12, background: paypalActif ? '#0070ba' : '#3a3a42', cursor: 'pointer', position: 'relative', flexShrink: 0 }}>
               <div style={{ width: 18, height: 18, borderRadius: '50%', background: '#fff', position: 'absolute', top: 3, left: paypalActif ? 23 : 3, transition: 'left 0.2s' }} />
             </div>
@@ -263,6 +276,9 @@ export default function ConfigurationPaiements({ gestionnaireId }: Props) {
 
           {paypalActif && (
             <>
+              <p role="status" style={{ fontSize: 12, fontWeight: 700, color: paypalEnService ? C.green : C.amber, margin: '0 0 14px' }}>
+                {paypalEnService ? '✅ PayPal est en service : le bouton apparaît sur la page de paiement.' : '⚠️ PayPal n’est pas encore en service : remplissez les champs puis cliquez « Enregistrer ».'}
+              </p>
               <label style={{ fontSize: 11, fontWeight: 700, color: C.textLight, textTransform: 'uppercase', letterSpacing: '0.06em', display: 'block', marginBottom: 6 }}>Courriel PayPal *</label>
               <input type="email" value={paypalEmail} onChange={e => setPaypalEmail(e.target.value)} placeholder="votre-compte@exemple.com"
                 style={{ width: '100%', padding: '10px 13px', border: `1.5px solid ${C.border}`, borderRadius: 8, fontSize: 13, outline: 'none', background: C.inputBg, color: C.text, boxSizing: 'border-box', marginBottom: 12 }} />
@@ -271,13 +287,17 @@ export default function ConfigurationPaiements({ gestionnaireId }: Props) {
               <input type="text" value={paypalClientId} onChange={e => setPaypalClientId(e.target.value)} placeholder="AeA1QRj8..."
                 style={{ width: '100%', padding: '10px 13px', border: `1.5px solid ${C.border}`, borderRadius: 8, fontSize: 13, outline: 'none', background: C.inputBg, color: C.text, boxSizing: 'border-box', marginBottom: 6, fontFamily: 'monospace' }} />
               <p style={{ fontSize: 11, color: C.textDim, margin: '0 0 12px' }}>
-                Créez une app gratuite sur <a href="https://developer.paypal.com/dashboard/applications" target="_blank" rel="noopener noreferrer" style={{ color: '#0070ba' }}>developer.paypal.com</a> → copiez le "Client ID" (public, sans danger à partager).
+                Créez une app gratuite sur <a href="https://developer.paypal.com/dashboard/applications" target="_blank" rel="noopener noreferrer" style={{ color: '#0070ba' }}>developer.paypal.com</a> → copiez le "Client ID" et le "Secret" de la section Live.
               </p>
 
+              <label htmlFor="paypal-secret" style={{ fontSize: 11, fontWeight: 700, color: C.textLight, textTransform: 'uppercase', letterSpacing: '0.06em', display: 'block', marginBottom: 6 }}>Secret PayPal *</label>
+              <input id="paypal-secret" type="password" autoComplete="new-password" value={paypalSecret} onChange={e => setPaypalSecret(e.target.value)} placeholder={secretValide ? '•••••••• (enregistré — laisser vide pour le garder)' : 'Collez votre Secret'}
+                style={{ width: '100%', padding: '10px 13px', border: `1.5px solid ${C.border}`, borderRadius: 8, fontSize: 13, outline: 'none', background: C.inputBg, color: C.text, boxSizing: 'border-box', marginBottom: 12, fontFamily: 'monospace' }} />
+
               <div style={{ background: C.amberLight, border: `1px solid ${C.amber}30`, borderRadius: 8, padding: '10px 14px', fontSize: 12, color: C.textLight, marginBottom: 14 }}>
-                Le courriel identifie votre compte, le Client ID permet au bouton de paiement de fonctionner sur votre site. Les paiements vont directement sur votre compte — e-Vend Studio n'y a jamais accès.
+                Le Secret est chiffré et n’est jamais réaffiché. Il permet au serveur de vérifier chaque paiement. L’argent va directement sur votre compte PayPal. PayPal sert aux réservations ; les abonnements se paient avec Stripe.
               </div>
-              <button onClick={() => sauvegarderPaypal(paypalActif, paypalEmail, paypalClientId)} disabled={sauvPaypal}
+              <button onClick={() => sauvegarderPaypal(true)} disabled={sauvPaypal}
                 style={{ padding: '10px 20px', border: 'none', borderRadius: 8, background: '#0070ba', color: '#fff', fontSize: 12, fontWeight: 700, cursor: sauvPaypal ? 'wait' : 'pointer' }}>
                 {sauvPaypal ? '⏳...' : '💾 Enregistrer'}
               </button>

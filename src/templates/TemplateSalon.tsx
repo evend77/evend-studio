@@ -209,7 +209,7 @@ function BookFlip({ photo1, photo2, cp, ca, hauteur }: { photo1: string; photo2:
   const page: React.CSSProperties = { position: 'absolute', inset: 0, borderRadius: 24, overflow: 'hidden' };
   return (
     <button type="button" aria-label="Tourner la page" title="Cliquez pour tourner la page" onClick={() => { setAuto(false); setTournee(f => !f); }}
-      style={{ display: 'block', width: '100%', position: 'relative', height: hauteur, cursor: 'pointer', perspective: 1200, background: 'none', border: 'none' }}>
+      style={{ display: 'block', width: '100%', position: 'relative', height: hauteur, cursor: 'pointer', perspective: 1200, background: 'none', border: 'none', clipPath: 'inset(-80px -80px -80px 0)' }}>
       <div style={{ ...page, boxShadow: '0 20px 60px rgba(0,0,0,0.15)' }}><Photo src={photo2} /></div>
       <div className={`vsl-page${tournee ? ' vsl-tournee' : ''}`} style={{ position: 'absolute', inset: 0, zIndex: 2 }}>
         <div style={{ ...page, backfaceVisibility: 'hidden', boxShadow: '4px 8px 40px rgba(0,0,0,0.2)' }}>
