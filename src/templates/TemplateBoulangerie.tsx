@@ -1,19 +1,17 @@
 // src/templates/TemplateBoulangerie.tsx
-import { useContactStudio, HoneypotField } from '../hooks/useContactStudio';
-import { useIsMobile } from '../hooks/useIsMobile';
-// e-Vend Studio — Template Boulangerie & Pâtisserie
-// Style : fond crème #faf7f2 / accent brun chaud #8b4513 + or doré #d4a017
-// Typo : Playfair Display (titres élégants) + Lato (corps)
-// Effets WOW :
-//   - Croissant SVG 3D qui tourne dans le hero
-//   - Particules de farine qui tombent doucement
-//   - Galerie gâteaux avec zoom + flip prix
-//   - Badge "Sorti du four" dynamique
-//   - Formulaire commande spéciale avec calendrier
-//   - Barre chaleur four animée
-// Sections ON/OFF + réordonnables — Gratuit — Catégorie : resto
+// e-Vend Studio — Template Boulangerie & Pâtisserie (vitrine-boulangerie)
+// Style : fond crème #faf7f2 / brun chaud #8b4513 + or #d4a017 — Typo : Playfair Display + Lato + Dancing Script
+// Effets : croissant SVG 3D qui tourne, particules de farine, vapeur, barre chaleur du four, cartes produits qui se retournent,
+// badge « prochaine sortie du four » (heure du Québec), sections ON/OFF + réordonnables.
+// Contenu enregistré dans config.boulangerie du site (les anciens réglages « à plat » sont encore lus).
+// Add-ons : Réservation, Abonnement, Commande spéciale → messagerie, Infolettre, Pub sponsor, « Cacher Propulsé par ».
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
+import AddonContactVitrine from '../addons/contact/AddonContactVitrine';
+import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
+import AddonsReservationVitrine, { PropsReservationVitrine } from '../addons/vitrine/AddonsReservationVitrine';
+import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
+import { completer, lienWeb, texteSur, useCacherBadge, useLargeur, voile } from './communVitrine';
 
 export interface SectionConfig { id: string; actif: boolean; ordre: number; label: string; }
 
@@ -70,8 +68,49 @@ export interface ConfigBoulangerie {
   telephone: string;
   email: string;
   reseaux: { instagram?: string; facebook?: string };
-  coordGoogleMaps: string;
   sections: SectionConfig[];
+  // Textes des sections
+  etiquette: string;
+  boutonNavTexte: string;
+  badgeFourTexte: string;
+  temperatureFour: string;
+  boutonProduitsTexte: string;
+  boutonCommanderTexte: string;
+  fraisTexte: string;
+  vitrineSurtitre: string;
+  creationsTitre: string;
+  creationsAccent: string;
+  boutonSurMesureTexte: string;
+  histoireSurtitre: string;
+  histoireTitre: string;
+  histoireAccent: string;
+  fondeeTexte: string;
+  boutonVisiterTexte: string;
+  specialitesSurtitre: string;
+  specialitesTitre: string;
+  specialitesAccent: string;
+  commandeSurtitre: string;
+  commandeTitre: string;
+  commandeAccent: string;
+  commandeTexte: string;
+  commandeDelai: string;
+  occasionExemple: string;
+  souhaitsExemple: string;
+  commandeBouton: string;
+  commandeNote: string;
+  succesTitre: string;
+  succesTexte: string;
+  evenementsSurtitre: string;
+  evenementsTitre: string;
+  evenementsAccent: string;
+  avisSurtitre: string;
+  avisTitre: string;
+  avisAccent: string;
+  contactSurtitre: string;
+  contactTitre: string;
+  contactAccent: string;
+  horairesTitre: string;
+  piedTexte: string;
   vendeurId?: number;
 }
 
@@ -107,7 +146,7 @@ export const CONFIG_BOULANGERIE_DEFAUT: ConfigBoulangerie = {
   ],
 
   stats: [
-    { valeur: "37", label: "Ans d'artisanat",   icone: "🏆" },
+    { valeur: "39", label: "Ans d'artisanat",   icone: "🏆" },
     { valeur: "40+", label: "Pains différents",  icone: "🍞" },
     { valeur: "4h", label: "Heure de lever",     icone: "⏰" },
     { valeur: "100%", label: "Fait maison",      icone: "❤️" },
@@ -140,9 +179,9 @@ export const CONFIG_BOULANGERIE_DEFAUT: ConfigBoulangerie = {
   ],
 
   evenements: [
-    { titre: "Atelier Pain au Levain", date: "28 juin 2026 — 10h à 13h", description: "Apprenez à faire votre propre pain au levain avec nos boulangers. Places limitées à 8 personnes. Repartez avec votre pain et votre starter de levain!" },
+    { titre: "Atelier Pain au Levain", date: "28 juin 2027 — 10h à 13h", description: "Apprenez à faire votre propre pain au levain avec nos boulangers. Places limitées à 8 personnes. Repartez avec votre pain et votre starter de levain!" },
     { titre: "Viennoiserie du Dimanche", date: "Tous les dimanches — dès 7h30", description: "Chaque dimanche, sortie spéciale de viennoiseries chaudes à 7h30. Arrivez tôt — ça part vite!" },
-    { titre: "Gâteau de l'Été", date: "Juillet & Août 2026", description: "Notre création saisonnière aux fruits d'été du Québec. Disponible en portions individuelles et formats familiaux." },
+    { titre: "Gâteau de l'Été", date: "Juillet & Août 2027", description: "Notre création saisonnière aux fruits d'été du Québec. Disponible en portions individuelles et formats familiaux." },
   ],
 
   adresse: "4521 rue Saint-Denis",
@@ -150,7 +189,6 @@ export const CONFIG_BOULANGERIE_DEFAUT: ConfigBoulangerie = {
   telephone: "(514) 555-0193",
   email: "bonjour@lamiedoree.ca",
   reseaux: { instagram: "#", facebook: "#" },
-  coordGoogleMaps: "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2796.7!2d-73.5698!3d45.4994!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2zNDXCsDI5JzU3LjkiTiA3M8KwMzQnMTEuMyJX!5e0!3m2!1sfr!2sca!4v1",
 
   sections: [
     { id: "hero",        actif: true, ordre: 1,  label: "Hero + Croissant 3D" },
@@ -163,113 +201,156 @@ export const CONFIG_BOULANGERIE_DEFAUT: ConfigBoulangerie = {
     { id: "avis",        actif: true, ordre: 8,  label: "Avis clients" },
     { id: "contact",     actif: true, ordre: 9,  label: "Contact & Horaires" },
   ],
+
+  // Textes des sections
+  etiquette: 'Boulangerie Artisanale',
+  boutonNavTexte: '🎂 Commande Spéciale',
+  badgeFourTexte: 'Prochaine sortie du four à',
+  temperatureFour: '250°C',
+  boutonProduitsTexte: 'Voir nos produits',
+  boutonCommanderTexte: '🎂 Commander',
+  fraisTexte: 'Fraîchement sorti du four',
+  vitrineSurtitre: 'Notre vitrine',
+  creationsTitre: 'Nos',
+  creationsAccent: 'créations',
+  boutonSurMesureTexte: '🎂 Commander sur mesure →',
+  histoireSurtitre: 'Notre histoire',
+  histoireTitre: 'Trois générations de',
+  histoireAccent: 'passion',
+  fondeeTexte: 'Fondée',
+  boutonVisiterTexte: 'Visiter la boulangerie 🥐',
+  specialitesSurtitre: 'Ce qui nous distingue',
+  specialitesTitre: 'Nos',
+  specialitesAccent: 'spécialités',
+  commandeSurtitre: 'Sur mesure',
+  commandeTitre: 'Commande',
+  commandeAccent: 'Spéciale',
+  commandeTexte: 'Gâteau de mariage, anniversaire, baptême — nos artisans créent votre pièce unique.',
+  commandeDelai: 'Délai minimum 48h.',
+  occasionExemple: 'Anniversaire, Mariage, Baptême...',
+  souhaitsExemple: 'Décrivez votre gâteau de rêve — couleurs, saveurs, thème, décoration...',
+  commandeBouton: '🎂 Envoyer ma demande',
+  commandeNote: 'Devis gratuit · Réponse sous 24h',
+  succesTitre: 'Commande reçue!',
+  succesTexte: 'Nous vous contacterons dans les 24 heures.',
+  evenementsSurtitre: 'Ateliers & Agenda',
+  evenementsTitre: 'Événements à',
+  evenementsAccent: 'venir',
+  avisSurtitre: 'Témoignages',
+  avisTitre: 'Ils nous',
+  avisAccent: 'font confiance',
+  contactSurtitre: 'Nous trouver',
+  contactTitre: 'Venez nous',
+  contactAccent: 'visiter',
+  horairesTitre: 'Horaires',
+  piedTexte: '🥐 Pétri avec amour depuis',
 };
+
+// ─── LECTURE DES RÉGLAGES ─────────────────────────────────────────────────────
+
+const chaine = (v: any, def = '') => (typeof v === 'string' ? v : def);
+const objets = (l: any[]) => l.filter(x => x && typeof x === 'object');
+const chaines = (l: any): string[] => (Array.isArray(l) ? l.filter(x => typeof x === 'string') : []);
+
+export function completerBoulangerie(c: any): ConfigBoulangerie {
+  const r = completer(CONFIG_BOULANGERIE_DEFAUT, c);
+  const connues = CONFIG_BOULANGERIE_DEFAUT.sections;
+  const gardees = objets(r.sections).filter(s => connues.some(k => k.id === s.id));
+  const sections = [
+    ...gardees.map((s: any) => ({ id: s.id, actif: s.actif !== false, ordre: Number(s.ordre) || 0, label: connues.find(k => k.id === s.id)!.label })),
+    ...connues.filter(k => !gardees.some((s: any) => s.id === k.id)),
+  ];
+  const jours = objets(r.horaires);
+  return {
+    ...r,
+    sections,
+    // toujours les 7 jours, dans l'ordre
+    horaires: CONFIG_BOULANGERIE_DEFAUT.horaires.map(d => {
+      const h: any = jours.find((x: any) => x.jour === d.jour);
+      return h ? { jour: d.jour, heures: chaine(h.heures), ouvert: h.ouvert === true, sortiesFour: chaines(h.sortiesFour) } : d;
+    }),
+    stats: objets(r.stats).map(s => ({ valeur: chaine(s.valeur), label: chaine(s.label), icone: chaine(s.icone) })),
+    categoriesProduits: chaines(r.categoriesProduits),
+    produits: objets(r.produits).map(p => ({
+      nom: chaine(p.nom), description: chaine(p.description), prix: chaine(p.prix), photo: chaine(p.photo), categorie: chaine(p.categorie),
+      badge: chaine(p.badge), nouveaute: p.nouveaute === true, allergenes: chaines(p.allergenes),
+    })),
+    avis: objets(r.avis).map(a => ({ texte: chaine(a.texte), auteur: chaine(a.auteur), note: Math.max(1, Math.min(5, Math.round(Number(a.note) || 5))), photo: chaine(a.photo), produitFavori: chaine(a.produitFavori) })),
+    specialites: objets(r.specialites).map(s => ({ nom: chaine(s.nom), description: chaine(s.description), icone: chaine(s.icone) })),
+    evenements: objets(r.evenements).map(e => ({ titre: chaine(e.titre), date: chaine(e.date), description: chaine(e.description) })),
+  };
+}
+
+// config.boulangerie, sinon les anciens réglages enregistrés directement à la racine
+export function lireConfigBoulangerie(config: any) {
+  if (config?.boulangerie) return config.boulangerie;
+  return typeof config?.nomBoulangerie === 'string' ? config : undefined;
+}
+
+// ─── HEURE DU QUÉBEC ──────────────────────────────────────────────────────────
+
+const JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+
+function maintenantQuebec(date: Date) {
+  try {
+    const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Toronto', weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(date);
+    const v = (t: string) => p.find(x => x.type === t)?.value || '';
+    const jour = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(v('weekday'));
+    if (jour >= 0) return { jour, minutes: (Number(v('hour')) % 24) * 60 + Number(v('minute')), iso: `${v('year')}-${v('month')}-${v('day')}` };
+  } catch { /* navigateur sans fuseaux : heure locale */ }
+  const deux = (n: number) => String(n).padStart(2, '0');
+  return { jour: date.getDay(), minutes: date.getHours() * 60 + date.getMinutes(), iso: `${date.getFullYear()}-${deux(date.getMonth() + 1)}-${deux(date.getDate())}` };
+}
+
+// « 7h00 », « 7h », « 15:30 »
+const enMinutes = (t: string) => {
+  const m = t.match(/(\d{1,2})\s*[h:]\s*(\d{2})?/i);
+  return m ? Number(m[1]) * 60 + Number(m[2] || 0) : null;
+};
+
+export function prochaineSortie(horaires: ConfigBoulangerie['horaires'], date = new Date()): string | null {
+  const { jour, minutes } = maintenantQuebec(date);
+  const h = horaires.find(x => x.jour === JOURS[jour]);
+  if (!h || !h.ouvert) return null;
+  const aVenir = (h.sortiesFour || [])
+    .map(texte => ({ texte, m: enMinutes(texte) }))
+    .filter(x => x.m !== null && x.m > minutes)
+    .sort((a, b) => a.m! - b.m!);
+  return aVenir.length ? aVenir[0].texte : null;
+}
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 
-function useReveal(t = 0.08) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [vis, setVis] = useState(false);
+const PLAYFAIR = "'Playfair Display', Georgia, serif";
+const LATO = "'Lato', system-ui, sans-serif";
+const DANCING = "'Dancing Script', cursive";
+const encre = (fond: string) => (texteSur(fond) === '#fff' ? '#ffffff' : '#111111');
+const fondImage = (url: string) => (url ? `url("${url.replace(/["\\\n\r]/g, encodeURIComponent)}")` : undefined);
+const cacherSiCassee = (e: React.SyntheticEvent<HTMLImageElement>) => { e.currentTarget.style.visibility = 'hidden'; };
+const abrege = (t: string, n: number) => (t.length > n ? `${t.slice(0, n)}...` : t);
+
+function useScrollReveal(racine: React.RefObject<HTMLDivElement | null>) {
   useEffect(() => {
-    if (!ref.current) return;
-    const obs = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting) { setVis(true); obs.disconnect(); }
-    }, { threshold: t });
-    obs.observe(ref.current);
+    const el = racine.current;
+    if (!el) return;
+    const caches = Array.from(el.querySelectorAll('.vbl-rev:not(.vbl-vu)'));
+    if (typeof IntersectionObserver === 'undefined') { caches.forEach(x => x.classList.add('vbl-vu')); return; }
+    const obs = new IntersectionObserver(
+      entrees => entrees.forEach(e => { if (e.isIntersecting) { e.target.classList.add('vbl-vu'); obs.unobserve(e.target); } }),
+      { threshold: 0.05 }
+    );
+    caches.forEach(x => obs.observe(x));
     return () => obs.disconnect();
-  }, [t]);
-  return { ref, vis };
+  });
 }
-function ea<T>(val: any, def: T[]): T[] { return Array.isArray(val) && val.length > 0 ? val : def; }
-
-function prochaineSortie(horaires: ConfigBoulangerie["horaires"]): string | null {
-  const now = new Date();
-  const jours = ["Dimanche","Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi"];
-  const jourActuel = jours[now.getDay()];
-  const h = horaires.find(h => h.jour === jourActuel);
-  if (!h || !h.ouvert || !h.sortiesFour) return null;
-  const nowMin = now.getHours() * 60 + now.getMinutes();
-  const toMin = (s: string) => { const [hh,mm] = s.replace("h","h0").split("h"); return parseInt(hh)*60+(parseInt(mm)||0); };
-  const prochaine = h.sortiesFour.find(s => toMin(s) > nowMin);
-  return prochaine || null;
-}
-
-// ─── CSS ──────────────────────────────────────────────────────────────────────
-
-const getStyle = (c: ConfigBoulangerie) => `
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,600&family=Lato:wght@300;400;700;900&family=Dancing+Script:wght@600;700&display=swap');
-*{box-sizing:border-box;margin:0;padding:0;}
-
-@keyframes croissantTourne { from{transform:rotateY(0deg) rotateX(-10deg)} to{transform:rotateY(360deg) rotateX(-10deg)} }
-@keyframes farineChute { 0%{transform:translateY(-10px) rotate(0deg) scale(1);opacity:.7} 100%{transform:translateY(100vh) rotate(360deg) scale(.5);opacity:0} }
-@keyframes fadeUp{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:translateY(0)}}
-@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
-@keyframes chaleur{0%,100%{width:60%}50%{width:95%}}
-@keyframes vapeur{0%{transform:translateY(0) scaleX(1);opacity:.6}100%{transform:translateY(-40px) scaleX(1.5);opacity:0}}
-@keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
-@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
-@keyframes cloche{0%,100%{transform:rotate(0)}25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
-
-.rv{opacity:0;transform:translateY(32px);transition:opacity .9s,transform .9s;}
-.rv.vis{opacity:1;transform:none;}
-.rv-l{opacity:0;transform:translateX(-44px);transition:opacity .9s,transform .9s;}
-.rv-l.vis{opacity:1;transform:none;}
-.rv-r{opacity:0;transform:translateX(44px);transition:opacity .9s,transform .9s;}
-.rv-r.vis{opacity:1;transform:none;}
-
-.btn-b{
-  background:${c.couleurPrimaire};color:#fff;border:none;
-  padding:14px 36px;font-family:'Lato',sans-serif;font-size:12px;
-  font-weight:900;letter-spacing:.12em;text-transform:uppercase;
-  cursor:pointer;border-radius:2px;
-  transition:all .25s;box-shadow:0 4px 20px ${c.couleurPrimaire}50;
-}
-.btn-b:hover{filter:brightness(1.1);transform:translateY(-2px);box-shadow:0 8px 32px ${c.couleurPrimaire}70;}
-.btn-outline-b{
-  background:transparent;color:${c.couleurTexte};
-  border:2px solid ${c.couleurTexte}50;
-  padding:13px 34px;font-family:'Lato',sans-serif;font-size:12px;
-  font-weight:700;letter-spacing:.12em;text-transform:uppercase;
-  cursor:pointer;border-radius:2px;transition:all .25s;
-}
-.btn-outline-b:hover{border-color:${c.couleurPrimaire};color:${c.couleurPrimaire};}
-
-.nav-b{
-  font-family:'Lato',sans-serif;font-size:11px;font-weight:900;
-  letter-spacing:.18em;text-transform:uppercase;
-  color:rgba(255,255,255,.8);cursor:pointer;background:none;border:none;
-  transition:color .2s;position:relative;padding:4px 0;
-}
-.nav-b::after{content:'';position:absolute;bottom:-3px;left:0;right:0;height:2px;
-  background:${c.couleurAccent};transform:scaleX(0);transition:transform .3s;}
-.nav-b:hover,.nav-b.active{color:${c.couleurAccent};}
-.nav-b:hover::after,.nav-b.active::after{transform:scaleX(1);}
-
-/* Carte produit flip */
-.flip-prod{perspective:900px;}
-.flip-inner-prod{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .6s cubic-bezier(.4,0,.2,1);}
-.flip-prod:hover .flip-inner-prod{transform:rotateY(180deg);}
-.flip-front-prod,.flip-back-prod{position:absolute;inset:0;backface-visibility:hidden;}
-.flip-back-prod{transform:rotateY(180deg);background:${c.couleurPrimaire};display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center;}
-
-.fw-inp{
-  width:100%;padding:11px 15px;background:rgba(255,255,255,.9);
-  border:none;border-bottom:2px solid rgba(0,0,0,.15);
-  color:${c.couleurTexte};font-family:'Lato',sans-serif;font-size:14px;
-  outline:none;box-sizing:border-box;transition:border-color .2s;
-}
-.fw-inp:focus{border-bottom-color:${c.couleurPrimaire};}
-.fw-inp::placeholder{color:rgba(0,0,0,.3);}
-`;
 
 // ─── CROISSANT SVG 3D ─────────────────────────────────────────────────────────
 
 function CroissantSVG({ cp, ca }: { cp: string; ca: string }) {
-  const { isMobile } = useIsMobile();
   return (
-    <div style={{ perspective: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', height: 260 }}>
-      <div style={{ animation: 'croissantTourne 12s linear infinite', transformStyle: 'preserve-3d', filter: `drop-shadow(0 12px 30px ${cp}60)` }}>
-        <svg viewBox="0 0 300 200" width="300" height="200">
+    <div style={{ perspective: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', height: 260, width: '100%' }}>
+      <div style={{ width: 'min(300px, 100%)', animation: 'vbl-croissant 12s linear infinite', transformStyle: 'preserve-3d', filter: `drop-shadow(0 12px 30px ${voile(cp, '60')})` }}>
+        <svg viewBox="0 0 300 200" aria-hidden="true" style={{ width: '100%', height: 'auto', display: 'block' }}>
           {/* Corps du croissant */}
           <path d="M150,30 Q220,10 260,80 Q290,140 230,170 Q180,190 150,160 Q120,190 70,170 Q10,140 40,80 Q80,10 150,30Z"
             fill={ca} opacity="0.95" />
@@ -296,629 +377,613 @@ function CroissantSVG({ cp, ca }: { cp: string; ca: string }) {
   );
 }
 
-// ─── PARTICULES FARINE ────────────────────────────────────────────────────────
+// ─── PARTICULES DE FARINE ─────────────────────────────────────────────────────
 
 function FarineParticules() {
-  const { isMobile } = useIsMobile();
-  const particules = Array.from({length: 20}, (_, i) => ({
+  // tirées une seule fois : elles ne sautent pas à chaque mise à jour de la page
+  const [particules] = useState(() => Array.from({ length: 20 }, () => ({
     x: Math.random() * 100,
     taille: 3 + Math.random() * 6,
-    delay: Math.random() * 8,
+    delai: Math.random() * 8,
     duree: 6 + Math.random() * 6,
     opacite: 0.3 + Math.random() * 0.4,
-  }));
+  })));
   return (
-    <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}>
+    <div aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}>
       {particules.map((p, i) => (
-        <div key={i} style={{
-          position: 'absolute', left: `${p.x}%`, top: '-10px',
-          width: p.taille, height: p.taille, borderRadius: '50%',
-          background: 'rgba(255,255,255,0.8)',
-          animation: `farineChute ${p.duree}s ${p.delay}s ease-in infinite`,
-          opacity: p.opacite,
-        }} />
+        <div key={i} style={{ position: 'absolute', left: `${p.x}%`, top: -10, width: p.taille, height: p.taille, borderRadius: '50%', background: 'rgba(255,255,255,0.8)', animation: `vbl-farine ${p.duree}s ${p.delai}s ease-in infinite`, opacity: p.opacite }} />
       ))}
     </div>
   );
 }
 
-// ─── BADGE SORTI DU FOUR ──────────────────────────────────────────────────────
+// ─── BARRE CHALEUR DU FOUR ────────────────────────────────────────────────────
 
-function BadgeSortieFour({ horaires, cp, ca }: { horaires: ConfigBoulangerie["horaires"]; cp: string; ca: string }) {
-  const { isMobile } = useIsMobile();
-  const prochaine = prochaineSortie(horaires);
-  if (!prochaine) return null;
-  return (
-    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: `${ca}20`, border: `1.5px solid ${ca}`, borderRadius: 20, padding: '6px 14px' }}>
-      <span style={{ animation: 'cloche 2s ease-in-out infinite', display: 'inline-block' }}>🔔</span>
-      <span style={{ fontFamily: "'Lato',sans-serif", fontSize: 12, fontWeight: 700, color: ca }}>
-        Prochaine sortie du four à {prochaine}
-      </span>
-    </div>
-  );
-}
-
-// ─── BARRE CHALEUR FOUR ───────────────────────────────────────────────────────
-
-function BarreChaleur({ cp, ca }: { cp: string; ca: string }) {
-  const { isMobile } = useIsMobile();
+function BarreChaleur({ cp, ca, texte, couleurTexte }: { cp: string; ca: string; texte: string; couleurTexte: string }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '12px 0' }}>
-      <span style={{ fontSize: 16 }}>🌡️</span>
-      <div style={{ flex: 1, height: 6, background: 'rgba(0,0,0,.08)', borderRadius: 3, overflow: 'hidden' }}>
-        <div style={{ height: '100%', background: `linear-gradient(90deg,${ca},${cp},#ff4400)`, borderRadius: 3, animation: 'chaleur 3s ease-in-out infinite' }} />
+      <span aria-hidden="true" style={{ fontSize: 16 }}>🌡️</span>
+      <div style={{ flex: 1, height: 6, background: 'rgba(128,128,128,.18)', borderRadius: 3, overflow: 'hidden' }}>
+        <div style={{ height: '100%', background: `linear-gradient(90deg,${ca},${cp},#ff4400)`, borderRadius: 3, animation: 'vbl-chaleur 3s ease-in-out infinite' }} />
       </div>
-      <span style={{ fontFamily: "'Lato',sans-serif", fontSize: 11, fontWeight: 700, color: cp }}>250°C</span>
+      <span style={{ fontSize: 11, fontWeight: 700, color: couleurTexte }}>{texte}</span>
     </div>
   );
 }
 
-// ─── NAV ──────────────────────────────────────────────────────────────────────
+// ─── CARTE PRODUIT (se retourne au survol, ou au toucher) ─────────────────────
 
-function Nav({ config, page, setPage }: { config: ConfigBoulangerie; page: string; setPage: (p: string) => void }) {
-  const { isMobile } = useIsMobile();
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const fn = () => setScrolled(window.scrollY > 60);
-    window.addEventListener('scroll', fn, { passive: true });
-    return () => window.removeEventListener('scroll', fn);
-  }, []);
-  const liens = [['accueil','Accueil'],['produits-page','Nos Produits'],['commande-page','Commander'],['contact-page','Contact']];
+function CarteProduit({ p, cp, ca, texte }: { p: ProduitBoulangerie; cp: string; ca: string; texte: string }) {
+  const [retournee, setRetournee] = useState(false);
+  const basculer = () => setRetournee(v => !v);
+  const surCp = encre(cp);
+  const deuxLignes: React.CSSProperties = { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' };
   return (
-    <nav style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 1000, background: scrolled ? `rgba(44,26,14,.97)` : `rgba(44,26,14,.88)`, backdropFilter: 'blur(16px)', borderBottom: scrolled ? `1px solid ${config.couleurAccent}30` : 'none', transition: 'all .4s', padding: isMobile ? '0 20px' : '0 48px' }}>
-      <div style={{ maxWidth: 1320, margin: '0 auto', height: 66, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div onClick={() => setPage('accueil')} style={{ cursor: 'pointer' }}>
-          <p style={{ fontFamily: "'Dancing Script',cursive", fontSize: 26, color: config.couleurAccent, letterSpacing: '0.02em', lineHeight: 1 }}>{config.nomBoulangerie}</p>
-          <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 8, color: 'rgba(255,255,255,.4)', letterSpacing: '0.2em', textTransform: 'uppercase' }}>Boulangerie Artisanale</p>
-        </div>
-        <div style={{ display: 'flex', gap: 28 }}>
-          {liens.map(([id,label]) => <button key={id} className={`nav-b${page===id?' active':''}`} onClick={() => setPage(id)}>{label}</button>)}
-        </div>
-        <button className="btn-b" onClick={() => setPage('commande-page')} style={{ padding: '10px 22px', fontSize: 11 }}>🎂 Commande Spéciale</button>
-      </div>
-    </nav>
-  );
-}
-
-// ─── SECTION HERO ─────────────────────────────────────────────────────────────
-
-function SectionHero({ config, setPage }: { config: ConfigBoulangerie; setPage: (p: string) => void }) {
-  const { isMobile } = useIsMobile();
-  const cp = config.couleurPrimaire; const ca = config.couleurAccent;
-  const horaires = ea(config.horaires, CONFIG_BOULANGERIE_DEFAUT.horaires);
-  return (
-    <section style={{ background: config.couleurFondSombre, minHeight: '100vh', position: 'relative', overflow: 'hidden', display: 'flex', alignItems: 'center', paddingTop: 66 }}>
-      <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${config.photoHero})`, backgroundSize: 'cover', backgroundPosition: 'center', filter: 'brightness(0.18)' }} />
-      <FarineParticules />
-      <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(90deg, ${config.couleurFondSombre}ee 0%, ${config.couleurFondSombre}99 45%, transparent 70%)`, pointerEvents: 'none' }} />
-      <div style={{ position: 'relative', maxWidth: 1320, margin: '0 auto', padding: isMobile ? '48px 20px' : '60px 48px', width: '100%', display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: isMobile ? 24 : 60, alignItems: 'center', zIndex: 2 }}>
-        <div>
-          <div style={{ marginBottom: 18, animation: 'fadeUp .6s ease both' }}>
-            <BadgeSortieFour horaires={horaires} cp={cp} ca={ca} />
+    <div className={`vbl-flip${retournee ? ' vbl-retournee' : ''}`} role="button" tabIndex={0} aria-pressed={retournee} aria-label={p.nom}
+      onClick={basculer} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); basculer(); } }}
+      style={{ height: 340, cursor: 'pointer' }}>
+      <div className="vbl-flip-dedans">
+        <div className="vbl-face" style={{ border: `2px solid ${p.nouveaute ? ca : 'rgba(0,0,0,.06)'}`, background: '#fff', color: texte, boxShadow: p.nouveaute ? `0 0 20px ${voile(ca, '30')}` : 'none', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ height: '56%', flexShrink: 0, position: 'relative', background: voile(cp, '14') }}>
+            {p.photo && <img src={p.photo} alt={p.nom} loading="lazy" onError={cacherSiCassee} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
+            {p.badge && <div style={{ position: 'absolute', top: 12, left: 12, maxWidth: '55%', background: p.badge === 'NOUVEAU' ? ca : cp, color: '#fff', fontSize: 9, fontWeight: 900, padding: '4px 10px', borderRadius: 2, letterSpacing: '0.1em' }}>{p.badge}</div>}
+            {p.prix && <div style={{ position: 'absolute', top: 12, right: 12, background: 'rgba(0,0,0,.75)', color: ca, fontSize: 15, fontFamily: PLAYFAIR, fontWeight: 700, padding: '4px 12px', borderRadius: 3 }}>{p.prix}</div>}
           </div>
-          <h1 style={{ fontFamily: "'Playfair Display',serif", fontSize: 'clamp(60px,10vw,120px)', fontWeight: 800, color: '#fff', lineHeight: .9, letterSpacing: '-.01em', marginBottom: 8, animation: 'fadeUp .7s .1s ease both' }}>
-            {config.tagline}
-          </h1>
-          <h1 style={{ fontFamily: "'Playfair Display',serif", fontStyle: 'italic', fontSize: 'clamp(40px,7vw,80px)', fontWeight: 300, color: ca, lineHeight: .95, marginBottom: 28, animation: 'fadeUp .7s .15s ease both' }}>
-            {config.sousTagline}
-          </h1>
-          <BarreChaleur cp={cp} ca={ca} />
-          <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 15, color: 'rgba(255,255,255,.65)', lineHeight: 1.9, maxWidth: 480, marginBottom: 40, marginTop: 16, animation: 'fadeUp .7s .25s ease both' }}>
-            {config.description}
-          </p>
-          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', animation: 'fadeUp .7s .35s ease both' }}>
-            <button className="btn-b" onClick={() => setPage('produits-page')}>Voir nos produits</button>
-            <button className="btn-outline-b" onClick={() => setPage('commande-page')} style={{ color: '#fff', borderColor: 'rgba(255,255,255,.4)' }}>🎂 Commander</button>
+          <div style={{ padding: '14px 18px', minWidth: 0 }}>
+            <p style={{ fontSize: 10, fontWeight: 700, color: cp, letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: 6 }}>{p.categorie}</p>
+            <h3 style={{ fontFamily: PLAYFAIR, fontSize: 18, fontWeight: 700, marginBottom: 6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.nom}</h3>
+            <p style={{ ...deuxLignes, fontSize: 12, color: 'rgba(0,0,0,.55)', lineHeight: 1.5 }}>{abrege(p.description, 70)}</p>
           </div>
-          <div style={{ display: 'flex', gap: 28, marginTop: 44, animation: 'fadeUp .7s .45s ease both' }}>
-            {ea(config.stats, CONFIG_BOULANGERIE_DEFAUT.stats).slice(0, 3).map((s, i) => (
-              <div key={i}>
-                <p style={{ fontFamily: "'Playfair Display',serif", fontSize: 28, fontWeight: 700, color: i%2===0?cp:ca, lineHeight: 1 }}>{s.valeur}</p>
-                <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 10, color: 'rgba(255,255,255,.4)', letterSpacing: '0.1em', textTransform: 'uppercase' }}>{s.label}</p>
-              </div>
-            ))}
+          <div style={{ position: 'absolute', bottom: 8, left: 18, fontSize: 10, color: cp, opacity: 0.75 }}>
+            <span className="vbl-survol">Survoler pour détails →</span><span className="vbl-toucher">Toucher pour détails →</span>
           </div>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, position: 'relative', zIndex: 3 }}>
-          <CroissantSVG cp={cp} ca={ca} />
-          {/* Vapeur */}
-          <div style={{ display: 'flex', gap: 16, justifyContent: 'center' }}>
-            {[0,1,2].map(i => (
-              <div key={i} style={{ width: 3, height: 24, background: 'rgba(255,255,255,.3)', borderRadius: 2, animation: `vapeur ${1.5+i*.3}s ${i*.2}s ease-out infinite` }} />
-            ))}
-          </div>
-          <p style={{ fontFamily: "'Dancing Script',cursive", fontSize: 18, color: ca, textAlign: 'center' }}>Fraîchement sorti du four</p>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ─── SECTION STATS ────────────────────────────────────────────────────────────
-
-function SectionStats({ config }: { config: ConfigBoulangerie }) {
-  const { isMobile } = useIsMobile();
-  const rv = useReveal(.1);
-  const stats = ea(config.stats, CONFIG_BOULANGERIE_DEFAUT.stats);
-  const cp = config.couleurPrimaire; const ca = config.couleurAccent;
-  return (
-    <section style={{ background: cp, padding: 0 }}>
-      <div ref={rv.ref} className={`rv${rv.vis?' vis':''}`} style={{ maxWidth: 1320, margin: '0 auto', display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2,1fr)' : 'repeat(4,1fr)' }}>
-        {stats.map((s, i) => (
-          <div key={i} style={{ padding: '44px 24px', textAlign: 'center', borderRight: i<3 ? '1px solid rgba(255,255,255,.2)' : 'none' }}>
-            <div style={{ fontSize: 32, marginBottom: 10, animation: `float 3s ${i*.5}s ease-in-out infinite` }}>{s.icone}</div>
-            <p style={{ fontFamily: "'Playfair Display',serif", fontSize: 'clamp(36px,4vw,56px)', fontWeight: 800, color: '#fff', lineHeight: 1, marginBottom: 6 }}>{s.valeur}</p>
-            <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 11, color: 'rgba(255,255,255,.8)', letterSpacing: '0.12em', textTransform: 'uppercase', fontWeight: 700 }}>{s.label}</p>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-// ─── SECTION PRODUITS ────────────────────────────────────────────────────────
-
-function SectionProduits({ config, setPage }: { config: ConfigBoulangerie; setPage: (p: string) => void }) {
-  const { isMobile } = useIsMobile();
-  const rv = useReveal(.05);
-  const cp = config.couleurPrimaire; const ca = config.couleurAccent;
-  const produits = ea(config.produits, CONFIG_BOULANGERIE_DEFAUT.produits);
-  const categories = ea(config.categoriesProduits, CONFIG_BOULANGERIE_DEFAUT.categoriesProduits);
-  const [cat, setCat] = useState('Tous');
-  const filtres = cat==='Tous' ? produits : produits.filter(p => p.categorie===cat);
-
-  return (
-    <section style={{ background: config.couleurFond, padding: isMobile ? '60px 20px' : '100px 48px' }}>
-      <div ref={rv.ref} className={`rv${rv.vis?' vis':''}`} style={{ maxWidth: 1320, margin: '0 auto' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 48 }}>
-          <div>
-            <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 11, fontWeight: 900, color: cp, letterSpacing: '0.25em', textTransform: 'uppercase', marginBottom: 12 }}>Notre vitrine</p>
-            <h2 style={{ fontFamily: "'Playfair Display',serif", fontSize: 'clamp(32px,4vw,60px)', fontWeight: 800, color: config.couleurTexte, lineHeight: 1.1 }}>
-              Nos <em style={{ fontStyle: 'italic', color: cp }}>créations</em>
-            </h2>
-          </div>
-          <button className="btn-outline-b" onClick={() => setPage('commande-page')}>🎂 Commander sur mesure →</button>
-        </div>
-
-        {/* Filtres */}
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 36 }}>
-          {['Tous', ...categories].map(c => (
-            <button key={c} onClick={() => setCat(c)} style={{ padding: '7px 18px', borderRadius: 20, cursor: 'pointer', fontFamily: "'Lato',sans-serif", fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', background: cat===c ? cp : 'transparent', color: cat===c ? '#fff' : 'rgba(0,0,0,.5)', border: `1px solid ${cat===c ? cp : 'rgba(0,0,0,.15)'}`, transition: 'all .25s' }}>
-              {c}
-            </button>
-          ))}
-        </div>
-
-        {/* Grille flip */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(280px,1fr))', gap: 24 }}>
-          {filtres.map((p, i) => (
-            <div key={i} className="flip-prod" style={{ height: 340 }}>
-              <div className="flip-inner-prod">
-                {/* Face avant */}
-                <div className="flip-front-prod" style={{ border: `2px solid ${p.nouveaute ? ca : 'rgba(0,0,0,.06)'}`, borderRadius: 4, overflow: 'hidden', background: '#fff', boxShadow: p.nouveaute ? `0 0 20px ${ca}30` : 'none' }}>
-                  <div style={{ height: '60%', overflow: 'hidden', position: 'relative' }}>
-                    <img src={p.photo} alt={p.nom} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform .6s' }} />
-                    {p.badge && <div style={{ position: 'absolute', top: 12, left: 12, background: p.badge==='NOUVEAU'?ca:cp, color: '#fff', fontSize: 9, fontFamily: "'Lato',sans-serif", fontWeight: 900, padding: '4px 10px', borderRadius: 2, letterSpacing: '0.1em' }}>{p.badge}</div>}
-                    <div style={{ position: 'absolute', top: 12, right: 12, background: 'rgba(0,0,0,.75)', color: ca, fontSize: 15, fontFamily: "'Playfair Display',serif", fontWeight: 700, padding: '4px 12px', borderRadius: 3 }}>{p.prix}</div>
-                  </div>
-                  <div style={{ padding: '16px 18px' }}>
-                    <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 10, fontWeight: 700, color: cp, letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: 6 }}>{p.categorie}</p>
-                    <h3 style={{ fontFamily: "'Playfair Display',serif", fontSize: 18, fontWeight: 700, color: config.couleurTexte, marginBottom: 8 }}>{p.nom}</h3>
-                    <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 12, color: 'rgba(0,0,0,.5)', lineHeight: 1.5 }}>{p.description.slice(0,70)}...</p>
-                    <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 10, color: ca, marginTop: 8, opacity: .6 }}>Survoler pour détails →</p>
-                  </div>
-                </div>
-                {/* Face arrière */}
-                <div className="flip-back-prod" style={{ borderRadius: 4 }}>
-                  <p style={{ fontFamily: "'Playfair Display',serif", fontStyle: 'italic', fontSize: 22, color: '#fff', marginBottom: 14, lineHeight: 1.2 }}>{p.nom}</p>
-                  <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 13, color: 'rgba(255,255,255,.9)', lineHeight: 1.7, marginBottom: 18 }}>{p.description}</p>
-                  <p style={{ fontFamily: "'Playfair Display',serif", fontSize: 36, fontWeight: 800, color: ca, marginBottom: 12 }}>{p.prix}</p>
-                  {p.allergenes && p.allergenes.length > 0 && (
-                    <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 10, color: 'rgba(255,255,255,.6)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                      ⚠️ {p.allergenes.join(' · ')}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ─── SECTION À PROPOS ─────────────────────────────────────────────────────────
-
-function SectionAPropos({ config }: { config: ConfigBoulangerie }) {
-  const { isMobile } = useIsMobile();
-  const rvL = useReveal(.08); const rvR = useReveal(.08);
-  const cp = config.couleurPrimaire; const ca = config.couleurAccent;
-  return (
-    <section style={{ background: '#f5f0e8', padding: isMobile ? '60px 20px' : '100px 48px' }}>
-      <div style={{ maxWidth: 1320, margin: '0 auto', display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: isMobile ? 32 : 80, alignItems: 'center' }}>
-        <div ref={rvL.ref} className={`rv-l${rvL.vis?' vis':''}`} style={{ position: 'relative' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 10 }}>
-            <div style={{ gridColumn: '1/3', height: 280, overflow: 'hidden', border: `3px solid ${cp}40` }}>
-              <img src={config.photoFour} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform .7s' }}
-                onMouseEnter={e => (e.currentTarget as HTMLImageElement).style.transform='scale(1.05)'}
-                onMouseLeave={e => (e.currentTarget as HTMLImageElement).style.transform='none'} />
-            </div>
-            <div style={{ height: 200, overflow: 'hidden', border: `3px solid ${ca}40` }}>
-              <img src={config.photoEquipe} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform .7s' }}
-                onMouseEnter={e => (e.currentTarget as HTMLImageElement).style.transform='scale(1.05)'}
-                onMouseLeave={e => (e.currentTarget as HTMLImageElement).style.transform='none'} />
-            </div>
-            <div style={{ height: 200, background: `linear-gradient(135deg,${cp}20,${ca}20)`, border: `2px solid ${ca}30`, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
-              <p style={{ fontFamily: "'Dancing Script',cursive", fontSize: 20, color: cp, textAlign: 'center', lineHeight: 1.5 }}>
-                "{config.citation}"
-              </p>
-            </div>
-          </div>
-          <div style={{ position: 'absolute', top: -16, right: -16, width: 88, height: 88, borderRadius: '50%', background: `linear-gradient(135deg,${cp},${ca})`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', boxShadow: `0 8px 28px ${cp}50` }}>
-            <p style={{ fontFamily: "'Playfair Display',serif", fontSize: 22, fontWeight: 800, color: '#fff', lineHeight: 1 }}>{config.fondee}</p>
-            <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 8, color: 'rgba(255,255,255,.8)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Fondée</p>
-          </div>
-        </div>
-        <div ref={rvR.ref} className={`rv-r${rvR.vis?' vis':''}`}>
-          <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 11, fontWeight: 900, color: cp, letterSpacing: '0.25em', textTransform: 'uppercase', marginBottom: 14 }}>Notre histoire</p>
-          <h2 style={{ fontFamily: "'Playfair Display',serif", fontSize: 'clamp(28px,3.5vw,50px)', fontWeight: 800, color: config.couleurTexte, lineHeight: 1.15, marginBottom: 20 }}>
-            Trois générations de <em style={{ fontStyle: 'italic', color: cp }}>passion</em>
-          </h2>
-          <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 15, color: 'rgba(0,0,0,.6)', lineHeight: 1.9, marginBottom: 20 }}>{config.descriptionAPropos}</p>
-          <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 14, color: 'rgba(0,0,0,.5)', lineHeight: 1.8, marginBottom: 32 }}>{config.histoire}</p>
-          <BarreChaleur cp={cp} ca={ca} />
-          <button className="btn-b" style={{ marginTop: 20 }}>Visiter la boulangerie 🥐</button>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ─── SECTION SPÉCIALITÉS ──────────────────────────────────────────────────────
-
-function SectionSpecialites({ config }: { config: ConfigBoulangerie }) {
-  const { isMobile } = useIsMobile();
-  const rv = useReveal(.05);
-  const cp = config.couleurPrimaire; const ca = config.couleurAccent;
-  const specialites = ea(config.specialites, CONFIG_BOULANGERIE_DEFAUT.specialites);
-  return (
-    <section style={{ background: config.couleurFondSombre, padding: isMobile ? '60px 20px' : '100px 48px', position: 'relative', overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${config.photoBanner})`, backgroundSize: 'cover', backgroundPosition: 'center', opacity: .07 }} />
-      <div ref={rv.ref} className={`rv${rv.vis?' vis':''}`} style={{ maxWidth: 1320, margin: '0 auto', position: 'relative' }}>
-        <div style={{ textAlign: 'center', marginBottom: 56 }}>
-          <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 11, fontWeight: 900, color: ca, letterSpacing: '0.25em', textTransform: 'uppercase', marginBottom: 14 }}>Ce qui nous distingue</p>
-          <h2 style={{ fontFamily: "'Playfair Display',serif", fontSize: 'clamp(32px,5vw,64px)', fontWeight: 800, color: '#fff', lineHeight: 1.1 }}>
-            Nos <em style={{ fontStyle: 'italic', color: ca }}>spécialités</em>
-          </h2>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(260px,1fr))', gap: 24 }}>
-          {specialites.map((s, i) => (
-            <div key={i} style={{ background: 'rgba(255,255,255,.05)', border: `1px solid rgba(255,255,255,.1)`, borderRadius: 4, padding: '32px 24px', textAlign: 'center', transition: 'all .3s' }}
-              onMouseEnter={e => { const el=e.currentTarget as HTMLDivElement; el.style.background=`${cp}15`; el.style.borderColor=ca; el.style.transform='translateY(-4px)'; }}
-              onMouseLeave={e => { const el=e.currentTarget as HTMLDivElement; el.style.background='rgba(255,255,255,.05)'; el.style.borderColor='rgba(255,255,255,.1)'; el.style.transform='none'; }}>
-              <div style={{ fontSize: 48, marginBottom: 16, animation: `float 3s ${i*.4}s ease-in-out infinite` }}>{s.icone}</div>
-              <h3 style={{ fontFamily: "'Playfair Display',serif", fontStyle: 'italic', fontSize: 22, color: ca, marginBottom: 12 }}>{s.nom}</h3>
-              <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 13, color: 'rgba(255,255,255,.55)', lineHeight: 1.7 }}>{s.description}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ─── SECTION COMMANDE SPÉCIALE ────────────────────────────────────────────────
-
-function SectionCommande({ config }: { config: ConfigBoulangerie }) {
-  const { isMobile } = useIsMobile();
-  const rv = useReveal(.05);
-  const cp = config.couleurPrimaire; const ca = config.couleurAccent;
-  const [form, setForm] = useState({ prenom: '', email: '', telephone: '', occasion: '', date: '', personnes: '', allergenes: '', message: '' });
-  const [envoye, setEnvoye] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [honeypot, setHoneypot] = useState('');
-
-  const handleSubmit = async () => {
-    setLoading(true);
-    try {
-      await fetch('/api/studio/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, boulangerie: config.nomBoulangerie, type: 'commande-speciale', vendeur_id: config.vendeurId || 0 }) });
-    } catch {}
-    setEnvoye(true); // handled by hook setLoading(false);
-  };
-
-  return (
-    <section style={{ background: config.couleurFond, padding: isMobile ? '60px 20px' : '100px 48px' }}>
-      <div ref={rv.ref} className={`rv${rv.vis?' vis':''}`} style={{ maxWidth: 960, margin: '0 auto' }}>
-        <div style={{ textAlign: 'center', marginBottom: 52 }}>
-          <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 11, fontWeight: 900, color: cp, letterSpacing: '0.25em', textTransform: 'uppercase', marginBottom: 14 }}>Sur mesure</p>
-          <h2 style={{ fontFamily: "'Playfair Display',serif", fontSize: 'clamp(32px,4vw,60px)', fontWeight: 800, color: config.couleurTexte, lineHeight: 1.1 }}>
-            Commande <em style={{ fontStyle: 'italic', color: cp }}>Spéciale</em>
-          </h2>
-          <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 14, color: 'rgba(0,0,0,.5)', marginTop: 14, maxWidth: 560, margin: '14px auto 0' }}>
-            Gâteau de mariage, anniversaire, baptême — nos artisans créent votre pièce unique. <strong>Délai minimum 48h.</strong>
-          </p>
-        </div>
-
-        <div style={{ background: '#fff', border: `3px solid ${cp}20`, borderTop: `4px solid ${cp}`, padding: '40px 48px' }}>
-          {envoye ? (
-            <div style={{ textAlign: 'center', padding: '48px 0' }}>
-              <div style={{ fontSize: 64, marginBottom: 16 }}>🎂</div>
-              <h3 style={{ fontFamily: "'Playfair Display',serif", fontSize: 28, fontWeight: 800, color: config.couleurTexte, marginBottom: 12 }}>Commande reçue!</h3>
-              <p style={{ fontFamily: "'Dancing Script',cursive", fontSize: 20, color: cp }}>Nous vous contacterons dans les 24 heures.</p>
-            </div>
-          ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '20px 32px' }}>
-              {[['Prénom *','prenom','Votre prénom','text'],['Email *','email','votre@email.ca','email'],['Téléphone','telephone','(514) 555-0000','tel'],['Occasion *','occasion','Anniversaire, Mariage, Baptême...','text']].map(([label,key,ph,type]) => (
-                <div key={key}>
-                  <label style={{ fontFamily: "'Lato',sans-serif", fontSize: 10, fontWeight: 900, color: 'rgba(0,0,0,.4)', letterSpacing: '0.12em', textTransform: 'uppercase', display: 'block', marginBottom: 6 }}>{label}</label>
-                  <input type={type} className="fw-inp" value={(form as any)[key]} onChange={e => setForm({...form,[key]:e.target.value})} placeholder={ph} />
-                </div>
-              ))}
-              <div>
-                <label style={{ fontFamily: "'Lato',sans-serif", fontSize: 10, fontWeight: 900, color: 'rgba(0,0,0,.4)', letterSpacing: '0.12em', textTransform: 'uppercase', display: 'block', marginBottom: 6 }}>Date souhaitée *</label>
-                <input type="date" className="fw-inp" value={form.date} onChange={e => setForm({...form,date:e.target.value})} />
-              </div>
-              <div>
-                <label style={{ fontFamily: "'Lato',sans-serif", fontSize: 10, fontWeight: 900, color: 'rgba(0,0,0,.4)', letterSpacing: '0.12em', textTransform: 'uppercase', display: 'block', marginBottom: 6 }}>Nb de personnes</label>
-                <select className="fw-inp" value={form.personnes} onChange={e => setForm({...form,personnes:e.target.value})} style={{ cursor: 'pointer' }}>
-                  <option value="">Choisir...</option>
-                  {['4-6','8-10','12-15','20-25','30+'].map(n => <option key={n} value={n}>{n} personnes</option>)}
-                </select>
-              </div>
-              <div style={{ gridColumn: '1/3' }}>
-                <label style={{ fontFamily: "'Lato',sans-serif", fontSize: 10, fontWeight: 900, color: 'rgba(0,0,0,.4)', letterSpacing: '0.12em', textTransform: 'uppercase', display: 'block', marginBottom: 6 }}>Allergènes à éviter</label>
-                <input className="fw-inp" value={form.allergenes} onChange={e => setForm({...form,allergenes:e.target.value})} placeholder="Gluten, lactose, noix..." />
-              </div>
-              <div style={{ gridColumn: '1/3' }}>
-                <label style={{ fontFamily: "'Lato',sans-serif", fontSize: 10, fontWeight: 900, color: 'rgba(0,0,0,.4)', letterSpacing: '0.12em', textTransform: 'uppercase', display: 'block', marginBottom: 6 }}>Vos souhaits & inspirations</label>
-                <textarea className="fw-inp" rows={3} value={form.message} onChange={e => setForm({...form,message:e.target.value})} placeholder="Décrivez votre gâteau de rêve — couleurs, saveurs, thème, décoration..." style={{ resize: 'none' }} />
-              </div>
-              <div style={{ gridColumn: '1/3' }}>
-              <button disabled={loading || !form.prenom || !form.email || !form.occasion} style={{ opacity: !form.prenom||!form.email||!form.occasion ? .5 : 1, padding: '16px 40px', fontSize: 13, width: '100%', textAlign: 'center' }}>
-                  {loading ? '⏳ Envoi...' : '🎂 Envoyer ma demande'}
-                </button>
-                <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 11, color: 'rgba(0,0,0,.35)', textAlign: 'center', marginTop: 10 }}>Devis gratuit · Réponse sous 24h</p>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ─── SECTION ÉVÉNEMENTS ───────────────────────────────────────────────────────
-
-function SectionEvenements({ config }: { config: ConfigBoulangerie }) {
-  const { isMobile } = useIsMobile();
-  const rv = useReveal(.05);
-  const cp = config.couleurPrimaire; const ca = config.couleurAccent;
-  const evs = ea(config.evenements, CONFIG_BOULANGERIE_DEFAUT.evenements);
-  return (
-    <section style={{ background: '#f5f0e8', padding: isMobile ? '60px 20px' : '100px 48px' }}>
-      <div ref={rv.ref} className={`rv${rv.vis?' vis':''}`} style={{ maxWidth: 1320, margin: '0 auto' }}>
-        <div style={{ marginBottom: 48 }}>
-          <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 11, fontWeight: 900, color: cp, letterSpacing: '0.25em', textTransform: 'uppercase', marginBottom: 12 }}>Ateliers & Agenda</p>
-          <h2 style={{ fontFamily: "'Playfair Display',serif", fontSize: 'clamp(32px,4vw,56px)', fontWeight: 800, color: config.couleurTexte, lineHeight: 1.1 }}>
-            Événements à <em style={{ fontStyle: 'italic', color: cp }}>venir</em>
-          </h2>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(300px,1fr))', gap: 24 }}>
-          {evs.map((ev, i) => (
-            <div key={i} style={{ background: '#fff', border: `2px solid ${i===0?cp:'rgba(0,0,0,.06)'}`, borderRadius: 4, padding: '24px', borderTop: `4px solid ${i%2===0?cp:ca}`, transition: 'all .3s' }}
-              onMouseEnter={e => { const el=e.currentTarget as HTMLDivElement; el.style.transform='translateY(-4px)'; el.style.boxShadow=`0 12px 36px ${cp}20`; }}
-              onMouseLeave={e => { const el=e.currentTarget as HTMLDivElement; el.style.transform='none'; el.style.boxShadow='none'; }}>
-              <p style={{ fontFamily: "'Dancing Script',cursive", fontSize: 14, color: i%2===0?cp:ca, marginBottom: 10 }}>{ev.date}</p>
-              <h3 style={{ fontFamily: "'Playfair Display',serif", fontSize: 20, fontWeight: 700, color: config.couleurTexte, marginBottom: 10 }}>{ev.titre}</h3>
-              <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 13, color: 'rgba(0,0,0,.55)', lineHeight: 1.7 }}>{ev.description}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ─── SECTION AVIS ─────────────────────────────────────────────────────────────
-
-function SectionAvis({ config }: { config: ConfigBoulangerie }) {
-  const { isMobile } = useIsMobile();
-  const rv = useReveal(.05);
-  const cp = config.couleurPrimaire; const ca = config.couleurAccent;
-  const avis = ea(config.avis, CONFIG_BOULANGERIE_DEFAUT.avis);
-  return (
-    <section style={{ background: config.couleurFond, padding: isMobile ? '60px 20px' : '100px 48px' }}>
-      <div ref={rv.ref} className={`rv${rv.vis?' vis':''}`} style={{ maxWidth: 1320, margin: '0 auto' }}>
-        <div style={{ textAlign: 'center', marginBottom: 52 }}>
-          <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 11, fontWeight: 900, color: cp, letterSpacing: '0.25em', textTransform: 'uppercase', marginBottom: 14 }}>Témoignages</p>
-          <h2 style={{ fontFamily: "'Playfair Display',serif", fontSize: 'clamp(32px,4vw,56px)', fontWeight: 800, color: config.couleurTexte, lineHeight: 1.1 }}>
-            Ils nous <em style={{ fontStyle: 'italic', color: cp }}>font confiance</em>
-          </h2>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(avis.length,3)},1fr)`, gap: 24 }}>
-          {avis.map((a, i) => (
-            <div key={i} style={{ background: '#fff', padding: '28px 24px', borderTop: `4px solid ${i%2===0?cp:ca}`, boxShadow: '0 2px 12px rgba(0,0,0,.06)', transition: 'transform .3s,box-shadow .3s' }}
-              onMouseEnter={e => { const el=e.currentTarget as HTMLDivElement; el.style.transform='translateY(-4px)'; el.style.boxShadow='0 12px 40px rgba(0,0,0,.1)'; }}
-              onMouseLeave={e => { const el=e.currentTarget as HTMLDivElement; el.style.transform='none'; el.style.boxShadow='0 2px 12px rgba(0,0,0,.06)'; }}>
-              <div style={{ display: 'flex', gap: 2, marginBottom: 14 }}>
-                {[...Array(a.note)].map((_,j) => <span key={j} style={{ color: ca, fontSize: 14 }}>★</span>)}
-              </div>
-              <p style={{ fontFamily: "'Playfair Display',serif", fontStyle: 'italic', fontSize: 16, color: 'rgba(0,0,0,.65)', lineHeight: 1.8, marginBottom: 20 }}>"{a.texte}"</p>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <img src={a.photo} alt={a.auteur} style={{ width: 44, height: 44, borderRadius: '50%', objectFit: 'cover', border: `2px solid ${cp}` }} />
-                <div>
-                  <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 14, fontWeight: 700, color: config.couleurTexte }}>{a.auteur}</p>
-                  <p style={{ fontFamily: "'Dancing Script',cursive", fontSize: 13, color: cp }}>{a.produitFavori}</p>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ─── SECTION CONTACT ──────────────────────────────────────────────────────────
-
-function SectionContact({ config }: { config: ConfigBoulangerie }) {
-  const { isMobile } = useIsMobile();
-  const rv = useReveal(.05);
-  const cp = config.couleurPrimaire; const ca = config.couleurAccent;
-  const horaires = ea(config.horaires, CONFIG_BOULANGERIE_DEFAUT.horaires);
-  const jours = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
-  const jourActuel = jours[new Date().getDay()];
-
-  return (
-    <section style={{ background: '#f5f0e8', padding: isMobile ? '60px 20px' : '100px 48px' }}>
-      <div ref={rv.ref} className={`rv${rv.vis?' vis':''}`} style={{ maxWidth: 1320, margin: '0 auto' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: isMobile ? 32 : 80 }}>
-          <div>
-            <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 11, fontWeight: 900, color: cp, letterSpacing: '0.25em', textTransform: 'uppercase', marginBottom: 14 }}>Nous trouver</p>
-            <h2 style={{ fontFamily: "'Playfair Display',serif", fontSize: 'clamp(28px,3.5vw,50px)', fontWeight: 800, color: config.couleurTexte, lineHeight: 1.15, marginBottom: 28 }}>
-              Venez nous <em style={{ fontStyle: 'italic', color: cp }}>visiter</em>
-            </h2>
-            {[{i:'📍',l:'Adresse',v:`${config.adresse}, ${config.ville}`},{i:'📞',l:'Téléphone',v:config.telephone},{i:'✉️',l:'Email',v:config.email}].map((info,i) => (
-              <div key={i} style={{ display: 'flex', gap: 14, marginBottom: 18 }}>
-                <span style={{ fontSize: 20, flexShrink: 0 }}>{info.i}</span>
-                <div>
-                  <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 10, fontWeight: 900, color: ca, letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: 3 }}>{info.l}</p>
-                  <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 14, color: 'rgba(0,0,0,.65)' }}>{info.v}</p>
-                </div>
-              </div>
-            ))}
-            {/* Horaires */}
-            <div style={{ background: '#fff', padding: '20px 22px', marginTop: 20, marginBottom: 24 }}>
-              <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 10, fontWeight: 900, color: cp, letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: 14 }}>Horaires</p>
-              {horaires.map((h, i) => {
-                const estAuj = h.jour === jourActuel;
-                return (
-                  <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 0', borderBottom: i<horaires.length-1?'1px solid rgba(0,0,0,.05)':'none', background: estAuj?`${ca}15`:'transparent' }}>
-                    <span style={{ fontFamily: "'Lato',sans-serif", fontSize: 13, fontWeight: estAuj?700:400, color: estAuj?config.couleurTexte:'rgba(0,0,0,.5)' }}>
-                      {estAuj && '▶ '}{h.jour}
-                    </span>
-                    <span style={{ fontFamily: "'Lato',sans-serif", fontSize: 13, fontWeight: estAuj?700:400, color: h.ouvert?(estAuj?ca:'rgba(0,0,0,.5)'):'#dc2626' }}>
-                      {h.heures}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-            {/* Réseaux */}
-            <div style={{ display: 'flex', gap: 10 }}>
-              {([['instagram','📸'],['facebook','📘']] as const).map(([k,ico]) =>
-                config.reseaux?.[k] ? (
-                  <a key={k} href={config.reseaux[k]} target="_blank" rel="noreferrer" style={{ width: 38, height: 38, background: cp, border: 'none', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, textDecoration: 'none', transition: 'filter .2s' }}
-                    onMouseEnter={e => (e.currentTarget as HTMLAnchorElement).style.filter='brightness(1.2)'}
-                    onMouseLeave={e => (e.currentTarget as HTMLAnchorElement).style.filter='none'}>{ico}</a>
-                ) : null
-              )}
-            </div>
-          </div>
-          {/* Map */}
-          <div>
-            <div style={{ height: 460, overflow: 'hidden', border: `3px solid ${cp}30`, borderRadius: 4 }}>
-              <iframe src={config.coordGoogleMaps} width="100%" height="100%" style={{ border: 0, display: 'block' }} allowFullScreen loading="lazy" title="Localisation" />
-            </div>
+        <div className="vbl-face vbl-dos" style={{ background: cp, color: surCp }}>
+          <div style={{ margin: 'auto', textAlign: 'center', width: '100%' }}>
+            <p style={{ fontFamily: PLAYFAIR, fontStyle: 'italic', fontSize: 22, marginBottom: 14, lineHeight: 1.2 }}>{p.nom}</p>
+            <p style={{ fontSize: 13, lineHeight: 1.7, marginBottom: 18 }}>{p.description}</p>
+            <p style={{ fontFamily: PLAYFAIR, fontSize: p.prix.length > 8 ? 26 : 36, fontWeight: 800, color: ca, marginBottom: 12 }}>{p.prix}</p>
+            {!!p.allergenes?.length && (
+              <p style={{ fontSize: 10, opacity: 0.75, textTransform: 'uppercase', letterSpacing: '0.08em' }}>⚠️ {p.allergenes.join(' · ')}</p>
+            )}
           </div>
         </div>
       </div>
-    </section>
-  );
-}
-
-// ─── FOOTER ───────────────────────────────────────────────────────────────────
-
-function Footer({ config, setPage }: { config: ConfigBoulangerie; setPage: (p: string) => void }) {
-  const { isMobile } = useIsMobile();
-  const cp = config.couleurPrimaire; const ca = config.couleurAccent;
-  return (
-    <footer style={{ background: config.couleurFondSombre, padding: isMobile ? '0 20px' : '0 48px' }}>
-      <div style={{ height: 4, background: `linear-gradient(90deg,${cp},${ca},${cp})`, margin: '0 -48px' }} />
-      <div style={{ maxWidth: 1320, margin: '0 auto', display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 48, padding: '52px 0 40px' }}>
-        <div>
-          <p style={{ fontFamily: "'Dancing Script',cursive", fontSize: 28, color: ca, marginBottom: 8 }}>{config.nomBoulangerie}</p>
-          <p style={{ fontFamily: "'Dancing Script',cursive", fontSize: 16, color: `${ca}80`, marginBottom: 18 }}>"{config.citation}"</p>
-          <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 13, color: 'rgba(255,255,255,.4)', lineHeight: 1.7 }}>{config.adresse}<br />{config.ville}</p>
-        </div>
-        <div>
-          <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 9, fontWeight: 900, color: ca, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 16 }}>Navigation</p>
-          {[['accueil','Accueil'],['produits-page','Nos Produits'],['commande-page','Commander'],['contact-page','Contact']].map(([id,label]) => (
-            <p key={id} onClick={() => setPage(id)} style={{ fontFamily: "'Lato',sans-serif", fontSize: 13, color: 'rgba(255,255,255,.4)', marginBottom: 8, cursor: 'pointer', transition: 'color .2s' }}
-              onMouseEnter={e => (e.currentTarget as HTMLParagraphElement).style.color=ca}
-              onMouseLeave={e => (e.currentTarget as HTMLParagraphElement).style.color='rgba(255,255,255,.4)'}>{label}</p>
-          ))}
-        </div>
-        <div>
-          <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 9, fontWeight: 900, color: ca, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 16 }}>Contact</p>
-          <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 13, color: 'rgba(255,255,255,.4)', marginBottom: 8 }}>{config.telephone}</p>
-          <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 13, color: 'rgba(255,255,255,.4)', marginBottom: 8 }}>{config.email}</p>
-          <BadgeSortieFour horaires={ea(config.horaires,CONFIG_BOULANGERIE_DEFAUT.horaires)} cp={cp} ca={ca} />
-        </div>
-      </div>
-      <div style={{ borderTop: '1px solid rgba(255,255,255,.06)', padding: '18px 0', maxWidth: 1320, margin: '0 auto', display: 'flex', justifyContent: 'space-between' }}>
-        <p style={{ fontFamily: "'Dancing Script',cursive", fontSize: 14, color: 'rgba(255,255,255,.2)' }}>🥐 Pétri avec amour depuis {config.fondee}</p>
-        <p style={{ fontFamily: "'Lato',sans-serif", fontSize: 11, color: 'rgba(255,255,255,.2)' }}>© {new Date().getFullYear()} {config.nomBoulangerie}</p>
-      </div>
-    </footer>
+    </div>
   );
 }
 
 // ─── COMPOSANT PRINCIPAL ──────────────────────────────────────────────────────
 
-export interface TemplateBoulangerieProps { config?: Partial<ConfigBoulangerie>; isPreview?: boolean; }
+type Vue = 'accueil' | 'produits' | 'commande' | 'contact';
 
-export default function TemplateBoulangerie({ config: partiel, isPreview }: TemplateBoulangerieProps) {
-  const config: ConfigBoulangerie = {
-    ...CONFIG_BOULANGERIE_DEFAUT, ...partiel,
-    couleurPrimaire:   partiel?.couleurPrimaire   || CONFIG_BOULANGERIE_DEFAUT.couleurPrimaire,
-    couleurAccent:     partiel?.couleurAccent     || CONFIG_BOULANGERIE_DEFAUT.couleurAccent,
-    couleurFond:       partiel?.couleurFond       || CONFIG_BOULANGERIE_DEFAUT.couleurFond,
-    couleurFondSombre: partiel?.couleurFondSombre || CONFIG_BOULANGERIE_DEFAUT.couleurFondSombre,
-    couleurTexte:      partiel?.couleurTexte      || CONFIG_BOULANGERIE_DEFAUT.couleurTexte,
+export interface TemplateBoulangerieProps extends PropsReservationVitrine {
+  config?: any;
+  vendeurId?: number | string;
+  pubActive?: boolean;
+  isPreview?: boolean;
+}
+
+export default function TemplateBoulangerie({ config: configProp, vendeurId, pubActive, isPreview, siteId, reservationActive, abonnementActif }: TemplateBoulangerieProps) {
+  const config = completerBoulangerie(configProp);
+  const vid = Number(vendeurId || 0);
+  const cp = config.couleurPrimaire;
+  const ca = config.couleurAccent;
+  const cf = config.couleurFond;
+  const sombre = config.couleurFondSombre;
+  const clair = encre(cf) !== '#ffffff';
+  const txt = clair ? config.couleurTexte : '#ffffff';
+  const alt = clair ? '#f5f0e8' : 'rgba(255,255,255,.04)'; // fond des sections en alternance
+  const carte = clair ? '#ffffff' : 'rgba(255,255,255,.07)';
+  const doux = clair ? 'rgba(0,0,0,.6)' : 'rgba(255,255,255,.7)';
+  const pale = clair ? 'rgba(0,0,0,.5)' : 'rgba(255,255,255,.55)';
+  const ligne = clair ? 'rgba(0,0,0,.08)' : 'rgba(255,255,255,.12)';
+  const surCp = encre(cp);
+  const surSombre = encre(sombre);
+
+  const [vue, setVue] = useState<Vue>('accueil');
+  const [menuOuvert, setMenuOuvert] = useState(false);
+  const [categorie, setCategorie] = useState('Tous');
+  const [, setMinute] = useState(0);
+  const { racine, largeur } = useLargeur();
+  const isMobile = largeur < 900;
+  const petit = largeur < 600;
+  const cacherBadge = useCacherBadge(vid);
+  useScrollReveal(racine);
+  useEffect(() => {
+    const t = window.setInterval(() => setMinute(m => m + 1), 60000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  const avecResa = !!reservationActive && !!siteId;
+  const avecAbo = !!abonnementActif && !!siteId;
+  const avecProduits = config.produits.length > 0;
+  const active = (id: string) => config.sections.some(s => s.id === id && s.actif);
+
+  const aller = (v: Vue) => {
+    setMenuOuvert(false); setVue(v);
+    if (isPreview) racine.current?.scrollIntoView({ block: 'start' });
+    else window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-  const VALID_IDS = ['hero','stats','produits','apropos','specialites','commande','evenements','avis','contact'];
-  const rawSections = ea(partiel?.sections, CONFIG_BOULANGERIE_DEFAUT.sections);
-  config.sections           = rawSections.every(s => VALID_IDS.includes(s.id)) ? rawSections : CONFIG_BOULANGERIE_DEFAUT.sections;
-  config.stats              = ea(partiel?.stats,              CONFIG_BOULANGERIE_DEFAUT.stats);
-  config.produits           = ea(partiel?.produits,           CONFIG_BOULANGERIE_DEFAUT.produits);
-  config.avis               = ea(partiel?.avis,               CONFIG_BOULANGERIE_DEFAUT.avis);
-  config.evenements         = ea(partiel?.evenements,         CONFIG_BOULANGERIE_DEFAUT.evenements);
-  config.specialites        = ea(partiel?.specialites,        CONFIG_BOULANGERIE_DEFAUT.specialites);
-  config.categoriesProduits = ea(partiel?.categoriesProduits, CONFIG_BOULANGERIE_DEFAUT.categoriesProduits);
-  config.horaires           = ea(partiel?.horaires,           CONFIG_BOULANGERIE_DEFAUT.horaires);
-
-  const [page, setPage] = useState('accueil');
-  useEffect(() => { window.scrollTo(0, 0); }, []);
-  const handlePage = (p: string) => { setPage(p); window.scrollTo({ top: 0, behavior: 'smooth' }); };
-  const sectionsActives = [...config.sections].filter(s => s.actif).sort((a, b) => a.ordre - b.ordre);
-
-  const renderSection = (id: string) => {
-    switch (id) {
-      case 'hero':        return <SectionHero        config={config} setPage={handlePage} />;
-      case 'stats':       return <SectionStats       config={config} />;
-      case 'produits':    return <SectionProduits    config={config} setPage={handlePage} />;
-      case 'apropos':     return <SectionAPropos     config={config} />;
-      case 'specialites': return <SectionSpecialites config={config} />;
-      case 'commande':    return <SectionCommande    config={config} />;
-      case 'evenements':  return <SectionEvenements  config={config} />;
-      case 'avis':        return <SectionAvis        config={config} />;
-      case 'contact':     return <SectionContact     config={config} />;
-      default:            return null;
-    }
+  const versAccueil = (id: string) => {
+    setMenuOuvert(false); setVue('accueil');
+    setTimeout(() => racine.current?.querySelector(`#${id}`)?.scrollIntoView({ behavior: 'smooth' }), 60);
   };
+  const visiter = () => (vue === 'accueil' && active('contact') ? versAccueil('vbl-contact') : aller('contact'));
 
-  return (
-    <div style={{ background: config.couleurFond }}>
-      <style>{getStyle(config)}</style>
-      <Nav config={config} page={page} setPage={handlePage} />
-      <div style={{ paddingTop: 66 }}>
-        {page === 'accueil' && (<>{sectionsActives.map(s => <div key={s.id}>{renderSection(s.id)}</div>)}<Footer config={config} setPage={handlePage} /></>)}
-        {page === 'produits-page' && (<><SectionProduits config={config} setPage={handlePage} /><Footer config={config} setPage={handlePage} /></>)}
-        {page === 'commande-page' && (<><SectionCommande config={config} /><Footer config={config} setPage={handlePage} /></>)}
-        {page === 'contact-page'  && (<><SectionContact  config={config} /><Footer config={config} setPage={handlePage} /></>)}
+  const pages: { nom: string; ici: boolean; clic: () => void }[] = [
+    { nom: 'Accueil', ici: vue === 'accueil', clic: () => aller('accueil') },
+    ...(avecProduits ? [{ nom: 'Nos Produits', ici: vue === 'produits', clic: () => aller('produits') }] : []),
+    { nom: 'Commander', ici: vue === 'commande', clic: () => aller('commande') },
+    { nom: 'Contact', ici: vue === 'contact', clic: () => aller('contact') },
+  ];
+  const liens = [
+    ...pages,
+    ...(avecResa ? [{ nom: 'Réserver', ici: false, clic: () => versAccueil('vbl-reserver') }] : []),
+    ...(avecAbo ? [{ nom: 'Abonnements', ici: false, clic: () => versAccueil('vbl-abonnements') }] : []),
+  ];
+  const avecMenu = largeur < 1000 + (avecResa ? 90 : 0) + (avecAbo ? 130 : 0);
+
+  const dedans: React.CSSProperties = { maxWidth: 1320, margin: '0 auto' };
+  const marge: React.CSSProperties = { padding: isMobile ? '60px 20px' : '100px 48px' };
+  const taille = (min: number, part: number, max: number) => Math.round(Math.max(min, Math.min(max, largeur * part)));
+  const surtitre: React.CSSProperties = { fontSize: 11, fontWeight: 900, color: cp, letterSpacing: '0.25em', textTransform: 'uppercase', marginBottom: 14 };
+  const titre = (min: number, part: number, max: number): React.CSSProperties => ({ fontFamily: PLAYFAIR, fontSize: taille(min, part, max), fontWeight: 800, color: txt, lineHeight: 1.12 });
+  const enTitre = (debut: string, accent: string, couleur = cp) => (
+    <>{debut} <em style={{ fontStyle: 'italic', color: couleur }}>{accent}</em></>
+  );
+  const themeAddon = { primary: cp, bg: cf, cardBg: clair ? '#ffffff' : sombre, border: ligne, text: txt, textDim: doux, fontTitre: PLAYFAIR, fontTexte: LATO };
+
+  const sortie = prochaineSortie(config.horaires);
+  const badgeFour = sortie && (
+    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, maxWidth: '100%', background: voile(ca, '20'), border: `1.5px solid ${ca}`, borderRadius: 20, padding: '6px 14px' }}>
+      <span aria-hidden="true" style={{ animation: 'vbl-cloche 2s ease-in-out infinite', display: 'inline-block' }}>🔔</span>
+      <span style={{ fontSize: 12, fontWeight: 700, color: ca, minWidth: 0 }}>{config.badgeFourTexte} {sortie}</span>
+    </div>
+  );
+
+  // ── Hero ──
+  const motLong = Math.max(1, ...config.tagline.split(/\s+/).map(m => m.length));
+  const motLong2 = Math.max(1, ...config.sousTagline.split(/\s+/).map(m => m.length));
+  const placeTitre = isMobile ? largeur - 40 : Math.min(largeur, 1416) - 96 - 60 - 300;
+  const t1 = Math.max(30, Math.min(taille(60, 0.1, 120), Math.floor(placeTitre / (motLong * 0.6))));
+  const t2 = Math.max(26, Math.min(taille(40, 0.07, 80), Math.floor(placeTitre / (motLong2 * 0.55))));
+  const hero = (
+    <section style={{ background: sombre, color: '#fff', minHeight: isPreview ? 700 : 'calc(100vh - 66px)', position: 'relative', overflow: 'hidden', display: 'flex', alignItems: 'center' }}>
+      <div style={{ position: 'absolute', inset: 0, backgroundImage: fondImage(config.photoHero), backgroundSize: 'cover', backgroundPosition: 'center', filter: 'brightness(0.18)' }} />
+      <FarineParticules />
+      <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(90deg, ${voile(sombre, 'ee')} 0%, ${voile(sombre, '99')} 45%, transparent 70%)`, pointerEvents: 'none' }} />
+      <div style={{ ...dedans, position: 'relative', zIndex: 2, width: '100%', padding: isMobile ? '48px 20px' : '60px 48px', display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'minmax(min-content, 1fr) minmax(0, 1fr)', gap: isMobile ? 24 : 60, alignItems: 'center' }}>
+        <div style={{ minWidth: 0 }}>
+          {badgeFour && <div style={{ marginBottom: 18, animation: 'vbl-monte .6s ease both' }}>{badgeFour}</div>}
+          <h1 style={{ fontFamily: PLAYFAIR, fontSize: t1, fontWeight: 800, color: '#fff', lineHeight: 0.95, letterSpacing: '-.01em', marginBottom: 8, animation: 'vbl-monte .7s .1s ease both' }}>{config.tagline}</h1>
+          <h2 style={{ fontFamily: PLAYFAIR, fontStyle: 'italic', fontSize: t2, fontWeight: 400, color: ca, lineHeight: 1, marginBottom: 28, animation: 'vbl-monte .7s .15s ease both' }}>{config.sousTagline}</h2>
+          <div style={{ maxWidth: 560 }}><BarreChaleur cp={cp} ca={ca} texte={config.temperatureFour} couleurTexte={ca} /></div>
+          <p style={{ fontSize: 15, color: 'rgba(255,255,255,.65)', lineHeight: 1.9, maxWidth: 480, margin: '16px 0 40px', animation: 'vbl-monte .7s .25s ease both' }}>{config.description}</p>
+          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', animation: 'vbl-monte .7s .35s ease both' }}>
+            {avecProduits && <button type="button" className="vbl-btn" onClick={() => aller('produits')}>{config.boutonProduitsTexte}</button>}
+            <button type="button" className="vbl-contour" onClick={() => aller('commande')} style={{ color: '#fff', borderColor: 'rgba(255,255,255,.4)' }}>{config.boutonCommanderTexte}</button>
+          </div>
+          <div style={{ display: petit ? 'grid' : 'flex', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: petit ? 12 : 28, marginTop: 44, flexWrap: 'wrap', animation: 'vbl-monte .7s .45s ease both' }}>
+            {config.stats.slice(0, 3).map((s, i) => (
+              <div key={i}>
+                <p style={{ fontFamily: PLAYFAIR, fontSize: 28, fontWeight: 700, color: i % 2 === 0 ? cp : ca, lineHeight: 1 }}>{s.valeur}</p>
+                <p style={{ fontSize: 10, color: 'rgba(255,255,255,.45)', letterSpacing: '0.1em', textTransform: 'uppercase' }}>{s.label}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, minWidth: 0 }}>
+          <CroissantSVG cp={cp} ca={ca} />
+          <div aria-hidden="true" style={{ display: 'flex', gap: 16, justifyContent: 'center' }}>
+            {[0, 1, 2].map(i => <div key={i} style={{ width: 3, height: 24, background: 'rgba(255,255,255,.3)', borderRadius: 2, animation: `vbl-vapeur ${1.5 + i * 0.3}s ${i * 0.2}s ease-out infinite` }} />)}
+          </div>
+          <p style={{ fontFamily: DANCING, fontSize: 18, color: ca, textAlign: 'center' }}>{config.fraisTexte}</p>
+        </div>
       </div>
+    </section>
+  );
+
+  // ── Chiffres clés ──
+  const nbCol = Math.min(config.stats.length, isMobile ? 2 : 4);
+  const stats = config.stats.length > 0 && (
+    <section style={{ background: cp, color: surCp }}>
+      <div className="vbl-rev" style={{ ...dedans, display: 'grid', gridTemplateColumns: `repeat(${nbCol}, minmax(0, 1fr))` }}>
+        {config.stats.map((s, i) => (
+          <div key={i} style={{ padding: petit ? '34px 12px' : '44px 24px', textAlign: 'center', borderRight: (i + 1) % nbCol ? `1px solid ${voile(surCp, '33')}` : 'none' }}>
+            <div style={{ fontSize: 32, marginBottom: 10, animation: `vbl-flotte 3s ${i * 0.5}s ease-in-out infinite` }}>{s.icone}</div>
+            <p style={{ fontFamily: PLAYFAIR, fontSize: taille(36, 0.04, 56), fontWeight: 800, lineHeight: 1, marginBottom: 6 }}>{s.valeur}</p>
+            <p style={{ fontSize: 11, opacity: 0.85, letterSpacing: '0.12em', textTransform: 'uppercase', fontWeight: 700 }}>{s.label}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+
+  // ── Produits ──
+  const categories = config.categoriesProduits.filter(c => c.trim());
+  const cat = categories.includes(categorie) ? categorie : 'Tous';
+  const produits = avecProduits && (
+    <section style={{ ...marge, background: cf }}>
+      <div className="vbl-rev" style={dedans}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 20, marginBottom: 48 }}>
+          <div>
+            <p style={{ ...surtitre, marginBottom: 12 }}>{config.vitrineSurtitre}</p>
+            <h2 style={titre(32, 0.04, 60)}>{enTitre(config.creationsTitre, config.creationsAccent)}</h2>
+          </div>
+          <button type="button" className="vbl-contour" onClick={() => aller('commande')}>{config.boutonSurMesureTexte}</button>
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 36 }}>
+          {['Tous', ...categories].map((c, i) => (
+            <button key={`${c}-${i}`} type="button" aria-pressed={cat === c} onClick={() => setCategorie(c)} style={{ padding: '7px 18px', borderRadius: 20, cursor: 'pointer', fontFamily: LATO, fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', background: cat === c ? cp : 'transparent', color: cat === c ? surCp : pale, border: `1px solid ${cat === c ? cp : ligne}`, transition: 'all .25s' }}>{c}</button>
+          ))}
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(280px, 100%), 1fr))', gap: 24 }}>
+          {config.produits.filter(p => cat === 'Tous' || p.categorie === cat).map((p, i) => <CarteProduit key={`${cat}-${i}-${p.nom}`} p={p} cp={cp} ca={ca} texte={config.couleurTexte} />)}
+        </div>
+      </div>
+    </section>
+  );
+
+  // ── Notre histoire ──
+  const cadre = (url: string, bord: string, hauteur: number, pleine = false) => (
+    <div style={{ gridColumn: pleine ? '1 / -1' : undefined, height: hauteur, overflow: 'hidden', border: `3px solid ${voile(bord, '40')}`, background: voile(bord, '14') }}>
+      {url && <img className="vbl-zoom" src={url} alt="" loading="lazy" onError={cacherSiCassee} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
+    </div>
+  );
+  const apropos = (
+    <section style={{ ...marge, background: alt, overflow: 'hidden' }}>
+      <div style={{ ...dedans, display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))', gap: isMobile ? 40 : 80, alignItems: 'center' }}>
+        <div className="vbl-rev vbl-g" style={{ position: 'relative' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: petit ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
+            {cadre(config.photoFour, cp, petit ? 220 : 280, true)}
+            {cadre(config.photoEquipe, ca, 200)}
+            <div style={{ minHeight: petit ? 140 : 200, background: `linear-gradient(135deg,${voile(cp, '20')},${voile(ca, '20')})`, border: `2px solid ${voile(ca, '30')}`, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+              <p style={{ fontFamily: DANCING, fontSize: 20, color: cp, textAlign: 'center', lineHeight: 1.5 }}>"{config.citation}"</p>
+            </div>
+          </div>
+          {config.fondee && (
+            <div style={{ position: 'absolute', top: -16, right: isMobile ? -6 : -16, width: 88, height: 88, borderRadius: '50%', background: `linear-gradient(135deg,${cp},${ca})`, color: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', boxShadow: `0 8px 28px ${voile(cp, '50')}` }}>
+              <p style={{ fontFamily: PLAYFAIR, fontSize: 22, fontWeight: 800, lineHeight: 1 }}>{config.fondee}</p>
+              <p style={{ fontSize: 8, opacity: 0.85, textTransform: 'uppercase', letterSpacing: '0.1em' }}>{config.fondeeTexte}</p>
+            </div>
+          )}
+        </div>
+        <div className="vbl-rev vbl-d">
+          <p style={surtitre}>{config.histoireSurtitre}</p>
+          <h2 style={{ ...titre(28, 0.035, 50), marginBottom: 20 }}>{enTitre(config.histoireTitre, config.histoireAccent)}</h2>
+          <p style={{ fontSize: 15, color: doux, lineHeight: 1.9, marginBottom: 20 }}>{config.descriptionAPropos}</p>
+          <p style={{ fontSize: 14, color: pale, lineHeight: 1.8, marginBottom: 32 }}>{config.histoire}</p>
+          <BarreChaleur cp={cp} ca={ca} texte={config.temperatureFour} couleurTexte={cp} />
+          <button type="button" className="vbl-btn" onClick={visiter} style={{ marginTop: 20 }}>{config.boutonVisiterTexte}</button>
+        </div>
+      </div>
+    </section>
+  );
+
+  // ── Spécialités ──
+  const specialites = config.specialites.length > 0 && (
+    <section style={{ ...marge, background: sombre, color: '#fff', position: 'relative', overflow: 'hidden' }}>
+      <div style={{ position: 'absolute', inset: 0, backgroundImage: fondImage(config.photoBanner), backgroundSize: 'cover', backgroundPosition: 'center', opacity: 0.07 }} />
+      <div className="vbl-rev" style={{ ...dedans, position: 'relative' }}>
+        <div style={{ textAlign: 'center', marginBottom: 56 }}>
+          <p style={{ ...surtitre, color: ca }}>{config.specialitesSurtitre}</p>
+          <h2 style={{ ...titre(32, 0.05, 64), color: '#fff' }}>{enTitre(config.specialitesTitre, config.specialitesAccent, ca)}</h2>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(260px, 100%), 1fr))', gap: 24 }}>
+          {config.specialites.map((s, i) => (
+            <div key={i} className="vbl-spec" style={{ border: '1px solid rgba(255,255,255,.1)', borderRadius: 4, padding: '32px 24px', textAlign: 'center' }}>
+              <div style={{ fontSize: 48, marginBottom: 16, animation: `vbl-flotte 3s ${i * 0.4}s ease-in-out infinite` }}>{s.icone}</div>
+              <h3 style={{ fontFamily: PLAYFAIR, fontStyle: 'italic', fontSize: 22, color: ca, marginBottom: 12 }}>{s.nom}</h3>
+              <p style={{ fontSize: 13, color: 'rgba(255,255,255,.55)', lineHeight: 1.7 }}>{s.description}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+
+  // ── Commande spéciale → messagerie du gestionnaire ──
+  const aujourdhui = maintenantQuebec(new Date()).iso;
+  const commande = (
+    <section style={{ ...marge, background: cf }}>
+      <div className="vbl-rev" style={{ maxWidth: 960, margin: '0 auto' }}>
+        <div style={{ textAlign: 'center', marginBottom: 52 }}>
+          <p style={surtitre}>{config.commandeSurtitre}</p>
+          <h2 style={titre(32, 0.04, 60)}>{enTitre(config.commandeTitre, config.commandeAccent)}</h2>
+          <p style={{ fontSize: 14, color: pale, maxWidth: 560, margin: '14px auto 0', lineHeight: 1.7 }}>
+            {config.commandeTexte} <strong>{config.commandeDelai}</strong>
+          </p>
+        </div>
+        <div className="vbl-commande">
+          <AddonContactVitrine
+            isMobile={petit}
+            theme={{ primary: cp, primaryText: surCp, bg: carte, secondary: carte, text: txt, textDim: pale, border: voile(cp, '33'), fontTitre: PLAYFAIR, fontTexte: LATO }}
+            data={{
+              titre: '',
+              champs: [
+                { id: 'prenom', type: 'text', label: 'Prénom', requis: true, placeholder: 'Votre prénom' },
+                { id: 'email', type: 'email', label: 'Email', requis: true, placeholder: 'votre@email.ca' },
+                { id: 'telephone', type: 'tel', label: 'Téléphone', placeholder: '(514) 555-0000' },
+                { id: 'occasion', type: 'text', label: 'Occasion', requis: true, placeholder: config.occasionExemple },
+                { id: 'date', type: 'date', label: 'Date souhaitée', requis: true, min: aujourdhui },
+                { id: 'personnes', type: 'select', label: 'Nb de personnes', options: ['4-6 personnes', '8-10 personnes', '12-15 personnes', '20-25 personnes', '30+ personnes'] },
+                { id: 'allergenes', type: 'text', label: 'Allergènes à éviter', placeholder: 'Gluten, lactose, noix...', largeurPleine: true },
+                { id: 'souhaits', type: 'textarea', label: 'Vos souhaits & inspirations', placeholder: config.souhaitsExemple, largeurPleine: true },
+              ],
+              boutonTexte: config.commandeBouton,
+              messageSuccesTitre: config.succesTitre,
+              messageSuccesTexte: config.succesTexte,
+              messageSuccesEmoji: '🎂',
+              endpoint: '/api/vitrines-contact',
+              vendeurId: vid,
+              templateId: 'vitrine-boulangerie',
+              composerMessage: f => ({
+                sujet: `Commande spéciale — ${f.occasion || ''}`,
+                message: `Demande de commande spéciale : ${f.occasion || ''}, pour le ${f.date || ''}.`,
+              }),
+            }}
+          />
+        </div>
+        {config.commandeNote && <p style={{ fontSize: 11, color: pale, textAlign: 'center', marginTop: 12 }}>{config.commandeNote}</p>}
+      </div>
+    </section>
+  );
+
+  // ── Ateliers & événements ──
+  const evenements = config.evenements.length > 0 && (
+    <section style={{ ...marge, background: alt }}>
+      <div className="vbl-rev" style={dedans}>
+        <div style={{ marginBottom: 48 }}>
+          <p style={{ ...surtitre, marginBottom: 12 }}>{config.evenementsSurtitre}</p>
+          <h2 style={titre(32, 0.04, 56)}>{enTitre(config.evenementsTitre, config.evenementsAccent)}</h2>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))', gap: 24 }}>
+          {config.evenements.map((ev, i) => (
+            <div key={i} className="vbl-leve" style={{ background: carte, border: `2px solid ${i === 0 ? cp : ligne}`, borderTop: `4px solid ${i % 2 === 0 ? cp : ca}`, borderRadius: 4, padding: 24 }}>
+              <p style={{ fontFamily: DANCING, fontSize: 15, color: i % 2 === 0 ? cp : ca, marginBottom: 10 }}>{ev.date}</p>
+              <h3 style={{ fontFamily: PLAYFAIR, fontSize: 20, fontWeight: 700, marginBottom: 10 }}>{ev.titre}</h3>
+              <p style={{ fontSize: 13, color: doux, lineHeight: 1.7 }}>{ev.description}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+
+  // ── Avis ──
+  const avis = config.avis.length > 0 && (
+    <section style={{ ...marge, background: cf }}>
+      <div className="vbl-rev" style={dedans}>
+        <div style={{ textAlign: 'center', marginBottom: 52 }}>
+          <p style={surtitre}>{config.avisSurtitre}</p>
+          <h2 style={titre(32, 0.04, 56)}>{enTitre(config.avisTitre, config.avisAccent)}</h2>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${isMobile ? 1 : Math.min(config.avis.length, 3)}, minmax(0, 1fr))`, gap: 24 }}>
+          {config.avis.map((a, i) => (
+            <div key={i} className="vbl-leve" style={{ background: carte, borderTop: `4px solid ${i % 2 === 0 ? cp : ca}`, boxShadow: '0 2px 12px rgba(0,0,0,.06)', padding: '28px 24px' }}>
+              <div style={{ display: 'flex', gap: 2, marginBottom: 14 }} aria-label={`${a.note} étoiles sur 5`}>
+                {Array.from({ length: a.note }, (_, j) => <span key={j} aria-hidden="true" style={{ color: ca, fontSize: 14 }}>★</span>)}
+              </div>
+              <p style={{ fontFamily: PLAYFAIR, fontStyle: 'italic', fontSize: 16, color: doux, lineHeight: 1.8, marginBottom: 20 }}>"{a.texte}"</p>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                {a.photo && <img src={a.photo} alt={a.auteur} loading="lazy" onError={cacherSiCassee} style={{ width: 44, height: 44, borderRadius: '50%', objectFit: 'cover', border: `2px solid ${cp}`, flexShrink: 0 }} />}
+                <div style={{ minWidth: 0 }}>
+                  <p style={{ fontSize: 14, fontWeight: 700 }}>{a.auteur}</p>
+                  <p style={{ fontFamily: DANCING, fontSize: 14, color: cp }}>{a.produitFavori}</p>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+
+  // ── Contact & horaires ──
+  const adresse = [config.adresse, config.ville].map(x => x.trim()).filter(Boolean).join(', ');
+  const jourActuel = JOURS[maintenantQuebec(new Date()).jour];
+  const tel = `tel:${config.telephone.replace(/[^0-9+]/g, '')}`;
+  const reseaux = ([['instagram', '📸', 'Instagram'], ['facebook', '📘', 'Facebook']] as const)
+    .map(([cle, icone, nom]) => ({ cle, icone, nom, valeur: (config.reseaux?.[cle] || '').trim() }))
+    .filter(x => x.valeur === '#' || lienWeb(x.valeur));
+  const pastille: React.CSSProperties = { width: 38, height: 38, background: cp, borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, textDecoration: 'none' };
+  const contact = (
+    <section id="vbl-contact" style={{ ...marge, background: alt }}>
+      <div className="vbl-rev" style={{ ...dedans, display: 'grid', gridTemplateColumns: isMobile || !adresse ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))', gap: isMobile ? 32 : 80 }}>
+        <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+          <p style={surtitre}>{config.contactSurtitre}</p>
+          <h2 style={{ ...titre(28, 0.035, 50), marginBottom: 28 }}>{enTitre(config.contactTitre, config.contactAccent)}</h2>
+          {[
+            { i: '📍', l: 'Adresse', v: adresse, href: '' },
+            { i: '📞', l: 'Téléphone', v: config.telephone, href: tel },
+            { i: '✉️', l: 'Email', v: config.email, href: `mailto:${config.email}` },
+          ].filter(x => x.v).map(x => (
+            <div key={x.l} style={{ display: 'flex', gap: 14, marginBottom: 18 }}>
+              <span aria-hidden="true" style={{ fontSize: 20, flexShrink: 0 }}>{x.i}</span>
+              <div style={{ minWidth: 0 }}>
+                <p style={{ fontSize: 10, fontWeight: 900, color: ca, letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: 3 }}>{x.l}</p>
+                {x.href ? <a href={x.href} style={{ fontSize: 14, color: doux, textDecoration: 'none' }}>{x.v}</a> : <p style={{ fontSize: 14, color: doux }}>{x.v}</p>}
+              </div>
+            </div>
+          ))}
+          <div style={{ background: carte, padding: petit ? '18px 14px' : '20px 22px', margin: '20px 0 24px' }}>
+            <p style={{ fontSize: 10, fontWeight: 900, color: cp, letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: 14 }}>{config.horairesTitre}</p>
+            {config.horaires.map((h, i) => {
+              const ici = h.jour === jourActuel;
+              return (
+                <div key={h.jour} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '7px 4px', borderBottom: i < config.horaires.length - 1 ? `1px solid ${ligne}` : 'none', background: ici ? voile(ca, '15') : 'transparent', fontSize: 13, fontWeight: ici ? 700 : 400 }}>
+                  <span style={{ color: ici ? txt : pale }}>{ici && '▶ '}{h.jour}</span>
+                  <span style={{ color: h.ouvert ? (ici ? txt : pale) : '#dc2626', textAlign: 'right' }}>{h.ouvert ? h.heures : 'Fermé'}</span>
+                </div>
+              );
+            })}
+          </div>
+          {reseaux.length > 0 && (
+            <div style={{ display: 'flex', gap: 10 }}>
+              {reseaux.map(x => (x.valeur === '#'
+                ? <span key={x.cle} title={x.nom} style={pastille}>{x.icone}</span>
+                : <a key={x.cle} href={lienWeb(x.valeur)} target="_blank" rel="noopener noreferrer" aria-label={x.nom} className="vbl-reseau" style={pastille}>{x.icone}</a>))}
+            </div>
+          )}
+        </div>
+        {adresse && (
+          <div style={{ height: isMobile ? 320 : 'auto', minHeight: isMobile ? 0 : 460, overflow: 'hidden', border: `3px solid ${voile(cp, '30')}`, borderRadius: 4, display: 'flex' }}>
+            <iframe src={`https://maps.google.com/maps?q=${encodeURIComponent(adresse)}&t=&z=15&ie=UTF8&iwloc=&output=embed`} width="100%" height="100%" style={{ border: 0, display: 'block', flex: 1 }} allowFullScreen loading="lazy" referrerPolicy="no-referrer-when-downgrade" title="Localisation" />
+          </div>
+        )}
+      </div>
+    </section>
+  );
+
+  // ── Réservation / abonnement (sous les ateliers) ──
+  const addons = (avecResa || avecAbo) && (
+    <div style={{ background: cf }}>
+      <AddonsReservationVitrine siteId={siteId} reservationActive={reservationActive} abonnementActif={abonnementActif}
+        idReservation="vbl-reserver" idAbonnement="vbl-abonnements" theme={themeAddon} />
+    </div>
+  );
+
+  const sections: Record<string, React.ReactNode> = { hero, stats, produits, apropos, specialites, commande, evenements, avis, contact };
+  const ordre = [...config.sections].filter(s => s.actif).sort((a, b) => a.ordre - b.ordre);
+
+  // ── Pied de page ──
+  const titrePied: React.CSSProperties = { fontSize: 9, fontWeight: 900, color: ca, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 16 };
+  const textePied: React.CSSProperties = { display: 'block', fontSize: 13, color: 'rgba(255,255,255,.45)', marginBottom: 8, textDecoration: 'none' };
+  const pied = (
+    <footer style={{ background: sombre, color: '#fff', overflowWrap: 'anywhere' }}>
+      <div style={{ height: 4, background: `linear-gradient(90deg,${cp},${ca},${cp})` }} />
+      <div style={{ padding: isMobile ? '0 20px' : '0 48px' }}>
+        <div style={{ ...dedans, display: 'grid', gridTemplateColumns: petit ? 'minmax(0, 1fr)' : '2fr 1fr 1fr', gap: petit ? 30 : isMobile ? 24 : 48, padding: '52px 0 40px' }}>
+          <div style={{ minWidth: 0 }}>
+            <p style={{ fontFamily: DANCING, fontSize: 28, color: ca, marginBottom: 8 }}>{config.nomBoulangerie}</p>
+            <p style={{ fontFamily: DANCING, fontSize: 16, color: voile(ca, '99'), marginBottom: 18 }}>"{config.citation}"</p>
+            <p style={{ ...textePied, lineHeight: 1.7 }}>{config.adresse}<br />{config.ville}</p>
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <p style={titrePied}>Navigation</p>
+            {liens.map(l => <button key={l.nom} type="button" className="vbl-pied" onClick={l.clic} style={{ ...textePied, background: 'none', border: 'none', cursor: 'pointer', fontFamily: LATO, textAlign: 'left' }}>{l.nom}</button>)}
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <p style={titrePied}>Contact</p>
+            {config.telephone && <a className="vbl-pied" href={tel} style={textePied}>{config.telephone}</a>}
+            {config.email && <a className="vbl-pied" href={`mailto:${config.email}`} style={textePied}>{config.email}</a>}
+            {badgeFour}
+          </div>
+        </div>
+        <div style={{ ...dedans, borderTop: '1px solid rgba(255,255,255,.08)', padding: '18px 0', display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', alignItems: 'center', color: 'rgba(255,255,255,.3)' }}>
+          <p style={{ fontFamily: DANCING, fontSize: 14 }}>{config.piedTexte} {config.fondee}</p>
+          <p style={{ fontSize: 11 }}>© {new Date().getFullYear()} {config.nomBoulangerie}</p>
+          {!cacherBadge && <p style={{ fontSize: 11 }}>Propulsé par <strong>e-Vend Studio</strong></p>}
+        </div>
+      </div>
+    </footer>
+  );
+
+  const barre = voile(sombre, 'f7');
+  return (
+    <div ref={racine} className="vbl" style={{ position: 'relative', background: cf, color: txt, fontFamily: LATO, overflowX: 'clip', overflowWrap: 'break-word' }}>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,600&family=Lato:wght@300;400;700;900&family=Dancing+Script:wght@600;700&display=swap" />
+      {/* :where() = priorité nulle, pour ne pas écraser le style des add-ons */}
+      <style>{`
+        :where(.vbl) *, :where(.vbl) { box-sizing: border-box; margin: 0; padding: 0; }
+        :where(.vbl) img { display: block; max-width: 100%; }
+        .vbl [id^="vbl-"] { scroll-margin-top: 66px; }
+        @keyframes vbl-croissant { from{transform:rotateY(0deg) rotateX(-10deg)} to{transform:rotateY(360deg) rotateX(-10deg)} }
+        @keyframes vbl-farine { 0%{transform:translateY(-10px) rotate(0deg) scale(1);opacity:.7} 100%{transform:translateY(100vh) rotate(360deg) scale(.5);opacity:0} }
+        @keyframes vbl-monte { from{opacity:0;transform:translateY(28px)} to{opacity:1;transform:translateY(0)} }
+        @keyframes vbl-flotte { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+        @keyframes vbl-chaleur { 0%,100%{width:60%} 50%{width:95%} }
+        @keyframes vbl-vapeur { 0%{transform:translateY(0) scaleX(1);opacity:.6} 100%{transform:translateY(-40px) scaleX(1.5);opacity:0} }
+        @keyframes vbl-cloche { 0%,100%{transform:rotate(0)} 25%{transform:rotate(-8deg)} 75%{transform:rotate(8deg)} }
+        .vbl-rev { opacity: 0; transform: translateY(32px); transition: opacity .9s, transform .9s; }
+        .vbl-rev.vbl-g { transform: translateX(-44px); } .vbl-rev.vbl-d { transform: translateX(44px); }
+        .vbl-rev.vbl-vu { opacity: 1; transform: none; }
+        .vbl-btn { background:${cp}; color:${surCp}; border:none; padding:14px 36px; font-family:${LATO}; font-size:12px; font-weight:900; letter-spacing:.12em; text-transform:uppercase; cursor:pointer; border-radius:2px; transition:all .25s; box-shadow:0 4px 20px ${voile(cp, '50')}; }
+        .vbl-btn:hover { filter:brightness(1.1); transform:translateY(-2px); box-shadow:0 8px 32px ${voile(cp, '70')}; }
+        .vbl-contour { background:transparent; color:${txt}; border:2px solid ${clair ? voile(config.couleurTexte, '50') : 'rgba(255,255,255,.4)'}; padding:13px 34px; font-family:${LATO}; font-size:12px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; cursor:pointer; border-radius:2px; transition:all .25s; }
+        .vbl-contour:hover { border-color:${cp} !important; color:${cp}; }
+        .vbl-nav { font-family:${LATO}; font-size:11px; font-weight:900; letter-spacing:.18em; text-transform:uppercase; color:${voile(surSombre, 'cc')}; cursor:pointer; background:none; border:none; transition:color .2s; position:relative; padding:4px 0; white-space:nowrap; }
+        .vbl-nav::after { content:''; position:absolute; bottom:-3px; left:0; right:0; height:2px; background:${ca}; transform:scaleX(0); transition:transform .3s; }
+        .vbl-nav:hover, .vbl-nav.vbl-ici { color:${ca}; }
+        .vbl-nav:hover::after, .vbl-nav.vbl-ici::after { transform:scaleX(1); }
+        .vbl-flip { perspective:900px; }
+        .vbl-flip-dedans { position:relative; width:100%; height:100%; transform-style:preserve-3d; transition:transform .6s cubic-bezier(.4,0,.2,1); }
+        .vbl-face { position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden; border-radius:4px; overflow:hidden; }
+        .vbl-dos { transform:rotateY(180deg); display:flex; overflow-y:auto; padding:20px; }
+        .vbl-retournee .vbl-flip-dedans { transform:rotateY(180deg); }
+        .vbl-toucher { display:none; }
+        @media (hover:hover) { .vbl-flip:hover .vbl-flip-dedans { transform:rotateY(180deg); } }
+        @media (hover:none) { .vbl-survol { display:none; } .vbl-toucher { display:inline; } }
+        .vbl-zoom { transition:transform .7s; } .vbl-zoom:hover { transform:scale(1.05); }
+        .vbl-spec { background:rgba(255,255,255,.05); transition:all .3s; }
+        .vbl-spec:hover { background:${voile(cp, '26')}; border-color:${ca} !important; transform:translateY(-4px); }
+        .vbl-leve { transition:transform .3s, box-shadow .3s; } .vbl-leve:hover { transform:translateY(-4px); box-shadow:0 12px 36px ${voile(cp, '20')} !important; }
+        .vbl-reseau:hover { filter:brightness(1.2); }
+        .vbl-pied:hover { color:${ca} !important; }
+        .vbl .vbl-commande .evend-addon-contact .ea-inp { border:none; border-bottom:2px solid ${ligne}; background:${clair ? 'rgba(255,255,255,.9)' : 'rgba(255,255,255,.04)'}; }
+        .vbl .vbl-commande .evend-addon-contact .ea-inp:focus { border-bottom-color:${cp}; }
+        .vbl select option { background:#ffffff; color:#111111; }
+        @media (prefers-reduced-motion: reduce) { .vbl-rev { opacity:1; transform:none; transition:none; } .vbl * { animation:none !important; } }
+      `}</style>
+
+      {/* ── NAVBAR ── */}
+      <nav style={{ position: 'sticky', top: 0, zIndex: 100, background: barre, color: surSombre, borderBottom: `1px solid ${voile(ca, '30')}`, padding: isMobile ? '0 16px' : '0 48px' }}>
+        <div style={{ ...dedans, height: 66, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
+          <button type="button" aria-label="Accueil" onClick={() => aller('accueil')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', textAlign: 'left', minWidth: 0 }}>
+            <span style={{ display: 'block', fontFamily: DANCING, fontSize: petit ? 22 : 26, color: ca, lineHeight: 1.1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{config.nomBoulangerie}</span>
+            <span style={{ display: 'block', fontFamily: LATO, fontSize: 8, color: voile(surSombre, '66'), letterSpacing: '0.2em', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{config.etiquette}</span>
+          </button>
+          {avecMenu ? (
+            <button type="button" aria-label="Ouvrir le menu" aria-expanded={menuOuvert} onClick={() => setMenuOuvert(true)} style={{ background: 'none', border: 'none', fontSize: 24, cursor: 'pointer', color: 'inherit', width: 44, height: 44, flexShrink: 0 }}>☰</button>
+          ) : (
+            <>
+              <div style={{ display: 'flex', gap: 24 }}>
+                {liens.map(l => <button key={l.nom} type="button" className={`vbl-nav${l.ici ? ' vbl-ici' : ''}`} onClick={l.clic}>{l.nom}</button>)}
+              </div>
+              <button type="button" className="vbl-btn" onClick={() => aller('commande')} style={{ padding: '10px 22px', fontSize: 11, whiteSpace: 'nowrap', flexShrink: 0 }}>{config.boutonNavTexte}</button>
+            </>
+          )}
+        </div>
+      </nav>
+
+      {avecMenu && menuOuvert && (
+        <>
+          <div onClick={() => setMenuOuvert(false)} style={{ position: isPreview ? 'absolute' : 'fixed', inset: 0, background: 'rgba(0,0,0,.6)', zIndex: 200 }} />
+          <div role="dialog" aria-modal="true" aria-label="Menu" style={{ position: isPreview ? 'absolute' : 'fixed', top: 0, right: 0, bottom: isPreview ? undefined : 0, minHeight: isPreview ? 520 : undefined, width: 'min(290px, 85%)', background: sombre, color: surSombre, padding: '70px 24px 32px', display: 'flex', flexDirection: 'column', zIndex: 201, overflowY: 'auto' }}>
+            <button type="button" aria-label="Fermer le menu" onClick={() => setMenuOuvert(false)} style={{ position: 'absolute', top: 12, right: 12, width: 44, height: 44, background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: 'inherit' }}>✕</button>
+            {liens.map(l => (
+              <button key={l.nom} type="button" onClick={l.clic} style={{ background: 'none', border: 'none', borderBottom: `1px solid ${voile(surSombre, '1f')}`, textAlign: 'left', padding: '15px 0', fontFamily: LATO, fontSize: 13, fontWeight: 900, letterSpacing: '0.15em', textTransform: 'uppercase', color: l.ici ? ca : 'inherit', cursor: 'pointer', flexShrink: 0 }}>{l.nom}</button>
+            ))}
+            <button type="button" className="vbl-btn" onClick={() => aller('commande')} style={{ marginTop: 22, padding: '13px 16px', flexShrink: 0 }}>{config.boutonNavTexte}</button>
+          </div>
+        </>
+      )}
+
+      {/* ── CONTENU ── */}
+      {vue === 'accueil' && (
+        <>
+          {ordre.map(s => <React.Fragment key={s.id}>{sections[s.id]}{s.id === 'evenements' && addons}</React.Fragment>)}
+          {!active('evenements') && addons}
+        </>
+      )}
+      {vue === 'produits' && produits}
+      {vue === 'commande' && commande}
+      {vue === 'contact' && contact}
+
+      {pubActive && !!vid && (
+        <AddonPubSponsor theme={themeAddon}
+          data={{ siteId: vid, gestionnaireId: vid, pubActive, categorieSite: 'general', titreLabel: 'Nos partenaires' }} />
+      )}
+      {!!vid && (
+        <div style={{ padding: isMobile ? '0 20px' : '0 48px' }}>
+          <div style={dedans}>
+            <BoutiqueInfolettre gestionnaireId={vid} couleur={cp}
+              theme={{ titre: txt, doux, bord: ligne, champFond: '#ffffff', champBord: voile(cp, '88'), champTexte: '#111111', boutonTexte: surCp }} />
+          </div>
+        </div>
+      )}
+      {pied}
     </div>
   );
 }

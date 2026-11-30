@@ -31,7 +31,7 @@ import ConfigTemplateEquitation         from '../studio/ConfigTemplateEquitation
 import ConfigTemplateEcolePeinture      from '../studio/ConfigTemplateEcolePeinture';
 import ConfigTemplateEcoleDanse         from '../studio/ConfigTemplateEcoleDanse';
 import ConfigTemplateFoodTruck          from './ConfigTemplateFoodTruck';
-import ConfigTemplateBoulangerie        from '../studio/ConfigTemplateBoulangerie';
+import ConfigTemplateBoulangerie        from './ConfigTemplateBoulangerie';
 import ConfigTemplateCoachVie          from '../studio/ConfigTemplateCoachVie';
 import ConfigTemplatePortfolio          from './ConfigTemplatePortfolio';
 import ConfigTemplateCV                 from './ConfigTemplateCV';
