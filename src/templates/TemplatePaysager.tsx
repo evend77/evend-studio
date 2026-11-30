@@ -105,11 +105,13 @@ export const CONFIG_PAYSAGER_DEFAUT: ConfigPaysager = {
   avisTitre1: 'Approuvé par les propriétaires',
   avisTitre2: 'et les entreprises',
   avisTexte: '',
-  // Exemples clairement identifiés : jamais de faux avis publiés comme s'ils étaient vrais
+  // Avis d’exemple d’origine : étiquette « Exemple » tant que leur texte n’est pas changé
   avis: [
-    { texte: 'Texte d’exemple : remplacez-le par un vrai avis, ou retirez-le pour masquer la section.', auteur: 'Exemple d’avis', ville: 'À remplacer', photo: '', note: 5 },
-    { texte: 'Texte d’exemple : ce paragraphe n’est pas l’avis d’une vraie personne.', auteur: 'Exemple d’avis', ville: 'À remplacer', photo: '', note: 5 },
-    { texte: 'Texte d’exemple : ajoutez ici les commentaires reçus de vos clients.', auteur: 'Exemple d’avis', ville: 'À remplacer', photo: '', note: 5 },
+    { texte: 'VertPro a transformé notre cour en véritable oasis. Leur souci du détail est exceptionnel!', auteur: 'Karin M.', ville: 'Laval, QC', photo: 'https://images.pexels.com/photos/3763188/pexels-photo-3763188.jpeg?auto=compress&cs=tinysrgb&w=200', note: 5 },
+    { texte: 'Ils ont pris notre terrain ordinaire et en ont fait un espace extérieur époustouflant. Équipe professionnelle et créative.', auteur: 'Franklin P.', ville: 'Montréal, QC', photo: 'https://images.pexels.com/photos/3757942/pexels-photo-3757942.jpeg?auto=compress&cs=tinysrgb&w=200', note: 5 },
+    { texte: 'L\'équipe était ponctuelle, professionnelle et a livré exactement ce qui était promis. Notre terrain n\'a jamais été aussi beau.', auteur: 'Sarah L.', ville: 'Brossard, QC', photo: 'https://images.pexels.com/photos/3765114/pexels-photo-3765114.jpeg?auto=compress&cs=tinysrgb&w=200', note: 5 },
+    { texte: 'Fiables, professionnels et vraiment créatifs. Je recommande vivement à tous mes voisins!', auteur: 'Mike R.', ville: 'Longueuil, QC', photo: 'https://images.pexels.com/photos/1239291/pexels-photo-1239291.jpeg?auto=compress&cs=tinysrgb&w=200', note: 5 },
+    { texte: 'Service impeccable du début à la fin. Notre nouvelle terrasse et nos plates-bandes sont magnifiques.', auteur: 'Emily T.', ville: 'Saint-Lambert, QC', photo: 'https://images.pexels.com/photos/1130626/pexels-photo-1130626.jpeg?auto=compress&cs=tinysrgb&w=200', note: 5 },
   ],
 
   galerieSurtitre: 'Notre portfolio',
@@ -150,8 +152,14 @@ const texte = (v: any) => (typeof v === 'string' ? v : '');
 const objets = (l: any[]) => l.filter(x => x && typeof x === 'object');
 const chaines = (l: any[]) => l.filter(x => typeof x === 'string') as string[];
 
+const avisEstExemple = (a: AvisPaysager) => CONFIG_PAYSAGER_DEFAUT.avis.some(e => e.texte === a.texte);
+
+// Anciens textes de remplacement enregistrés tels quels : on remet les avis d’origine avec leurs photos
+const remplacementIntact = (l: any[]) => l.length > 0 && l.every(a => !a?.photo && String(a?.texte || '').startsWith('Texte d’exemple'));
+
 export function completerPaysager(c: any): ConfigPaysager {
   const r = completer(CONFIG_PAYSAGER_DEFAUT, c);
+  if (remplacementIntact(r.avis)) r.avis = CONFIG_PAYSAGER_DEFAUT.avis;
   const recues = objets(r.sections);
   const sections = CONFIG_PAYSAGER_DEFAUT.sections
     .map(d => {
@@ -484,6 +492,7 @@ export default function TemplatePaysager({ config: configProp, vendeurId, pubAct
                   <div style={{ minWidth: 0 }}>
                     <p style={{ fontFamily: INTER, fontSize: 14, fontWeight: 700 }}>{a.auteur}</p>
                     <p style={{ fontFamily: INTER, fontSize: 12, color: douxC }}>{a.ville}</p>
+                    {avisEstExemple(a) && <span style={{ display: 'inline-block', fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', border: '1px solid currentColor', borderRadius: 4, padding: '2px 7px', opacity: 0.65, marginTop: 4 }}>Exemple</span>}
                   </div>
                 </div>
               </div>
@@ -570,8 +579,14 @@ export default function TemplatePaysager({ config: configProp, vendeurId, pubAct
         {dernier && largeur >= 1000 && (
           <div style={{ background: 'rgba(255,255,255,0.08)', backdropFilter: 'blur(16px)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 20, padding: '24px 28px', maxWidth: 300, flexShrink: 0 }}>
             <p style={{ fontFamily: INTER, fontSize: 14, lineHeight: 1.7, fontStyle: 'italic', marginBottom: 14 }}>« {dernier.texte} »</p>
-            <p style={{ fontFamily: INTER, fontSize: 13, fontWeight: 700 }}>{dernier.auteur}</p>
-            <p style={{ fontFamily: INTER, fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>{dernier.ville}</p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              {dernier.photo && <img src={dernier.photo} alt="" loading="lazy" onError={cacherSiCassee} style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover', border: `2px solid ${ca}`, flexShrink: 0 }} />}
+              <div style={{ minWidth: 0 }}>
+                <p style={{ fontFamily: INTER, fontSize: 13, fontWeight: 700 }}>{dernier.auteur}</p>
+                <p style={{ fontFamily: INTER, fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>{dernier.ville}</p>
+                {avisEstExemple(dernier) && <span style={{ display: 'inline-block', fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', border: '1px solid currentColor', borderRadius: 4, padding: '2px 7px', opacity: 0.65, marginTop: 4 }}>Exemple</span>}
+              </div>
+            </div>
           </div>
         )}
       </div>

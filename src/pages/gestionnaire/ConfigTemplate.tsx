@@ -20,7 +20,7 @@ import MesAnnoncesSite                 from './MesAnnoncesSite';
 import ConfigTemplateSalon              from '../studio/ConfigTemplateSalon';
 import ConfigTemplatePaysager           from './ConfigTemplatePaysager';
 import ConfigTemplateAvocat             from './ConfigTemplateAvocat';
-import ConfigTemplateResto              from '../studio/ConfigTemplateResto';
+import ConfigTemplateResto              from './ConfigTemplateResto';
 import ConfigTemplateBistro             from '../studio/ConfigTemplateBistro';
 import ConfigTemplatePiano              from '../studio/ConfigTemplatePiano';
 import ConfigTemplateLangues            from '../studio/ConfigTemplateLangues';

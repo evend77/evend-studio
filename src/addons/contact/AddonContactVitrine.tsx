@@ -19,7 +19,7 @@ export interface AddonTheme {
 }
 
 // ─── CONTRAT DE CHAMPS ────────────────────────────────────────────────────────
-export type ChampType = 'text' | 'email' | 'tel' | 'select' | 'textarea' | 'checkbox'; // checkbox = consentement (le libellé est la phrase)
+export type ChampType = 'text' | 'email' | 'tel' | 'select' | 'textarea' | 'checkbox' | 'date' | 'time'; // checkbox = consentement (le libellé est la phrase)
 
 export interface ChampFormulaire {
   id: string;
@@ -28,6 +28,8 @@ export interface ChampFormulaire {
   placeholder?: string;
   requis?: boolean;
   options?: string[];
+  min?: string; // date minimale (champ 'date')
+  defaut?: string; // valeur présélectionnée
   largeurPleine?: boolean;
 }
 
@@ -53,6 +55,8 @@ export interface AddonContactData {
   vendeurId: number | string;
   templateId?: string;
   destinataireEmail?: string;
+  // Formulaire sans champ « message » (ex. réservation) : le message est composé à partir des réponses
+  composerMessage?: (form: Record<string, string>) => { sujet: string; message: string };
 }
 
 interface Props {
@@ -62,7 +66,8 @@ interface Props {
 }
 
 export default function AddonContactVitrine({ theme, data, isMobile = false }: Props) {
-  const [form, setForm]     = useState<Record<string, string>>({});
+  const [form, setForm]     = useState<Record<string, string>>(() =>
+    Object.fromEntries(data.champs.filter(c => c.defaut !== undefined).map(c => [c.id, c.defaut as string])));
   const [envoye, setEnvoye] = useState(false);
   const [loading, setLoading] = useState(false);
   const [erreur, setErreur] = useState('');
@@ -91,14 +96,15 @@ export default function AddonContactVitrine({ theme, data, isMobile = false }: P
         .map(c => ({ label: c.label, valeur: form[c.id] || '' }))
         .filter(c => c.valeur);
 
+      const compose = data.composerMessage?.(form);
       const body = {
         vendeur_id: data.vendeurId,
         template_id: data.templateId || '',
         nom_expediteur: nomComplet,
         email_expediteur: form.email || '',
         telephone: form.telephone || '',
-        sujet: form.sujet || '',
-        message: form.message || '',
+        sujet: compose?.sujet ?? (form.sujet || ''),
+        message: compose?.message ?? (form.message || ''),
         champs_extra: champsExtra,
         honeypot,
         duree_ms: Math.round(performance.now() - debut),
@@ -236,6 +242,7 @@ export default function AddonContactVitrine({ theme, data, isMobile = false }: P
                     <input
                       className="ea-inp"
                       type={champ.type}
+                      min={champ.min}
                       maxLength={MAX[champ.id] || 500}
                       placeholder={champ.placeholder}
                       value={form[champ.id] || ''}

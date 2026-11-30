@@ -174,10 +174,12 @@ export const CONFIG_VITRINE_PRO_SANTE_DEFAUT: ConfigVitrineProSante = {
   ],
 
   temoignagesTitre:    'Ce que disent nos patients',
-  // Exemples clairement identifiés : jamais de faux témoignages publiés comme s'ils étaient vrais
+  // Témoignages d’exemple d’origine : étiquette « Exemple » tant que leur texte n’est pas changé
   temoignages: [
-    { nom: 'Exemple de témoignage', role: 'À remplacer', photo: '', texte: 'Texte d’exemple : remplacez-le par un vrai témoignage, ou retirez-le pour masquer la section.' },
-    { nom: 'Exemple de témoignage', role: 'À remplacer', photo: '', texte: 'Texte d’exemple : ce paragraphe n’est pas l’avis d’une vraie personne.' },
+    { nom: 'Daniel Harris',  role: 'Patient',  photo: 'https://images.pexels.com/photos/1222271/pexels-photo-1222271.jpeg?auto=compress&cs=tinysrgb&w=200', texte: '"Les médecins de MédikPlus étaient incroyablement attentifs et bienveillants. Ils ont tout expliqué clairement et m\'ont mis complètement à l\'aise tout au long de mon traitement."' },
+    { nom: 'Isabella Moore', role: 'Patiente', photo: 'https://images.pexels.com/photos/1239291/pexels-photo-1239291.jpeg?auto=compress&cs=tinysrgb&w=200', texte: '"Ce qui m\'a le plus impressionnée, c\'est la rapidité et la qualité des soins. Je ne me suis jamais sentie comme une simple patiente — ils valorisaient vraiment mon bien-être."' },
+    { nom: 'Richard Evans',  role: 'Patient',  photo: 'https://images.pexels.com/photos/2379005/pexels-photo-2379005.jpeg?auto=compress&cs=tinysrgb&w=200', texte: '"Mon expérience chez MédikPlus a été exceptionnelle. Des installations modernes et une équipe compatissante ont fait de chaque visite une expérience positive."' },
+    { nom: 'Ethan Collins',  role: 'Patient',  photo: 'https://images.pexels.com/photos/2182970/pexels-photo-2182970.jpeg?auto=compress&cs=tinysrgb&w=200', texte: '"L\'équipe m\'a traité avec des soins exceptionnels. Leur clarté, leur professionnalisme et leur compassion ont rendu une situation stressante supportable et sécurisante."' },
   ],
 
   faqTitre:            'Questions fréquentes',
@@ -214,8 +216,14 @@ const objets = (l: any[]) => l.filter(x => x && typeof x === 'object');
 // Anciens liens d'exemple qui pointaient vers de vrais comptes
 const reseau = (v: string) => (v.trim().toLowerCase() === 'medikplus' ? '' : v);
 
+const temoignageEstExemple = (t: TemoignageSante) => CONFIG_VITRINE_PRO_SANTE_DEFAUT.temoignages.some(e => e.texte === t.texte);
+
+// Anciens textes de remplacement enregistrés tels quels : on remet les témoignages d’origine avec leurs photos
+const remplacementIntact = (l: any[]) => l.length > 0 && l.every(t => !t?.photo && String(t?.texte || '').startsWith('Texte d’exemple'));
+
 export function completerProSante(c: any): ConfigVitrineProSante {
   const r = completer(CONFIG_VITRINE_PRO_SANTE_DEFAUT, c);
+  if (remplacementIntact(r.temoignages)) r.temoignages = CONFIG_VITRINE_PRO_SANTE_DEFAUT.temoignages;
   return {
     ...r,
     stats:       objets(r.stats).map(s => ({ valeur: texte(s.valeur), label: texte(s.label) })),
@@ -521,6 +529,7 @@ export default function TemplateVitrineProSante({ config: configProp, vendeurId,
                   <div style={{ minWidth: 0 }}>
                     <p style={{ fontSize: 12, color: cp, fontWeight: 600 }}>{t.role}</p>
                     <p style={{ fontSize: 14, fontWeight: 700 }}>{t.nom}</p>
+                    {temoignageEstExemple(t) && <span style={{ display: 'inline-block', fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', border: '1px solid currentColor', borderRadius: 4, padding: '2px 7px', opacity: 0.65, marginTop: 4 }}>Exemple</span>}
                   </div>
                 </div>
                 <p style={{ fontSize: 14, color: '#475569', lineHeight: 1.75 }}>{t.texte}</p>
