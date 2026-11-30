@@ -11,7 +11,7 @@ import ConfigTemplateCagnottePro        from '../studio/ConfigTemplateCagnottePr
 import ConfigTemplateBoutiqueSimple     from '../studio/ConfigTemplateBoutiqueSimple';
 import ConfigTemplateAgricole           from '../studio/ConfigTemplateAgricole';
 import ConfigTemplateVitrineProSante    from '../studio/ConfigTemplateVitrineProSante';
-import ConfigTemplateVitrineProMariage  from '../studio/ConfigTemplateVitrineProMariage';
+import ConfigTemplateVitrineProMariage  from './ConfigTemplateVitrineProMariage';
 import ConfigTemplateVitrineProBeaute   from './ConfigTemplateVitrineProBeaute';
 import ConfigTemplateVitrineProTech     from './ConfigTemplateVitrineProTech';
 import ConfigTemplateVitrineProEntrepreneur from './ConfigTemplateVitrineProEntrepreneur';
@@ -173,7 +173,7 @@ export default function ConfigTemplate({ vendeurId, templateId, ...resetProps }:
     if (templateId === 'vitrine-pro-sante')
       return <ConfigTemplateVitrineProSante key={templateId} vendeurId={vendeurId.toString()} templateId={templateId} onSauvegarde={onSauvegarde} />;
     if (templateId === 'vitrine-pro-mariage')
-      return <ConfigTemplateVitrineProMariage key={templateId} vendeurId={vendeurId.toString()} templateId={templateId} onSauvegarde={onSauvegarde} />;
+      return wrapper('Pro Mariage', '#8b6914', <ConfigTemplateVitrineProMariage key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
     if (templateId === 'vitrine-pro-beaute')
       return wrapper('Pro Beauté', '#f4a5a0', <ConfigTemplateVitrineProBeaute key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
     if (templateId === 'vitrine-pro-tech')

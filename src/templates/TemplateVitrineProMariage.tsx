@@ -1,8 +1,15 @@
 // src/templates/TemplateVitrineProMariage.tsx
 // e-Vend Studio — Template PREMIUM 25$ — Vitrine Pro Mariage
-// Sobre, élégant, émotionnel — inspiré Wix Bithemer — 100% original
+// Sobre, élégant, émotionnel — 100% original
+// Contenu enregistré dans config.proMariage du site (les anciens réglages « à plat » sont encore lus).
+// Add-ons branchés ici : Contact (et RSVP) vers la messagerie, Infolettre, Pub sponsor, Réservation, Abonnement, « Cacher Propulsé par ».
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import AddonContactVitrine from '../addons/contact/AddonContactVitrine';
+import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
+import AddonsReservationVitrine, { PropsReservationVitrine } from '../addons/vitrine/AddonsReservationVitrine';
+import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
+import { completer, texteSur, useCacherBadge, useLargeur, voile } from './communVitrine';
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
 
@@ -44,7 +51,7 @@ export interface ConfigVitrineProMariage {
 
   // Hero
   heroPhoto:          string;
-  heroAnnonce:        string;   // "NOUS NOUS MARIONS !"
+  heroAnnonce:        string;   // « NOUS NOUS MARIONS ! » (haut et bas de page)
   dateMariage:        string;   // ISO — pour compte à rebours + affichage
   lieu:               string;
   heureMariage:       string;   // "14h00"
@@ -79,10 +86,13 @@ export interface ConfigVitrineProMariage {
   faqPhoto:           string;
   faq:                FAQ[];
 
-  // RSVP
+  // RSVP (les réponses arrivent dans la MESSAGERIE du tableau de bord)
   rsvpTitre:          string;
   rsvpDescription:    string;
-  rsvpEmail:          string;   // où envoyer les confirmations
+
+  // Contact
+  contactTitre:       string;
+  contactTexte:       string;
 
   // Footer
   telephone:          string;
@@ -90,8 +100,7 @@ export interface ConfigVitrineProMariage {
   copyright:          string;
 }
 
-// ─── CONFIG DÉFAUT ────────────────────────────────────────────────────────────
-
+// ─── CONFIG DÉFAUT (exemples du Québec) ──────────────────────────────────────
 export const CONFIG_VITRINE_PRO_MARIAGE_DEFAUT: ConfigVitrineProMariage = {
   prenomMarie1:       'Thomas',
   prenomMarie2:       'Élise',
@@ -103,8 +112,8 @@ export const CONFIG_VITRINE_PRO_MARIAGE_DEFAUT: ConfigVitrineProMariage = {
 
   heroPhoto:          'https://images.pexels.com/photos/1024993/pexels-photo-1024993.jpeg?auto=compress&cs=tinysrgb&w=1600',
   heroAnnonce:        'NOUS NOUS MARIONS !',
-  dateMariage:        '2026-09-12T14:00:00',
-  lieu:               '168 Avenue du Château, Paris, France',
+  dateMariage:        '2027-09-11T14:00:00',
+  lieu:               'Domaine des Érables, Saint-Sauveur (Québec)',
   heureMariage:       '14h00',
   boutonRSVP:         'Confirmer ma présence',
 
@@ -116,27 +125,27 @@ export const CONFIG_VITRINE_PRO_MARIAGE_DEFAUT: ConfigVitrineProMariage = {
 
   histoireTitre:      'Nous avons commencé par hasard et terminé par l\'amour',
   histoire: [
-    { titre: 'La rencontre', description: 'Tout a commencé par une rencontre simple et inattendue qui a réuni deux âmes de la plus belle façon.', date: 'Septembre 2019' },
-    { titre: 'Premier rendez-vous', description: 'Une soirée magique pleine de rires et de sourires timides, marquant le début d\'un voyage que rien ne pourrait arrêter.', date: 'Octobre 2019' },
-    { titre: 'La demande en mariage', description: 'Dans un moment sincère sous les étoiles, une promesse a été faite — celle d\'aimer, de chérir et de marcher ensemble.', date: 'Décembre 2024' },
-    { titre: 'Pour toujours', description: 'Main dans la main, ils s\'engagent vers un avenir rempli de rêves, d\'amour et de souvenirs à écrire.', date: 'Septembre 2026' },
+    { titre: 'La rencontre', description: 'Tout a commencé par une rencontre simple et inattendue qui a réuni deux âmes de la plus belle façon.', date: 'Septembre 2021' },
+    { titre: 'Premier rendez-vous', description: 'Une soirée magique pleine de rires et de sourires timides, marquant le début d\'un voyage que rien ne pourrait arrêter.', date: 'Octobre 2021' },
+    { titre: 'La demande en mariage', description: 'Dans un moment sincère sous les étoiles, une promesse a été faite — celle d\'aimer, de chérir et de marcher ensemble.', date: 'Décembre 2025' },
+    { titre: 'Pour toujours', description: 'Main dans la main, ils s\'engagent vers un avenir rempli de rêves, d\'amour et de souvenirs à écrire.', date: 'Septembre 2027' },
   ],
 
   ceremonieTitre:     'Où et quand aura lieu notre mariage ?',
   etapesCeremonie: [
-    { numero: '1', titre: 'Accueil des invités', description: 'Les invités sont chaleureusement accueillis à l\'arrivée. C\'est un moment pour se retrouver, savourer des rafraîchissements et s\'installer dans ce décor magnifique.', heure: '13h30 — 14h00', lieu: '168 Avenue du Château, Paris', photo: 'https://images.pexels.com/photos/1045541/pexels-photo-1045541.jpeg?auto=compress&cs=tinysrgb&w=800' },
-    { numero: '2', titre: 'Cérémonie & Vœux', description: 'L\'échange des vœux est le moment le plus émouvant de la journée. Dans un silence recueilli, deux cœurs se promettent l\'éternité.', heure: '14h00 — 15h00', lieu: 'Chapelle du Château', photo: 'https://images.pexels.com/photos/1024993/pexels-photo-1024993.jpeg?auto=compress&cs=tinysrgb&w=800' },
-    { numero: '3', titre: 'Cocktail & Photos', description: 'Après la cérémonie, profitez d\'un cocktail en plein air pendant que le couple prend ses photos de mariage dans les jardins.', heure: '15h00 — 17h30', lieu: 'Jardins du Château', photo: 'https://images.pexels.com/photos/1616113/pexels-photo-1616113.jpeg?auto=compress&cs=tinysrgb&w=800' },
-    { numero: '4', titre: 'Dîner & Célébration', description: 'Le dîner de gala vous attend dans la grande salle ornée de fleurs. Musique, danse et joie pour célébrer jusqu\'au bout de la nuit.', heure: '18h00 — Minuit', lieu: 'Grande Salle du Château', photo: 'https://images.pexels.com/photos/587741/pexels-photo-587741.jpeg?auto=compress&cs=tinysrgb&w=800' },
+    { numero: '1', titre: 'Accueil des invités', description: 'Les invités sont chaleureusement accueillis à l\'arrivée. C\'est un moment pour se retrouver, savourer des rafraîchissements et s\'installer dans ce décor magnifique.', heure: '13h30 — 14h00', lieu: 'Domaine des Érables, Saint-Sauveur', photo: 'https://images.pexels.com/photos/1045541/pexels-photo-1045541.jpeg?auto=compress&cs=tinysrgb&w=800' },
+    { numero: '2', titre: 'Cérémonie & Vœux', description: 'L\'échange des vœux est le moment le plus émouvant de la journée. Dans un silence recueilli, deux cœurs se promettent l\'éternité.', heure: '14h00 — 15h00', lieu: 'Chapelle du domaine', photo: 'https://images.pexels.com/photos/1024993/pexels-photo-1024993.jpeg?auto=compress&cs=tinysrgb&w=800' },
+    { numero: '3', titre: 'Cocktail & Photos', description: 'Après la cérémonie, profitez d\'un cocktail en plein air pendant que le couple prend ses photos de mariage dans les jardins.', heure: '15h00 — 17h30', lieu: 'Jardins du domaine', photo: 'https://images.pexels.com/photos/1616113/pexels-photo-1616113.jpeg?auto=compress&cs=tinysrgb&w=800' },
+    { numero: '4', titre: 'Souper & Célébration', description: 'Le souper de gala vous attend dans la grande salle ornée de fleurs. Musique, danse et joie pour célébrer jusqu\'au bout de la nuit.', heure: '18h00 — Minuit', lieu: 'Grande salle du domaine', photo: 'https://images.pexels.com/photos/587741/pexels-photo-587741.jpeg?auto=compress&cs=tinysrgb&w=800' },
   ],
 
   temoinsTitre:       'Nos proches qui sont toujours à nos côtés',
   temoinsDescription: 'NOS PROCHES',
   temoins: [
-    { nom: 'Sophie Martin',  role: 'Témoin de la mariée',  photo: 'https://images.pexels.com/photos/3756679/pexels-photo-3756679.jpeg?auto=compress&cs=tinysrgb&w=400' },
-    { nom: 'Lucas Bernard',  role: 'Témoin du marié',      photo: 'https://images.pexels.com/photos/2379005/pexels-photo-2379005.jpeg?auto=compress&cs=tinysrgb&w=400' },
-    { nom: 'Emma Dubois',    role: 'Demoiselle d\'honneur', photo: 'https://images.pexels.com/photos/3775087/pexels-photo-3775087.jpeg?auto=compress&cs=tinysrgb&w=400' },
-    { nom: 'Hugo Lefebvre',  role: 'Garçon d\'honneur',    photo: 'https://images.pexels.com/photos/2182970/pexels-photo-2182970.jpeg?auto=compress&cs=tinysrgb&w=400' },
+    { nom: 'Sophie Tremblay', role: 'Témoin de la mariée',  photo: 'https://images.pexels.com/photos/3756679/pexels-photo-3756679.jpeg?auto=compress&cs=tinysrgb&w=400' },
+    { nom: 'Lucas Gagnon',   role: 'Témoin du marié',      photo: 'https://images.pexels.com/photos/2379005/pexels-photo-2379005.jpeg?auto=compress&cs=tinysrgb&w=400' },
+    { nom: 'Emma Roy',       role: 'Demoiselle d\'honneur', photo: 'https://images.pexels.com/photos/3775087/pexels-photo-3775087.jpeg?auto=compress&cs=tinysrgb&w=400' },
+    { nom: 'Hugo Côté',      role: 'Garçon d\'honneur',    photo: 'https://images.pexels.com/photos/2182970/pexels-photo-2182970.jpeg?auto=compress&cs=tinysrgb&w=400' },
   ],
 
   galerieTitre:       'Explorez nos précieux souvenirs\ncapturant notre histoire d\'amour',
@@ -160,13 +169,38 @@ export const CONFIG_VITRINE_PRO_MARIAGE_DEFAUT: ConfigVitrineProMariage = {
   ],
 
   rsvpTitre:          'Confirmez votre présence',
-  rsvpDescription:    'Votre présence est notre plus beau cadeau. Merci de confirmer avant le 1er août 2026.',
-  rsvpEmail:          'mariage@thomas-elise.ca',
+  rsvpDescription:    'Votre présence est notre plus beau cadeau. Merci de confirmer avant le 1er août 2027.',
 
-  telephone:          '+1 234 567 890',
-  adresse:            '168 Avenue du Château, Paris, France',
-  copyright:          '© 2026 Thomas & Élise · Tous droits réservés',
+  contactTitre:       'Une question ?',
+  contactTexte:       'Hébergement, stationnement, accessibilité : écrivez-nous, nous vous répondrons avec plaisir.',
+
+  telephone:          '450 555-0199',
+  adresse:            '123, chemin des Érables, Saint-Sauveur (Québec)',
+  copyright:          '© 2027 Thomas & Élise · Tous droits réservés',
 };
+
+// ─── LECTURE DES RÉGLAGES ─────────────────────────────────────────────────────
+
+const texte = (v: any) => (typeof v === 'string' ? v : '');
+const objets = (l: any[]) => l.filter(x => x && typeof x === 'object');
+
+export function completerProMariage(c: any): ConfigVitrineProMariage {
+  const r = completer(CONFIG_VITRINE_PRO_MARIAGE_DEFAUT, c);
+  return {
+    ...r,
+    histoire:        objets(r.histoire).map(e => ({ titre: texte(e.titre), description: texte(e.description), date: texte(e.date) })),
+    etapesCeremonie: objets(r.etapesCeremonie).map(e => ({ numero: texte(e.numero), titre: texte(e.titre), description: texte(e.description), heure: texte(e.heure), lieu: texte(e.lieu), photo: texte(e.photo) })),
+    temoins:         objets(r.temoins).map(t => ({ nom: texte(t.nom), role: texte(t.role), photo: texte(t.photo) })),
+    galeriePhotos:   r.galeriePhotos.filter(x => typeof x === 'string'),
+    faq:             objets(r.faq).map(f => ({ question: texte(f.question), reponse: texte(f.reponse) })),
+  };
+}
+
+// config.proMariage, sinon les anciens réglages enregistrés directement à la racine
+export function lireConfigProMariage(config: any) {
+  if (config?.proMariage) return config.proMariage;
+  return typeof config?.prenomMarie1 === 'string' ? config : undefined;
+}
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 
@@ -176,42 +210,44 @@ function getPolice(p: string) {
   return "'Dancing Script', 'Great Vibes', cursive";
 }
 
-// ─── HOOK SCROLL REVEAL ──────────────────────────────────────────────────────
+const SANS = "'Inter', system-ui, sans-serif";
+const fondImage = (url: string) => (url ? `url("${url.replace(/["\\\n\r]/g, encodeURIComponent)}")` : undefined);
+const cacherSiCassee = (e: React.SyntheticEvent<HTMLImageElement>) => { e.currentTarget.style.visibility = 'hidden'; };
 
-function useScrollReveal() {
+// Apparition au défilement : repasse à chaque rendu pour les éléments ajoutés depuis la page config
+function useScrollReveal(racine: React.RefObject<HTMLDivElement | null>) {
   useEffect(() => {
+    const el = racine.current;
+    if (!el) return;
+    const caches = Array.from(el.querySelectorAll('.vpm-reveal:not(.vpm-vu)'));
+    if (typeof IntersectionObserver === 'undefined') { caches.forEach(x => x.classList.add('vpm-vu')); return; }
     const observer = new IntersectionObserver(
-      (entries) => entries.forEach(e => {
-        if (e.isIntersecting) {
-          (e.target as HTMLElement).style.opacity = '1';
-          (e.target as HTMLElement).style.transform = 'translateY(0)';
-        }
-      }),
-      { threshold: 0.12, rootMargin: '0px 0px -40px 0px' }
+      entrees => entrees.forEach(e => { if (e.isIntersecting) { e.target.classList.add('vpm-vu'); observer.unobserve(e.target); } }),
+      { threshold: 0.08 }
     );
-    document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+    caches.forEach(x => observer.observe(x));
     return () => observer.disconnect();
-  }, []);
+  });
 }
 
 // ─── COMPTE À REBOURS ────────────────────────────────────────────────────────
 
-function CompteARebours({ dateMariage, couleur, texte }: { dateMariage: string; couleur: string; texte: string }) {
-  const calc = () => {
-    const diff = new Date(dateMariage).getTime() - Date.now();
-    if (diff <= 0) return { j: 0, h: 0, m: 0, s: 0 };
-    return { j: Math.floor(diff / 86400000), h: Math.floor((diff % 86400000) / 3600000), m: Math.floor((diff % 3600000) / 60000), s: Math.floor((diff % 60000) / 1000) };
-  };
-  const [t, setT] = useState(calc());
-  useEffect(() => { const id = setInterval(() => setT(calc()), 1000); return () => clearInterval(id); }, [dateMariage]);
+function CompteARebours({ cible, couleur, texte: ct }: { cible: number; couleur: string; texte: string }) {
+  const [maintenant, setMaintenant] = useState(Date.now());
+  useEffect(() => { const id = setInterval(() => setMaintenant(Date.now()), 1000); return () => clearInterval(id); }, []);
+  const diff = Math.max(0, cible - maintenant);
   const pad = (n: number) => String(n).padStart(2, '0');
-
+  const parts = [
+    { v: Math.floor(diff / 86400000), l: 'Jours' }, { v: Math.floor((diff % 86400000) / 3600000), l: 'Heures' },
+    { v: Math.floor((diff % 3600000) / 60000), l: 'Minutes' }, { v: Math.floor((diff % 60000) / 1000), l: 'Secondes' },
+  ];
+  if (diff === 0) return <p style={{ fontSize: 24, color: couleur, fontWeight: 600 }}>Le grand jour est arrivé 💕</p>;
   return (
-    <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', justifyContent: 'center' }}>
-      {[{ v: t.j, l: 'Jours' }, { v: t.h, l: 'Heures' }, { v: t.m, l: 'Minutes' }, { v: t.s, l: 'Secondes' }].map(({ v, l }) => (
-        <div key={l} style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: 'clamp(32px, 6vw, 56px)', fontWeight: 800, color: couleur, lineHeight: 1 }}>{pad(v)}</div>
-          <div style={{ fontSize: 11, color: texte + '77', letterSpacing: '0.12em', textTransform: 'uppercase', marginTop: 4 }}>{l}</div>
+    <div style={{ display: 'flex', gap: 'clamp(10px, 3vw, 20px)', flexWrap: 'wrap', justifyContent: 'center' }}>
+      {parts.map(({ v, l }) => (
+        <div key={l} style={{ textAlign: 'center', minWidth: 54 }}>
+          <div style={{ fontSize: 'clamp(30px, 6vw, 56px)', fontWeight: 800, color: couleur, lineHeight: 1 }}>{pad(v)}</div>
+          <div style={{ fontSize: 11, color: voile(ct, '99'), letterSpacing: '0.1em', textTransform: 'uppercase', marginTop: 4 }}>{l}</div>
         </div>
       ))}
     </div>
@@ -220,34 +256,25 @@ function CompteARebours({ dateMariage, couleur, texte }: { dateMariage: string; 
 
 // ─── CONFETTIS COEURS ────────────────────────────────────────────────────────
 
-function Confettis({ actif }: { actif: boolean }) {
-  if (!actif) return null;
+function Confettis() {
+  const pieces = useMemo(() => Array.from({ length: 30 }, () => ({
+    gauche: Math.random() * 100, taille: 16 + Math.random() * 14, duree: 1.5 + Math.random() * 2, delai: Math.random(),
+    emoji: ['💕', '🌸', '✨', '💍', '🌿', '❤️'][Math.floor(Math.random() * 6)],
+  })), []);
   return (
-    <div style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 9999, overflow: 'hidden' }}>
-      <style>{`
-        @keyframes confetti-fall {
-          0%   { transform: translateY(-20px) rotate(0deg); opacity: 1; }
-          100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
-        }
-      `}</style>
-      {Array.from({ length: 30 }).map((_, i) => (
-        <div key={i} style={{
-          position: 'absolute',
-          top: 0,
-          left: `${Math.random() * 100}%`,
-          fontSize: 16 + Math.random() * 14,
-          animation: `confetti-fall ${1.5 + Math.random() * 2}s ${Math.random() * 1}s ease-in both`,
-        }}>
-          {['💕', '🌸', '✨', '💍', '🌿', '❤️'][Math.floor(Math.random() * 6)]}
-        </div>
+    <div aria-hidden="true" className="vpm-confettis" style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 2100, overflow: 'hidden' }}>
+      {pieces.map((p, i) => (
+        <div key={i} style={{ position: 'absolute', top: 0, left: `${p.gauche}%`, fontSize: p.taille, animation: `vpm-chute ${p.duree}s ${p.delai}s ease-in both` }}>{p.emoji}</div>
       ))}
     </div>
   );
 }
 
 // ─── MODAL RSVP ──────────────────────────────────────────────────────────────
+// La réponse est enregistrée par /api/vitrines-contact : elle arrive dans la MESSAGERIE du tableau de bord, sans courriel.
 
-function ModalRSVP({ config, onClose, cp, ct, cf }: { config: ConfigVitrineProMariage; onClose: () => void; cp: string; ct: string; cf: string }) {
+function ModalRSVP({ config, vendeurId, onClose }: { config: ConfigVitrineProMariage; vendeurId?: number; onClose: () => void }) {
+  const cp = config.couleurPrincipale, ct = config.couleurTexte, cf = config.couleurFond;
   const police = getPolice(config.police);
   const [nom, setNom]             = useState('');
   const [email, setEmail]         = useState('');
@@ -256,122 +283,128 @@ function ModalRSVP({ config, onClose, cp, ct, cf }: { config: ConfigVitrineProMa
   const [regime, setRegime]       = useState('');
   const [presence, setPresence]   = useState<'oui' | 'non' | ''>('');
   const [message, setMessage]     = useState('');
+  const [piege, setPiege]         = useState('');
   const [envoye, setEnvoye]       = useState(false);
   const [envoi, setEnvoi]         = useState(false);
   const [confettis, setConfettis] = useState(false);
   const [erreur, setErreur]       = useState('');
+  const [debut] = useState(() => performance.now()); // durée mesurée sur place : l'heure de l'appareil ne compte pas
 
-  const envoyer = async () => {
-    if (!nom.trim()) { setErreur('Veuillez entrer votre nom.'); return; }
-    if (!email.trim() || !/\S+@\S+\.\S+/.test(email)) { setErreur('Veuillez entrer un courriel valide.'); return; }
+  useEffect(() => {
+    const touche = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', touche);
+    return () => window.removeEventListener('keydown', touche);
+  }, [onClose]);
+  useEffect(() => {
+    if (!confettis) return;
+    const t = setTimeout(() => setConfettis(false), 4000);
+    return () => clearTimeout(t);
+  }, [confettis]);
+
+  const envoyer = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!presence) { setErreur('Veuillez indiquer votre présence.'); return; }
+    if (nom.trim().length < 2) { setErreur('Veuillez entrer votre nom.'); return; }
+    if (!/^\S+@\S+\.\S{2,}$/.test(email.trim())) { setErreur('Veuillez entrer un courriel valide.'); return; }
+    if (!vendeurId) { setErreur('Aperçu : l’envoi n’est pas disponible.'); return; }
     setEnvoi(true); setErreur('');
+    const oui = presence === 'oui';
+    const champs = [
+      { label: 'Présence', valeur: oui ? 'Oui' : 'Non' },
+      ...(oui ? [{ label: 'Nombre de personnes', valeur: String(nb) }] : []),
+      ...(oui && regime.trim() ? [{ label: 'Régime alimentaire', valeur: regime.trim() }] : []),
+    ];
     try {
-      await fetch('/api/studio/rsvp', {
+      // Le serveur ignore les envois de moins de 3 secondes (robots)
+      const attente = 3200 - (performance.now() - debut);
+      if (attente > 0) await new Promise(ok => setTimeout(ok, attente));
+      const res = await fetch('/api/vitrines-contact', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nom, email, telephone, nb_personnes: nb, regime_alimentaire: regime, presence, message, rsvp_email: config.rsvpEmail }),
-      }).catch(() => {});
+        body: JSON.stringify({
+          vendeur_id: vendeurId, template_id: 'vitrine-pro-mariage',
+          nom_expediteur: nom.trim(), email_expediteur: email.trim(), telephone: oui ? telephone : '',
+          sujet: oui ? `RSVP — Présent (${nb})` : 'RSVP — Absent',
+          message: [champs.map(c => `${c.label} : ${c.valeur}`).join('\n'), message.trim()].filter(Boolean).join('\n\n'),
+          champs_extra: champs, honeypot: piege, duree_ms: Math.round(performance.now() - debut),
+        }),
+      });
+      const corps = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(corps?.message || '');
       setEnvoye(true);
-      if (presence === 'oui') { setConfettis(true); setTimeout(() => setConfettis(false), 4000); }
-    } catch {}
+      if (oui) setConfettis(true);
+    } catch (err) {
+      setErreur(err instanceof Error && err.message && !/fetch/i.test(err.message) ? err.message : 'L’envoi n’a pas fonctionné. Veuillez réessayer.');
+    }
     setEnvoi(false);
   };
 
-  const inp: React.CSSProperties = { width: '100%', padding: '11px 14px', border: `1.5px solid ${cp}44`, borderRadius: 8, fontSize: 14, outline: 'none', fontFamily: 'Inter, sans-serif', background: '#fff', color: ct, boxSizing: 'border-box' };
+  const inp: React.CSSProperties = { width: '100%', padding: '11px 14px', border: `1.5px solid ${voile(cp, '44')}`, borderRadius: 8, fontSize: 16, fontFamily: SANS, background: '#fff', color: '#2c1810' };
+  const lbl: React.CSSProperties = { display: 'block', fontFamily: SANS, fontSize: 12, fontWeight: 700, color: voile(ct, 'aa'), textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 };
+  const prenom = nom.trim().split(/\s+/)[0];
 
   return (
     <>
-      <Confettis actif={confettis} />
-      <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(44,24,16,0.7)', backdropFilter: 'blur(4px)', zIndex: 500, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-        <div onClick={e => e.stopPropagation()} style={{ background: cf, borderRadius: 20, width: '100%', maxWidth: 560, maxHeight: '92vh', overflow: 'auto', boxShadow: `0 24px 64px rgba(0,0,0,0.35)`, border: `1px solid ${cp}33` }}>
-
-          {/* Header */}
-          <div style={{ padding: '28px 32px 0', textAlign: 'center', position: 'relative' }}>
-            <button onClick={onClose} style={{ position: 'absolute', top: 20, right: 20, background: `${cp}18`, border: 'none', borderRadius: '50%', width: 36, height: 36, cursor: 'pointer', fontSize: 16, color: ct }}>✕</button>
-            <div style={{ fontSize: 36, marginBottom: 8 }}>💍</div>
-            <h2 style={{ fontFamily: police, fontSize: 30, fontWeight: 700, color: ct, margin: '0 0 8px' }}>{config.rsvpTitre}</h2>
-            <p style={{ fontSize: 14, color: ct + '88', lineHeight: 1.6, marginBottom: 0 }}>{config.rsvpDescription}</p>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, justifyContent: 'center', margin: '16px 0' }}>
-              <div style={{ height: 1, flex: 1, background: `${cp}33` }} />
+      {confettis && <Confettis />}
+      <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(44,24,16,0.7)', backdropFilter: 'blur(4px)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 }}>
+        <div role="dialog" aria-modal="true" aria-label={config.rsvpTitre} onClick={e => e.stopPropagation()} style={{ background: cf, color: ct, borderRadius: 20, width: '100%', maxWidth: 560, maxHeight: '94vh', overflowY: 'auto', boxShadow: '0 24px 64px rgba(0,0,0,0.35)', border: `1px solid ${voile(cp, '33')}` }}>
+          <div style={{ padding: '24px 20px 0', textAlign: 'center', position: 'relative' }}>
+            <button type="button" onClick={onClose} aria-label="Fermer" style={{ position: 'absolute', top: 12, right: 12, background: voile(cp, '18'), border: 'none', borderRadius: '50%', width: 40, height: 40, cursor: 'pointer', fontSize: 16, color: ct }}>✕</button>
+            <div style={{ fontSize: 34, marginBottom: 8 }}>💍</div>
+            <h2 style={{ fontFamily: police, fontSize: 28, fontWeight: 700, margin: '0 0 8px', padding: '0 34px' }}>{config.rsvpTitre}</h2>
+            <p style={{ fontSize: 15, color: voile(ct, 'aa'), lineHeight: 1.6 }}>{config.rsvpDescription}</p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '16px 0' }}>
+              <div style={{ height: 1, flex: 1, background: voile(cp, '33') }} />
               <span style={{ fontSize: 18, color: cp }}>♡</span>
-              <div style={{ height: 1, flex: 1, background: `${cp}33` }} />
+              <div style={{ height: 1, flex: 1, background: voile(cp, '33') }} />
             </div>
           </div>
 
           {!envoye ? (
-            <div style={{ padding: '0 32px 32px' }}>
-              {erreur && <div style={{ background: '#fee2e2', border: '1px solid #fca5a5', borderRadius: 8, padding: '10px 14px', marginBottom: 14, color: '#dc2626', fontSize: 13 }}>{erreur}</div>}
-
-              {/* Présence */}
-              <div style={{ marginBottom: 20 }}>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: ct + '88', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>Serez-vous présent(e) ? *</label>
-                <div style={{ display: 'flex', gap: 12 }}>
+            <form noValidate onSubmit={envoyer} style={{ padding: '0 20px 24px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <input type="text" name="website" value={piege} onChange={e => setPiege(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: 'absolute', left: -9999, width: 1, height: 1, opacity: 0 }} />
+              <div>
+                <span style={lbl}>Serez-vous présent(e) ? *</span>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                   {[{ v: 'oui' as const, l: '🎉 Oui, je serai là !' }, { v: 'non' as const, l: '😔 Non, je ne pourrai pas' }].map(({ v, l }) => (
-                    <div key={v} onClick={() => setPresence(v)}
-                      style={{ flex: 1, padding: '12px 16px', borderRadius: 10, border: `2px solid ${presence === v ? cp : `${cp}33`}`, background: presence === v ? `${cp}12` : '#fff', cursor: 'pointer', textAlign: 'center', fontSize: 13, fontWeight: 600, color: presence === v ? cp : ct + '88', transition: 'all 0.2s' }}>
-                      {l}
-                    </div>
+                    <button key={v} type="button" aria-pressed={presence === v} onClick={() => setPresence(v)}
+                      style={{ flex: '1 1 190px', padding: '12px 14px', borderRadius: 10, border: `2px solid ${presence === v ? cp : voile(cp, '33')}`, background: presence === v ? voile(cp, '18') : '#fff', cursor: 'pointer', fontSize: 14, fontWeight: 600, fontFamily: SANS, color: presence === v ? cp : '#5a463c' }}>{l}</button>
                   ))}
                 </div>
               </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: ct + '88', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>Nom complet *</label>
-                  <input style={inp} value={nom} onChange={e => setNom(e.target.value)} placeholder="Votre prénom et nom" />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: ct + '88', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>Courriel *</label>
-                  <input style={inp} type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="votre@courriel.com" />
-                </div>
-
-                {presence === 'oui' && (
-                  <>
-                    <div style={{ display: 'flex', gap: 12 }}>
-                      <div style={{ flex: 1 }}>
-                        <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: ct + '88', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>Téléphone</label>
-                        <input style={inp} value={telephone} onChange={e => setTelephone(e.target.value)} placeholder="514-555-0000" />
-                      </div>
-                      <div style={{ width: 120 }}>
-                        <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: ct + '88', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>Nb personnes</label>
-                        <select style={{ ...inp, cursor: 'pointer' }} value={nb} onChange={e => setNb(parseInt(e.target.value))}>
-                          {[1,2,3,4,5].map(n => <option key={n} value={n}>{n}</option>)}
-                        </select>
-                      </div>
-                    </div>
-                    <div>
-                      <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: ct + '88', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>Régime alimentaire</label>
-                      <input style={inp} value={regime} onChange={e => setRegime(e.target.value)} placeholder="Végétarien, allergies, etc. (optionnel)" />
-                    </div>
-                  </>
-                )}
-
-                <div>
-                  <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: ct + '88', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>Message pour les mariés</label>
-                  <textarea style={{ ...inp, minHeight: 80, resize: 'vertical' }} value={message} onChange={e => setMessage(e.target.value)} placeholder="Un mot doux pour Thomas et Élise..." />
-                </div>
-
-                <button onClick={envoyer} disabled={envoi}
-                  style={{ background: cp, color: '#fff', border: 'none', borderRadius: 10, padding: '14px', fontWeight: 700, fontSize: 15, cursor: 'pointer', fontFamily: 'Inter, sans-serif', opacity: envoi ? 0.7 : 1, transition: 'all 0.2s' }}>
-                  {envoi ? '⏳ Envoi...' : `${presence === 'non' ? '✉️ Envoyer mes regrets' : '💌 Confirmer ma présence'}`}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div style={{ padding: '32px', textAlign: 'center' }}>
-              <div style={{ fontSize: 56, marginBottom: 16 }}>{presence === 'oui' ? '🎊' : '💌'}</div>
-              <h3 style={{ fontFamily: police, fontSize: 26, fontWeight: 700, color: ct, marginBottom: 12 }}>
-                {presence === 'oui' ? 'À très bientôt !' : 'Merci pour votre message'}
-              </h3>
-              <p style={{ fontSize: 15, color: ct + '88', lineHeight: 1.7 }}>
-                {presence === 'oui'
-                  ? `Merci ${nom.split(' ')[0]} ! Nous sommes touchés de vous avoir parmi nous. Une confirmation vous sera envoyée par courriel.`
-                  : `Merci ${nom.split(' ')[0]} pour votre message. Vous nous manquerez, mais nous vous pensons fort ce jour-là.`
-                }
-              </p>
-              <button onClick={onClose} style={{ marginTop: 20, background: `${cp}18`, color: cp, border: `1.5px solid ${cp}44`, borderRadius: 8, padding: '10px 24px', fontWeight: 600, fontSize: 14, cursor: 'pointer' }}>
-                Fermer
+              <label><span style={lbl}>Nom complet *</span><input style={inp} value={nom} maxLength={80} autoComplete="name" onChange={e => setNom(e.target.value)} placeholder="Votre prénom et nom" /></label>
+              <label><span style={lbl}>Courriel *</span><input style={inp} type="email" value={email} maxLength={254} autoComplete="email" onChange={e => setEmail(e.target.value)} placeholder="votre@courriel.com" /></label>
+              {presence === 'oui' && (
+                <>
+                  <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+                    <label style={{ flex: '1 1 180px' }}><span style={lbl}>Téléphone</span><input style={inp} type="tel" value={telephone} maxLength={30} autoComplete="tel" onChange={e => setTelephone(e.target.value)} placeholder="450 555-0000" /></label>
+                    <label style={{ flex: '1 1 120px' }}><span style={lbl}>Nb personnes</span>
+                      <select style={{ ...inp, cursor: 'pointer' }} value={nb} onChange={e => setNb(Number(e.target.value))}>
+                        {[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n}</option>)}
+                      </select>
+                    </label>
+                  </div>
+                  <label><span style={lbl}>Régime alimentaire</span><input style={inp} value={regime} maxLength={300} onChange={e => setRegime(e.target.value)} placeholder="Végétarien, allergies, etc. (optionnel)" /></label>
+                </>
+              )}
+              <label><span style={lbl}>Message pour les mariés</span>
+                <textarea style={{ ...inp, minHeight: 80, resize: 'vertical' }} value={message} maxLength={2000} onChange={e => setMessage(e.target.value)} placeholder={`Un mot doux pour ${config.prenomMarie1} et ${config.prenomMarie2}...`} />
+              </label>
+              {erreur && <div role="alert" style={{ background: '#fee2e2', border: '1px solid #fca5a5', borderRadius: 8, padding: '10px 14px', color: '#b91c1c', fontSize: 14, fontFamily: SANS }}>{erreur}</div>}
+              <button type="submit" disabled={envoi}
+                style={{ background: cp, color: texteSur(cp), border: 'none', borderRadius: 10, padding: 14, fontWeight: 700, fontSize: 15, cursor: envoi ? 'wait' : 'pointer', fontFamily: SANS, opacity: envoi ? 0.7 : 1 }}>
+                {envoi ? '⏳ Envoi...' : presence === 'non' ? '✉️ Envoyer mes regrets' : '💌 Confirmer ma présence'}
               </button>
+            </form>
+          ) : (
+            <div style={{ padding: '24px 24px 32px', textAlign: 'center' }}>
+              <div style={{ fontSize: 56, marginBottom: 16 }}>{presence === 'oui' ? '🎊' : '💌'}</div>
+              <h3 style={{ fontFamily: police, fontSize: 26, fontWeight: 700, marginBottom: 12 }}>{presence === 'oui' ? 'À très bientôt !' : 'Merci pour votre réponse'}</h3>
+              <p style={{ fontSize: 16, color: voile(ct, 'aa'), lineHeight: 1.7 }}>
+                {presence === 'oui'
+                  ? `Merci ${prenom} ! Votre présence est confirmée. Nous sommes touchés de vous avoir parmi nous.`
+                  : `Merci ${prenom} pour votre réponse. Vous nous manquerez, mais nous penserons fort à vous ce jour-là.`}
+              </p>
+              <button type="button" onClick={onClose} style={{ marginTop: 20, background: voile(cp, '18'), color: cp, border: `1.5px solid ${voile(cp, '44')}`, borderRadius: 8, padding: '10px 24px', fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: SANS }}>Fermer</button>
             </div>
           )}
         </div>
@@ -382,406 +415,394 @@ function ModalRSVP({ config, onClose, cp, ct, cf }: { config: ConfigVitrineProMa
 
 // ─── LIGHTBOX GALERIE ─────────────────────────────────────────────────────────
 
-function Lightbox({ photos, index, onClose, onPrev, onNext, cp }: { photos: string[]; index: number; onClose: () => void; onPrev: () => void; onNext: () => void; cp: string }) {
+function Lightbox({ photos, index, onClose, onAller }: { photos: string[]; index: number; onClose: () => void; onAller: (pas: number) => void }) {
   useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
+    const touche = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
-      if (e.key === 'ArrowLeft') onPrev();
-      if (e.key === 'ArrowRight') onNext();
+      if (e.key === 'ArrowLeft') onAller(-1);
+      if (e.key === 'ArrowRight') onAller(1);
     };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [onClose, onPrev, onNext]);
-
+    window.addEventListener('keydown', touche);
+    return () => window.removeEventListener('keydown', touche);
+  }, [onClose, onAller]);
+  const rond: React.CSSProperties = { position: 'absolute', background: 'rgba(0,0,0,0.55)', border: '1px solid rgba(255,255,255,0.3)', color: '#fff', width: 44, height: 44, borderRadius: '50%', fontSize: 22, cursor: 'pointer' };
   return (
-    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.92)', zIndex: 600, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <button onClick={e => { e.stopPropagation(); onPrev(); }} style={{ position: 'absolute', left: 24, background: 'rgba(255,255,255,0.15)', border: 'none', color: '#fff', width: 48, height: 48, borderRadius: '50%', fontSize: 22, cursor: 'pointer' }}>‹</button>
-      <img src={photos[index]} alt="" onClick={e => e.stopPropagation()} style={{ maxWidth: '90vw', maxHeight: '85vh', objectFit: 'contain', borderRadius: 8 }} />
-      <button onClick={e => { e.stopPropagation(); onNext(); }} style={{ position: 'absolute', right: 24, background: 'rgba(255,255,255,0.15)', border: 'none', color: '#fff', width: 48, height: 48, borderRadius: '50%', fontSize: 22, cursor: 'pointer' }}>›</button>
-      <button onClick={onClose} style={{ position: 'absolute', top: 20, right: 20, background: 'rgba(255,255,255,0.15)', border: 'none', color: '#fff', width: 40, height: 40, borderRadius: '50%', fontSize: 18, cursor: 'pointer' }}>✕</button>
-      <div style={{ position: 'absolute', bottom: 20, left: '50%', transform: 'translateX(-50%)', fontSize: 13, color: 'rgba(255,255,255,0.5)' }}>{index + 1} / {photos.length}</div>
+    <div role="dialog" aria-modal="true" aria-label="Photo" onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.92)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <img src={photos[index]} alt="" onClick={e => e.stopPropagation()} style={{ maxWidth: '92vw', maxHeight: '80vh', objectFit: 'contain', borderRadius: 8 }} />
+      <button type="button" aria-label="Photo précédente" onClick={e => { e.stopPropagation(); onAller(-1); }} style={{ ...rond, left: 10 }}>‹</button>
+      <button type="button" aria-label="Photo suivante" onClick={e => { e.stopPropagation(); onAller(1); }} style={{ ...rond, right: 10 }}>›</button>
+      <button type="button" aria-label="Fermer" onClick={onClose} style={{ ...rond, top: 12, right: 12, fontSize: 18 }}>✕</button>
+      <div style={{ position: 'absolute', bottom: 20, left: '50%', transform: 'translateX(-50%)', fontSize: 13, color: 'rgba(255,255,255,0.6)' }}>{index + 1} / {photos.length}</div>
     </div>
   );
 }
 
+const Anneaux = ({ couleur, largeur }: { couleur: string; largeur: number }) => (
+  <svg aria-hidden="true" width={largeur} height={largeur * 0.8} viewBox="0 0 40 32" fill="none">
+    <circle cx="13" cy="16" r="11" stroke={couleur} strokeWidth="2" fill="none" />
+    <circle cx="27" cy="16" r="11" stroke={couleur} strokeWidth="2" fill="none" />
+  </svg>
+);
+
 // ─── COMPOSANT PRINCIPAL ──────────────────────────────────────────────────────
 
-interface Props { config?: Partial<ConfigVitrineProMariage>; siteId?: number; vendeurId?: number; }
+interface Props extends PropsReservationVitrine {
+  config?: any;
+  vendeurId?: number;
+  pubActive?: boolean;
+  isPreview?: boolean;
+}
 
-export default function TemplateVitrineProMariage({ config: configProp }: Props) {
-  const config = { ...CONFIG_VITRINE_PRO_MARIAGE_DEFAUT, ...configProp };
+export default function TemplateVitrineProMariage({ config: configProp, vendeurId, pubActive, isPreview, siteId, reservationActive, abonnementActif }: Props) {
+  const config = completerProMariage(configProp);
   const cp  = config.couleurPrincipale;
   const ca  = config.couleurAccent;
   const cf  = config.couleurFond;
   const ct  = config.couleurTexte;
   const police = getPolice(config.police);
   const policeCorps = "'Cormorant Garamond', 'Playfair Display', serif";
+  const doux = voile(ct, 'bb');
 
-  const [rsvpOuvert, setRsvpOuvert]     = useState(false);
-  const [isMobile, setIsMobile]         = useState(false);
-  const [etapeCeremonie, setEtapeCeremonie] = useState(0);
-  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  const [faqOuverte, setFaqOuverte]     = useState<number | null>(null);
-  const [menuOuvert, setMenuOuvert]     = useState(false);
+  const [rsvpOuvert, setRsvpOuvert] = useState(false);
+  const [etape, setEtape]           = useState(0);
+  const [photo, setPhoto]           = useState<number | null>(null);
+  const [faqOuverte, setFaqOuverte] = useState<number | null>(null);
+  const [menuOuvert, setMenuOuvert] = useState(false);
   const heroRef = useRef<HTMLDivElement>(null);
+  const { racine, largeur } = useLargeur();
+  const isMobile = largeur < 768;
+  const menuReplie = largeur < 1040;
+  const cacherBadge = useCacherBadge(vendeurId);
+  useScrollReveal(racine);
 
-  useScrollReveal();
-
+  // Parallaxe de la photo d'accueil (ordinateur seulement)
   useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth < 768);
-    check(); window.addEventListener('resize', check);
-    return () => window.removeEventListener('resize', check);
-  }, []);
+    const el = heroRef.current;
+    if (!el) return;
+    if (isMobile || isPreview) { el.style.backgroundPositionY = '50%'; return; }
+    const defiler = () => { el.style.backgroundPositionY = `${50 + window.scrollY * 0.05}%`; };
+    window.addEventListener('scroll', defiler, { passive: true });
+    return () => window.removeEventListener('scroll', defiler);
+  }, [isMobile, isPreview]);
 
-  // Parallax hero
-  useEffect(() => {
-    const handleScroll = () => {
-      if (heroRef.current) {
-        const scrollY = window.scrollY;
-        heroRef.current.style.backgroundPositionY = `${50 + scrollY * 0.25}%`;
-      }
-    };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+  const etapes = config.etapesCeremonie;
+  const photos = config.galeriePhotos.filter(u => u.trim());
+  const iEtape = etapes.length ? etape % etapes.length : 0;
+  const allerPhoto = (pas: number) => setPhoto(p => (p === null || !photos.length ? null : (p + pas + photos.length) % photos.length));
+  const aller = (id: string) => { setMenuOuvert(false); racine.current?.querySelector(`#${id}`)?.scrollIntoView({ behavior: 'smooth' }); };
 
-  const scrollTo = (id: string) => { document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }); setMenuOuvert(false); };
-  const dateFormatee = new Date(config.dateMariage).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const date = new Date(config.dateMariage);
+  const dateValide = !Number.isNaN(date.getTime());
+  const dateFormatee = dateValide ? date.toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  const quand = [config.heureMariage, dateFormatee].filter(Boolean).join(' · ');
 
-  const navItems = ['Le Couple', "L'Histoire", 'Cérémonie', 'Proches', 'Galerie'];
+  const liens = [
+    { id: 'vpm-couple', nom: 'Le couple', actif: true },
+    { id: 'vpm-histoire', nom: 'L’histoire', actif: config.histoire.length > 0 },
+    { id: 'vpm-ceremonie', nom: 'Cérémonie', actif: etapes.length > 0 },
+    { id: 'vpm-proches', nom: 'Proches', actif: config.temoins.length > 0 },
+    { id: 'vpm-galerie', nom: 'Galerie', actif: photos.length > 0 },
+    { id: 'vpm-reserver', nom: 'Réserver', actif: !!reservationActive },
+    { id: 'vpm-abonnements', nom: 'Abonnements', actif: !!abonnementActif },
+    { id: 'vpm-contact', nom: 'Contact', actif: true },
+  ].filter(l => l.actif);
+
+  const surtitre: React.CSSProperties = { fontSize: 12, fontFamily: SANS, letterSpacing: '0.2em', textTransform: 'uppercase', color: ca, marginBottom: 14 };
+  const titre = (taille: number): React.CSSProperties => ({ fontFamily: police, fontSize: Math.round(Math.max(26, Math.min(taille, largeur * 0.075))), fontWeight: 400, color: ct, lineHeight: 1.3 });
+  const section = (fond: string): React.CSSProperties => ({ background: fond, padding: isMobile ? '56px 18px' : '96px 48px' });
+  const info: React.CSSProperties = { fontSize: 14, fontFamily: SANS, color: doux, marginTop: 6, lineHeight: 1.6 };
+  const boutonPlein: React.CSSProperties = { background: cp, color: texteSur(cp), border: 'none', borderRadius: 8, padding: '14px 32px', fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: SANS, letterSpacing: '0.04em' };
+  const fleche: React.CSSProperties = { width: 44, height: 44, borderRadius: '50%', border: `1px solid ${voile(cp, '44')}`, background: '#fff', cursor: 'pointer', fontSize: 18, color: '#2c1810' };
+  const themeAddon = { primary: cp, bg: cf, cardBg: '#ffffff', border: '#eadfd4', text: ct, textDim: voile(ct, 'a6'), fontTitre: police, fontTexte: SANS };
+  const colonnes = (ordi: number, tablette: number, tel: number) => `repeat(${largeur >= 1000 ? ordi : largeur >= 600 ? tablette : tel}, minmax(0, 1fr))`;
 
   return (
-    <div style={{ fontFamily: policeCorps, background: cf, color: ct, overflowX: 'hidden' }}>
+    <div ref={racine} className="vpm" style={{ position: 'relative', fontFamily: policeCorps, background: cf, color: ct, overflowX: 'clip', overflowWrap: 'break-word' }}>
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400;1,600&family=Great+Vibes&family=Inter:wght@300;400;500;600;700&display=swap" />
+      {/* :where() = priorité nulle, pour ne pas écraser le style des add-ons */}
       <style>{`
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        img { display: block; }
-        .reveal { opacity: 0; transform: translateY(28px); transition: opacity 0.75s ease, transform 0.75s ease; }
-        .reveal.delay-1 { transition-delay: 0.1s; }
-        .reveal.delay-2 { transition-delay: 0.2s; }
-        .reveal.delay-3 { transition-delay: 0.3s; }
-        .reveal.delay-4 { transition-delay: 0.4s; }
-        .photo-hover { transition: transform 0.4s ease; }
-        .photo-hover:hover { transform: scale(1.03); }
-        .gallery-item { transition: all 0.3s ease; cursor: pointer; overflow: hidden; }
-        .gallery-item:hover img { transform: scale(1.08); }
-        .gallery-item img { transition: transform 0.4s ease; width: 100%; height: 100%; object-fit: cover; }
-        .temoin-card:hover { transform: translateY(-6px) !important; box-shadow: 0 16px 40px rgba(0,0,0,0.12) !important; }
-        .temoin-card { transition: all 0.3s ease; }
-        .nav-link { transition: color 0.2s; cursor: pointer; }
-        .nav-link:hover { color: ${cp} !important; }
-        ::-webkit-scrollbar { width: 4px; }
-        ::-webkit-scrollbar-thumb { background: ${ca}; border-radius: 2px; }
+        :where(.vpm) *, :where(.vpm) { box-sizing: border-box; margin: 0; padding: 0; }
+        :where(.vpm) img { display: block; max-width: 100%; }
+        .vpm [id^="vpm-"] { scroll-margin-top: 68px; }
+        .vpm-reveal { opacity: 0; transform: translateY(28px); transition: opacity .75s ease, transform .75s ease; }
+        .vpm-reveal.vpm-d1 { transition-delay: .1s; } .vpm-reveal.vpm-d2 { transition-delay: .2s; } .vpm-reveal.vpm-d3 { transition-delay: .3s; }
+        .vpm-reveal.vpm-vu { opacity: 1; transform: none; }
+        .vpm-zoom img { transition: transform .4s ease; }
+        .vpm-zoom:hover img { transform: scale(1.06); }
+        .vpm-lien { transition: color .2s; }
+        .vpm-lien:hover { color: ${cp} !important; }
+        @keyframes vpm-chute { 0% { transform: translateY(-20px) rotate(0); opacity: 1; } 100% { transform: translateY(100vh) rotate(720deg); opacity: 0; } }
+        @media (prefers-reduced-motion: reduce) { .vpm-confettis { display: none; } .vpm-reveal { opacity: 1; transform: none; transition: none; } }
       `}</style>
 
-      {/* ── NAVBAR ──────────────────────────────────────────────────────────── */}
-      <nav style={{ position: 'fixed', top: 0, width: '100%', zIndex: 100, background: `${cf}f4`, backdropFilter: 'blur(12px)', borderBottom: `1px solid ${cp}18` }}>
-        <div style={{ maxWidth: 1280, margin: '0 auto', padding: '0 28px', height: 68, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          {/* Logo anneaux */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <svg width="40" height="32" viewBox="0 0 40 32" fill="none">
-              <circle cx="13" cy="16" r="11" stroke={cp} strokeWidth="2" fill="none" />
-              <circle cx="27" cy="16" r="11" stroke={cp} strokeWidth="2" fill="none" />
-            </svg>
-          </div>
-
-          {/* Nav desktop */}
-          {!isMobile && (
-            <div style={{ display: 'flex', gap: 32, position: 'absolute', left: '50%', transform: 'translateX(-50%)' }}>
-              {navItems.map(item => (
-                <span key={item} className="nav-link" style={{ fontSize: 13, fontFamily: 'Inter, sans-serif', fontWeight: 500, letterSpacing: '0.08em', color: ct + 'aa', textTransform: 'uppercase' }}
-                  onClick={() => scrollTo(item.toLowerCase().replace(/[éè]/g, 'e').replace(/[àâ]/g, 'a').replace(/['\s]+/g, '-').replace(/[^a-z0-9-]/g, ''))}>
-                  {item}
-                </span>
+      {/* ── NAVBAR ── */}
+      <nav style={{ position: isPreview ? 'sticky' : 'fixed', top: 0, left: 0, width: '100%', zIndex: 100, background: voile(cf, 'f4'), backdropFilter: 'blur(12px)', borderBottom: `1px solid ${voile(cp, '18')}` }}>
+        <div style={{ maxWidth: 1280, margin: '0 auto', padding: isMobile ? '0 14px' : '0 28px', height: 68, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <Anneaux couleur={cp} largeur={40} />
+          {!menuReplie && (
+            <div style={{ display: 'flex', gap: 20 }}>
+              {liens.map(l => (
+                <button key={l.id} type="button" className="vpm-lien" onClick={() => aller(l.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, fontFamily: SANS, fontWeight: 500, letterSpacing: '0.08em', color: doux, textTransform: 'uppercase', whiteSpace: 'nowrap' }}>{l.nom}</button>
               ))}
             </div>
           )}
-
-          <div style={{ display: 'flex', gap: 12 }}>
-            <button onClick={() => setRsvpOuvert(true)}
-              style={{ display: 'flex', alignItems: 'center', gap: 6, background: cp, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 20px', fontWeight: 600, fontSize: 13, cursor: 'pointer', fontFamily: 'Inter, sans-serif', letterSpacing: '0.04em' }}>
-              📋 R.S.V.P
-            </button>
-            {isMobile && <button onClick={() => setMenuOuvert(!menuOuvert)} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: ct }}>☰</button>}
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <button type="button" onClick={() => setRsvpOuvert(true)} style={{ ...boutonPlein, padding: '11px 18px', fontSize: 13 }}>📋 R.S.V.P</button>
+            {menuReplie && <button type="button" aria-label="Ouvrir le menu" aria-expanded={menuOuvert} onClick={() => setMenuOuvert(true)} style={{ background: 'none', border: 'none', fontSize: 24, cursor: 'pointer', color: ct, width: 44, height: 44 }}>☰</button>}
           </div>
         </div>
-        {isMobile && menuOuvert && (
-          <div style={{ background: cf, borderTop: `1px solid ${cp}18`, padding: '16px 28px' }}>
-            {navItems.map(item => (
-              <div key={item} onClick={() => scrollTo(item.toLowerCase().replace(/[éè]/g, 'e').replace(/[àâ]/g, 'a').replace(/\s+/g, '-'))}
-                style={{ padding: '12px 0', color: ct + 'aa', fontSize: 14, fontFamily: 'Inter, sans-serif', letterSpacing: '0.08em', textTransform: 'uppercase', fontWeight: 500, cursor: 'pointer', borderBottom: `1px solid ${cp}18` }}>
-                {item}
-              </div>
-            ))}
-          </div>
-        )}
       </nav>
 
-      {/* ── HERO ────────────────────────────────────────────────────────────── */}
-      <section style={{ position: 'relative', minHeight: '100vh', display: 'flex', paddingTop: 68 }}>
-        {/* Photo gauche */}
-        <div style={{ flex: '1 1 50%', position: 'relative', minHeight: isMobile ? '40vh' : '100%', order: isMobile ? 2 : 1, background: '#f0e8e0' }}>
-          <p style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', fontSize: 13, fontFamily: 'Inter, sans-serif', letterSpacing: '0.2em', textTransform: 'uppercase', color: ct + '55', zIndex: 2, textAlign: 'center' }}>
-            {config.heroAnnonce}
-          </p>
-          <div style={{ position: 'absolute', bottom: isMobile ? 24 : '15%', left: isMobile ? 24 : 48, right: isMobile ? 24 : 48, zIndex: 3 }}>
-            <h1 style={{ fontFamily: police, fontSize: `clamp(36px, 6vw, 80px)`, fontWeight: 400, color: ct, lineHeight: 1, marginBottom: 16 }}>
-              {config.prenomMarie1} <span style={{ color: cp }}>♥</span> {config.prenomMarie2}
-            </h1>
-            <p style={{ fontSize: 14, fontFamily: 'Inter, sans-serif', color: ct + '88', letterSpacing: '0.03em' }}>
-              <span style={{ fontWeight: 600 }}>Date :</span> {config.heureMariage} · {dateFormatee}
-            </p>
-            <p style={{ fontSize: 14, fontFamily: 'Inter, sans-serif', color: ct + '88', marginTop: 4 }}>
-              <span style={{ fontWeight: 600 }}>Lieu :</span> {config.lieu}
-            </p>
-          </div>
-        </div>
-
-        {/* Photo droite */}
-        <div ref={heroRef} style={{ flex: '1 1 50%', backgroundImage: `url(${config.heroPhoto})`, backgroundSize: 'cover', backgroundPosition: 'center 50%', minHeight: isMobile ? '50vh' : '100%', order: isMobile ? 1 : 2, position: 'relative' }}>
-          <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to left, transparent 60%, rgba(253,248,244,0.2))' }} />
-          {/* Bouton play décoratif */}
-          <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', width: 64, height: 64, borderRadius: '50%', background: 'rgba(255,255,255,0.85)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: '0 4px 20px rgba(0,0,0,0.2)' }}
-            onClick={() => setRsvpOuvert(true)}>
-            <span style={{ fontSize: 22, marginLeft: 4 }}>▶</span>
-          </div>
-        </div>
-      </section>
-
-      {/* ── COMPTE À REBOURS ────────────────────────────────────────────────── */}
-      <section className="reveal" style={{ background: cf, padding: isMobile ? '48px 24px' : '64px', textAlign: 'center', borderTop: `1px solid ${cp}18` }}>
-        <p style={{ fontSize: 12, fontFamily: 'Inter, sans-serif', letterSpacing: '0.2em', textTransform: 'uppercase', color: ca, marginBottom: 24 }}>Le grand jour dans</p>
-        <CompteARebours dateMariage={config.dateMariage} couleur={cp} texte={ct} />
-        <button onClick={() => setRsvpOuvert(true)} style={{ marginTop: 32, background: cp, color: '#fff', border: 'none', borderRadius: 8, padding: '14px 36px', fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: 'Inter, sans-serif', letterSpacing: '0.04em' }}>
-          💌 {config.boutonRSVP}
-        </button>
-      </section>
-
-      {/* ── SECTION COUPLE ──────────────────────────────────────────────────── */}
-      <section id="le-couple" style={{ background: '#fff', padding: isMobile ? '64px 24px' : '96px 64px' }}>
-        <div style={{ maxWidth: 900, margin: '0 auto', textAlign: 'center' }}>
-          <p className="reveal" style={{ fontSize: 12, fontFamily: 'Inter, sans-serif', letterSpacing: '0.2em', textTransform: 'uppercase', color: ca, marginBottom: 14 }}>BONJOUR À TOUS !</p>
-          <h2 className="reveal delay-1" style={{ fontFamily: police, fontSize: `clamp(28px, 5vw, 52px)`, fontWeight: 400, color: ct, lineHeight: 1.3, marginBottom: 36 }}>
-            {config.coupleMessage}
-          </h2>
-
-          {/* 2 Photos côte à côte */}
-          <div className="reveal delay-2" style={{ display: 'flex', gap: 0, justifyContent: 'center', maxWidth: 720, margin: '0 auto 36px', position: 'relative' }}>
-            <div className="photo-hover" style={{ flex: 1, aspectRatio: '3/4', overflow: 'hidden', borderRadius: '4px 0 0 4px' }}>
-              <img src={config.photo1} alt={config.prenomMarie2} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top' }} onError={e => { (e.target as HTMLImageElement).style.background = '#e8ddd6'; }} />
-            </div>
-            {/* Médaillon anneaux */}
-            <div style={{ position: 'absolute', left: '50%', top: '55%', transform: 'translate(-50%, -50%)', zIndex: 5, background: cf, borderRadius: '50%', width: 64, height: 64, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 20px rgba(0,0,0,0.15)', border: `1px solid ${cp}22` }}>
-              <svg width="36" height="28" viewBox="0 0 40 32" fill="none">
-                <circle cx="13" cy="16" r="11" stroke={cp} strokeWidth="2" fill="none" />
-                <circle cx="27" cy="16" r="11" stroke={cp} strokeWidth="2" fill="none" />
-              </svg>
-            </div>
-            <div className="photo-hover" style={{ flex: 1, aspectRatio: '3/4', overflow: 'hidden', borderRadius: '0 4px 4px 0' }}>
-              <img src={config.photo2} alt={config.prenomMarie1} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top' }} onError={e => { (e.target as HTMLImageElement).style.background = '#e0d0c4'; }} />
-            </div>
-          </div>
-
-          <p className="reveal delay-3" style={{ fontFamily: policeCorps, fontStyle: 'italic', fontSize: `clamp(15px, 2vw, 18px)`, color: ct + '99', lineHeight: 1.7, maxWidth: 600, margin: '0 auto' }}>
-            {config.citation}
-          </p>
-        </div>
-      </section>
-
-      {/* ── NOTRE HISTOIRE (timeline) ────────────────────────────────────────── */}
-      <section id="l'histoire" style={{ background: cf, padding: isMobile ? '64px 24px' : '96px 64px' }}>
-        <div style={{ maxWidth: 1100, margin: '0 auto' }}>
-          <div style={{ textAlign: 'center', marginBottom: 64 }}>
-            <p className="reveal" style={{ fontSize: 12, fontFamily: 'Inter, sans-serif', letterSpacing: '0.2em', textTransform: 'uppercase', color: ca, marginBottom: 14 }}>NOTRE HISTOIRE</p>
-            <h2 className="reveal delay-1" style={{ fontFamily: police, fontSize: `clamp(28px, 5vw, 52px)`, fontWeight: 400, color: ct, lineHeight: 1.35, maxWidth: 600, margin: '0 auto' }}>
-              {config.histoireTitre}
-            </h2>
-          </div>
-
-          {/* Grille 2x2 ou 4 colonnes */}
-          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(4, 1fr)', gap: isMobile ? 20 : 1 }}>
-            {config.histoire.map((e, i) => (
-              <div key={i} className={`reveal delay-${i + 1}`}
-                style={{ background: '#fff', padding: isMobile ? '24px 18px' : '40px 32px', textAlign: 'center', borderRight: !isMobile && i < config.histoire.length - 1 ? `1px solid ${cp}18` : 'none' }}>
-                {e.date && <p style={{ fontSize: 11, fontFamily: 'Inter, sans-serif', letterSpacing: '0.15em', textTransform: 'uppercase', color: ca, marginBottom: 12 }}>{e.date}</p>}
-                <h3 style={{ fontFamily: police, fontSize: `clamp(18px, 2.5vw, 24px)`, fontWeight: 400, color: ct, marginBottom: 14 }}>{e.titre}</h3>
-                <p style={{ fontSize: 13, fontFamily: 'Inter, sans-serif', color: ct + '88', lineHeight: 1.7 }}>{e.description}</p>
-              </div>
+      {/* Menu (hors de la barre : sinon le flou de la barre le coupe) */}
+      {menuReplie && menuOuvert && (
+        <>
+          <div onClick={() => setMenuOuvert(false)} style={{ position: isPreview ? 'absolute' : 'fixed', inset: 0, background: 'rgba(0,0,0,.35)', zIndex: 200 }} />
+          <div role="dialog" aria-modal="true" aria-label="Menu" style={{ position: isPreview ? 'absolute' : 'fixed', top: 0, right: 0, bottom: isPreview ? undefined : 0, minHeight: isPreview ? 520 : undefined, width: 'min(280px, 85%)', background: cf, padding: '72px 24px 32px', display: 'flex', flexDirection: 'column', zIndex: 201, overflowY: 'auto' }}>
+            <button type="button" aria-label="Fermer le menu" onClick={() => setMenuOuvert(false)} style={{ position: 'absolute', top: 12, right: 12, width: 44, height: 44, background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: ct }}>✕</button>
+            {liens.map(l => (
+              <button key={l.id} type="button" onClick={() => aller(l.id)} style={{ background: 'none', border: 'none', borderBottom: `1px solid ${voile(cp, '18')}`, textAlign: 'left', padding: '14px 0', fontSize: 14, fontFamily: SANS, letterSpacing: '0.08em', textTransform: 'uppercase', fontWeight: 500, color: ct, cursor: 'pointer' }}>{l.nom}</button>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* ── CÉRÉMONIE ───────────────────────────────────────────────────────── */}
-      <section id="cérémonie" style={{ background: '#fff', padding: isMobile ? '64px 24px' : '96px 64px' }}>
-        <div style={{ maxWidth: 1200, margin: '0 auto' }}>
-          <h2 className="reveal" style={{ fontFamily: police, fontSize: `clamp(26px, 4.5vw, 48px)`, fontWeight: 400, color: ct, lineHeight: 1.3, marginBottom: 48, textAlign: 'center' }}>
-            {config.ceremonieTitre}
-          </h2>
-
-          <div className="reveal delay-1" style={{ display: 'flex', gap: 0, borderRadius: 16, overflow: 'hidden', boxShadow: '0 4px 32px rgba(0,0,0,0.08)', flexDirection: isMobile ? 'column' : 'row' }}>
-            {/* Panneau gauche */}
-            <div style={{ flex: '1 1 45%', background: cf, padding: isMobile ? '32px 24px' : '48px 40px', display: 'flex', flexDirection: 'column', justifyContent: 'center', position: 'relative' }}>
-              {/* Navigation flèches */}
-              <div style={{ display: 'flex', gap: 8, position: 'absolute', top: 20, right: 20 }}>
-                <button onClick={() => setEtapeCeremonie(p => (p - 1 + config.etapesCeremonie.length) % config.etapesCeremonie.length)}
-                  style={{ width: 36, height: 36, borderRadius: '50%', border: `1px solid ${cp}44`, background: '#fff', cursor: 'pointer', fontSize: 16, color: ct }}>‹</button>
-                <button onClick={() => setEtapeCeremonie(p => (p + 1) % config.etapesCeremonie.length)}
-                  style={{ width: 36, height: 36, borderRadius: '50%', border: `1px solid ${cp}44`, background: '#fff', cursor: 'pointer', fontSize: 16, color: ct }}>›</button>
-              </div>
-
-              {config.etapesCeremonie[etapeCeremonie] && (() => {
-                const e = config.etapesCeremonie[etapeCeremonie];
-                const date = new Date(config.dateMariage);
-                return (
-                  <div style={{ transition: 'all 0.3s ease' }}>
-                    <h3 style={{ fontFamily: police, fontSize: `clamp(22px, 3vw, 36px)`, fontWeight: 400, color: ct, marginBottom: 20, lineHeight: 1.3 }}>
-                      {e.titre}
-                    </h3>
-                    <p style={{ fontSize: 14, fontFamily: 'Inter, sans-serif', color: ct + '88', lineHeight: 1.8, marginBottom: 24 }}>{e.description}</p>
-                    <p style={{ fontSize: 13, fontFamily: 'Inter, sans-serif', fontWeight: 600, color: ct, marginBottom: 4 }}>
-                      Heure : <span style={{ color: cp }}>{e.heure}</span>
-                    </p>
-                    <p style={{ fontSize: 13, fontFamily: 'Inter, sans-serif', fontWeight: 600, color: ct }}>
-                      Lieu : <span style={{ color: cp }}>{e.lieu}</span>
-                    </p>
-                  </div>
-                );
-              })()}
-
-              {/* Dots */}
-              <div style={{ display: 'flex', gap: 8, marginTop: 28 }}>
-                {config.etapesCeremonie.map((_, i) => (
-                  <div key={i} onClick={() => setEtapeCeremonie(i)} style={{ width: i === etapeCeremonie ? 24 : 8, height: 8, borderRadius: 4, background: i === etapeCeremonie ? cp : `${cp}33`, cursor: 'pointer', transition: 'all 0.3s' }} />
-                ))}
-              </div>
-            </div>
-
-            {/* Photo droite */}
-            <div style={{ flex: '1 1 55%', position: 'relative', minHeight: isMobile ? 280 : 'auto', overflow: 'hidden' }}>
-              {/* Badge date */}
-              <div style={{ position: 'absolute', top: 20, left: 20, zIndex: 3, background: '#fff', padding: '12px 16px', textAlign: 'center', boxShadow: '0 4px 16px rgba(0,0,0,0.1)' }}>
-                <div style={{ fontSize: 28, fontWeight: 800, color: ct, lineHeight: 1, fontFamily: 'Inter, sans-serif' }}>{new Date(config.dateMariage).getDate()}</div>
-                <div style={{ fontSize: 11, fontFamily: 'Inter, sans-serif', letterSpacing: '0.1em', textTransform: 'uppercase', color: ct + '88' }}>{new Date(config.dateMariage).toLocaleDateString('fr-FR', { month: 'long' })}</div>
-              </div>
-              <img src={config.etapesCeremonie[etapeCeremonie]?.photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', minHeight: 360, transition: 'opacity 0.3s' }} onError={e => { (e.target as HTMLImageElement).style.background = '#e8ddd6'; }} />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── TÉMOINS / PROCHES ────────────────────────────────────────────────── */}
-      <section id="proches" style={{ background: cf, padding: isMobile ? '64px 24px' : '96px 64px' }}>
-        <div style={{ maxWidth: 1100, margin: '0 auto', textAlign: 'center' }}>
-          <p className="reveal" style={{ fontSize: 12, fontFamily: 'Inter, sans-serif', letterSpacing: '0.2em', textTransform: 'uppercase', color: ca, marginBottom: 14 }}>
-            {config.temoinsDescription}
-          </p>
-          <h2 className="reveal delay-1" style={{ fontFamily: police, fontSize: `clamp(26px, 4vw, 44px)`, fontWeight: 400, color: ct, lineHeight: 1.3, marginBottom: 56, maxWidth: 600, margin: '0 auto 56px' }}>
-            {config.temoinsTitre}
-          </h2>
-          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(4, 1fr)', gap: 20 }}>
-            {config.temoins.map((t, i) => (
-              <div key={i} className={`temoin-card reveal delay-${i + 1}`}
-                style={{ borderRadius: 8, overflow: 'hidden', boxShadow: '0 2px 16px rgba(0,0,0,0.06)', background: '#fff' }}>
-                <div style={{ aspectRatio: '3/4', overflow: 'hidden' }}>
-                  <img src={t.photo} alt={t.nom} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top' }} onError={e => { (e.target as HTMLImageElement).style.background = '#e8ddd6'; }} />
-                </div>
-                <div style={{ padding: '16px 12px', textAlign: 'center' }}>
-                  <h3 style={{ fontFamily: police, fontSize: 18, fontWeight: 400, color: ct, marginBottom: 4 }}>{t.nom}</h3>
-                  <p style={{ fontSize: 12, fontFamily: 'Inter, sans-serif', color: ct + '77' }}>{t.role}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── GALERIE ─────────────────────────────────────────────────────────── */}
-      <section id="galerie" style={{ background: '#fff', padding: isMobile ? '64px 24px' : '96px 64px' }}>
-        <div style={{ maxWidth: 1280, margin: '0 auto' }}>
-          <div className="reveal" style={{ textAlign: 'center', marginBottom: 48 }}>
-            <p style={{ fontSize: 12, fontFamily: 'Inter, sans-serif', letterSpacing: '0.2em', textTransform: 'uppercase', color: ca, marginBottom: 14 }}>GALERIE PHOTOS</p>
-            <h2 style={{ fontFamily: police, fontSize: `clamp(26px, 4vw, 44px)`, fontWeight: 400, color: ct, lineHeight: 1.35, maxWidth: 500, margin: '0 auto', whiteSpace: 'pre-line' }}>
-              {config.galerieTitre}
-            </h2>
-          </div>
-
-          {/* Mosaïque */}
-          <div className="reveal delay-1" style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gridAutoRows: '200px', gap: 4 }}>
-            {config.galeriePhotos.map((url, i) => {
-              const grand = i === 0 || i === 3; // photos grandes
-              return (
-                <div key={i} className="gallery-item"
-                  style={{ gridColumn: grand && !isMobile ? 'span 1' : undefined, gridRow: grand && !isMobile ? 'span 2' : undefined, background: '#e8ddd6' }}
-                  onClick={() => setLightboxIndex(i)}>
-                  <img src={url} alt="" onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }} />
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {lightboxIndex !== null && (
-        <Lightbox photos={config.galeriePhotos} index={lightboxIndex}
-          onClose={() => setLightboxIndex(null)}
-          onPrev={() => setLightboxIndex(p => (p! - 1 + config.galeriePhotos.length) % config.galeriePhotos.length)}
-          onNext={() => setLightboxIndex(p => (p! + 1) % config.galeriePhotos.length)}
-          cp={cp} />
+        </>
       )}
 
-      {/* ── FAQ / ÉTIQUETTE ─────────────────────────────────────────────────── */}
-      <section style={{ background: cf, padding: isMobile ? '64px 24px' : '96px 64px' }}>
-        <div style={{ maxWidth: 1200, margin: '0 auto', display: 'flex', gap: 64, alignItems: 'flex-start', flexWrap: 'wrap', flexDirection: isMobile ? 'column' : 'row' }}>
-          {/* Texte + accordéon */}
-          <div className="reveal" style={{ flex: '1 1 380px' }}>
-            <p style={{ fontSize: 12, fontFamily: 'Inter, sans-serif', letterSpacing: '0.2em', textTransform: 'uppercase', color: ca, marginBottom: 14 }}>ÉTIQUETTE</p>
-            <h2 style={{ fontFamily: police, fontSize: `clamp(24px, 3.5vw, 40px)`, fontWeight: 400, color: ct, lineHeight: 1.35, marginBottom: 32 }}>
-              {config.faqTitre}
-            </h2>
-            {config.faq.map((item, i) => (
-              <div key={i} style={{ borderBottom: `1px solid ${cp}22`, marginBottom: 0 }}>
-                <button onClick={() => setFaqOuverte(faqOuverte === i ? null : i)}
-                  style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '18px 0', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
-                  <span style={{ fontFamily: police, fontSize: 18, fontWeight: 400, color: faqOuverte === i ? cp : ct }}>{item.question}</span>
-                  <span style={{ fontSize: 18, color: cp, transition: 'transform 0.3s', transform: faqOuverte === i ? 'rotate(180deg)' : 'none', flexShrink: 0, marginLeft: 12 }}>⌄</span>
-                </button>
-                {faqOuverte === i && (
-                  <div style={{ paddingBottom: 20 }}>
-                    <p style={{ fontSize: 14, fontFamily: 'Inter, sans-serif', color: ct + '88', lineHeight: 1.8 }}>{item.reponse}</p>
+      {/* ── HERO ── */}
+      <header style={{ display: 'flex', flexDirection: isMobile ? 'column-reverse' : 'row', minHeight: isMobile || isPreview ? undefined : '100vh', paddingTop: isPreview ? 0 : 68 }}>
+        <div style={{ flex: isMobile ? undefined : '1 1 50%', minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 24, padding: isMobile ? '40px 18px' : '64px 48px', textAlign: isMobile ? 'center' : 'left' }}>
+          <p style={{ ...surtitre, marginBottom: 0 }}>{config.heroAnnonce}</p>
+          <h1 style={{ fontFamily: police, fontSize: Math.round(Math.max(38, Math.min(80, largeur * 0.065))), fontWeight: 400, lineHeight: 1.1 }}>
+            {config.prenomMarie1} <span style={{ color: cp }}>♥</span> {config.prenomMarie2}
+          </h1>
+          <div>
+            {quand && <p style={info}><strong>Date :</strong> {quand}</p>}
+            {config.lieu && <p style={info}><strong>Lieu :</strong> {config.lieu}</p>}
+          </div>
+        </div>
+        <div ref={heroRef} style={{ flex: isMobile ? undefined : '1 1 50%', height: isMobile ? 380 : undefined, minHeight: isPreview && !isMobile ? 520 : undefined, backgroundColor: '#f0e8e0', backgroundImage: fondImage(config.heroPhoto), backgroundSize: 'cover', backgroundPosition: 'center 50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <button type="button" aria-label={config.boutonRSVP} onClick={() => setRsvpOuvert(true)} style={{ width: 64, height: 64, borderRadius: '50%', border: 'none', background: 'rgba(255,255,255,0.88)', cursor: 'pointer', fontSize: 28, color: cp, boxShadow: '0 4px 20px rgba(0,0,0,0.2)' }}>♥</button>
+        </div>
+      </header>
+
+      {/* ── COMPTE À REBOURS ── */}
+      <section style={{ ...section(cf), textAlign: 'center', borderTop: `1px solid ${voile(cp, '18')}` }}>
+        {dateValide && (
+          <>
+            <p style={{ ...surtitre, marginBottom: 24 }}>Le grand jour dans</p>
+            <CompteARebours cible={date.getTime()} couleur={cp} texte={ct} />
+          </>
+        )}
+        <button type="button" onClick={() => setRsvpOuvert(true)} style={{ ...boutonPlein, marginTop: 32 }}>💌 {config.boutonRSVP}</button>
+      </section>
+
+      {/* ── LE COUPLE ── */}
+      <section id="vpm-couple" style={section('#fff')}>
+        <div style={{ maxWidth: 900, margin: '0 auto', textAlign: 'center', color: '#2c1810' }}>
+          <p className="vpm-reveal" style={surtitre}>BONJOUR À TOUS !</p>
+          <h2 className="vpm-reveal vpm-d1" style={{ ...titre(52), color: '#2c1810', marginBottom: 36 }}>{config.coupleMessage}</h2>
+          <div className="vpm-reveal vpm-d2" style={{ display: 'flex', justifyContent: 'center', maxWidth: 720, margin: '0 auto 36px', position: 'relative' }}>
+            {[{ src: config.photo1, nom: config.prenomMarie2 }, { src: config.photo2, nom: config.prenomMarie1 }].map((p, i) => (
+              <div key={i} className="vpm-zoom" style={{ flex: 1, minWidth: 0, aspectRatio: '3/4', overflow: 'hidden', background: i ? '#e0d0c4' : '#e8ddd6', borderRadius: i ? '0 4px 4px 0' : '4px 0 0 4px' }}>
+                {p.src && <img src={p.src} alt={p.nom} loading="lazy" onError={cacherSiCassee} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top' }} />}
+              </div>
+            ))}
+            <div style={{ position: 'absolute', left: '50%', top: '55%', transform: 'translate(-50%, -50%)', background: '#fff', borderRadius: '50%', width: 64, height: 64, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 20px rgba(0,0,0,0.15)' }}>
+              <Anneaux couleur={cp} largeur={36} />
+            </div>
+          </div>
+          <p className="vpm-reveal vpm-d3" style={{ fontStyle: 'italic', fontSize: 18, color: '#2c1810bb', lineHeight: 1.7, maxWidth: 600, margin: '0 auto' }}>{config.citation}</p>
+          {config.coupleDescription && <p className="vpm-reveal" style={{ fontSize: 14, fontFamily: SANS, color: '#2c1810aa', lineHeight: 1.7, maxWidth: 600, margin: '20px auto 0' }}>{config.coupleDescription}</p>}
+        </div>
+      </section>
+
+      {/* ── NOTRE HISTOIRE ── */}
+      {config.histoire.length > 0 && (
+        <section id="vpm-histoire" style={section(cf)}>
+          <div style={{ maxWidth: 1100, margin: '0 auto' }}>
+            <div style={{ textAlign: 'center', marginBottom: isMobile ? 36 : 64 }}>
+              <p className="vpm-reveal" style={surtitre}>NOTRE HISTOIRE</p>
+              <h2 className="vpm-reveal vpm-d1" style={{ ...titre(52), maxWidth: 600, margin: '0 auto' }}>{config.histoireTitre}</h2>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: colonnes(Math.min(4, config.histoire.length), 2, 1), gap: isMobile ? 14 : 2 }}>
+              {config.histoire.map((e, i) => (
+                <div key={i} className={`vpm-reveal vpm-d${i % 4}`} style={{ background: '#fff', color: '#2c1810', padding: isMobile ? '28px 20px' : '40px 28px', textAlign: 'center' }}>
+                  {e.date && <p style={{ ...surtitre, fontSize: 11, marginBottom: 12 }}>{e.date}</p>}
+                  <h3 style={{ fontFamily: police, fontSize: 24, fontWeight: 400, marginBottom: 14 }}>{e.titre}</h3>
+                  <p style={{ fontSize: 14, fontFamily: SANS, color: '#2c1810aa', lineHeight: 1.7 }}>{e.description}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ── CÉRÉMONIE ── */}
+      {etapes.length > 0 && (
+        <section id="vpm-ceremonie" style={section('#fff')}>
+          <div style={{ maxWidth: 1200, margin: '0 auto' }}>
+            <h2 className="vpm-reveal" style={{ ...titre(48), color: '#2c1810', marginBottom: isMobile ? 32 : 48, textAlign: 'center' }}>{config.ceremonieTitre}</h2>
+            <div className="vpm-reveal vpm-d1" style={{ display: 'flex', borderRadius: 16, overflow: 'hidden', boxShadow: '0 4px 32px rgba(0,0,0,0.08)', flexDirection: isMobile ? 'column' : 'row' }}>
+              <div style={{ flex: '1 1 45%', minWidth: 0, background: cf, padding: isMobile ? '24px 20px' : '48px 40px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                {etapes.length > 1 && (
+                  <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginBottom: 16 }}>
+                    <button type="button" aria-label="Étape précédente" onClick={() => setEtape((iEtape - 1 + etapes.length) % etapes.length)} style={fleche}>‹</button>
+                    <button type="button" aria-label="Étape suivante" onClick={() => setEtape((iEtape + 1) % etapes.length)} style={fleche}>›</button>
+                  </div>
+                )}
+                <h3 style={{ ...titre(36), marginBottom: 20 }}>{etapes[iEtape].titre}</h3>
+                <p style={{ fontSize: 14, fontFamily: SANS, color: doux, lineHeight: 1.8, marginBottom: 24 }}>{etapes[iEtape].description}</p>
+                {etapes[iEtape].heure && <p style={info}><strong>Heure :</strong> <span style={{ color: cp }}>{etapes[iEtape].heure}</span></p>}
+                {etapes[iEtape].lieu && <p style={info}><strong>Lieu :</strong> <span style={{ color: cp }}>{etapes[iEtape].lieu}</span></p>}
+                {etapes.length > 1 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', marginTop: 20 }}>
+                    {etapes.map((e, i) => (
+                      <button key={i} type="button" aria-label={`Étape ${i + 1} : ${e.titre}`} onClick={() => setEtape(i)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '10px 4px' }}>
+                        <span style={{ display: 'block', width: i === iEtape ? 24 : 8, height: 8, borderRadius: 4, background: i === iEtape ? cp : voile(cp, '44'), transition: 'all .3s' }} />
+                      </button>
+                    ))}
                   </div>
                 )}
               </div>
-            ))}
+              <div style={{ flex: isMobile ? undefined : '1 1 55%', position: 'relative', height: isMobile ? 260 : undefined, minHeight: isMobile ? undefined : 420, background: '#e8ddd6' }}>
+                {dateValide && (
+                  <div style={{ position: 'absolute', top: 16, left: 16, zIndex: 1, background: '#fff', color: '#2c1810', padding: '12px 16px', textAlign: 'center', boxShadow: '0 4px 16px rgba(0,0,0,0.1)' }}>
+                    <div style={{ fontSize: 28, fontWeight: 800, lineHeight: 1, fontFamily: SANS }}>{date.getDate()}</div>
+                    <div style={{ fontSize: 11, fontFamily: SANS, letterSpacing: '0.1em', textTransform: 'uppercase' }}>{date.toLocaleDateString('fr-CA', { month: 'long' })}</div>
+                  </div>
+                )}
+                {etapes[iEtape].photo && <img key={etapes[iEtape].photo} src={etapes[iEtape].photo} alt="" onError={cacherSiCassee} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
+              </div>
+            </div>
           </div>
+        </section>
+      )}
 
-          {/* Photo */}
-          <div className="reveal delay-2" style={{ flex: '1 1 380px', borderRadius: 12, overflow: 'hidden', aspectRatio: '4/5' }}>
-            <img src={config.faqPhoto} alt="étiquette" style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={e => { (e.target as HTMLImageElement).style.background = '#e8ddd6'; }} />
+      {/* ── PROCHES ── */}
+      {config.temoins.length > 0 && (
+        <section id="vpm-proches" style={section(cf)}>
+          <div style={{ maxWidth: 1100, margin: '0 auto', textAlign: 'center' }}>
+            <p className="vpm-reveal" style={surtitre}>{config.temoinsDescription}</p>
+            <h2 className="vpm-reveal vpm-d1" style={{ ...titre(44), maxWidth: 600, margin: `0 auto ${isMobile ? 32 : 56}px` }}>{config.temoinsTitre}</h2>
+            <div style={{ display: 'grid', gridTemplateColumns: colonnes(Math.min(4, Math.max(2, config.temoins.length)), 3, 2), gap: isMobile ? 12 : 20 }}>
+              {config.temoins.map((t, i) => (
+                <div key={i} className={`vpm-reveal vpm-d${i % 4} vpm-zoom`} style={{ borderRadius: 8, overflow: 'hidden', boxShadow: '0 2px 16px rgba(0,0,0,0.06)', background: '#fff', color: '#2c1810' }}>
+                  <div style={{ aspectRatio: '3/4', overflow: 'hidden', background: '#e8ddd6' }}>
+                    {t.photo && <img src={t.photo} alt={t.nom} loading="lazy" onError={cacherSiCassee} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top' }} />}
+                  </div>
+                  <div style={{ padding: '14px 8px' }}>
+                    <h3 style={{ fontFamily: police, fontSize: 18, fontWeight: 400, marginBottom: 4 }}>{t.nom}</h3>
+                    <p style={{ fontSize: 12, fontFamily: SANS, color: '#2c181099' }}>{t.role}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
+        </section>
+      )}
+
+      {/* ── GALERIE ── */}
+      {photos.length > 0 && (
+        <section id="vpm-galerie" style={section('#fff')}>
+          <div style={{ maxWidth: 1280, margin: '0 auto' }}>
+            <div className="vpm-reveal" style={{ textAlign: 'center', marginBottom: isMobile ? 28 : 48 }}>
+              <p style={surtitre}>GALERIE PHOTOS</p>
+              <h2 style={{ ...titre(44), color: '#2c1810', maxWidth: 560, margin: '0 auto', whiteSpace: 'pre-line' }}>{config.galerieTitre}</h2>
+            </div>
+            <div className="vpm-reveal vpm-d1" style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, minmax(0, 1fr))' : 'repeat(4, minmax(0, 1fr))', gridAutoRows: isMobile ? 150 : 200, gridAutoFlow: 'dense', gap: 4 }}>
+              {photos.map((url, i) => (
+                <button key={i} type="button" className="vpm-zoom" aria-label={`Agrandir la photo ${i + 1}`} onClick={() => setPhoto(i)}
+                  style={{ border: 'none', cursor: 'pointer', overflow: 'hidden', background: '#e8ddd6', gridRow: !isMobile && (i === 0 || i === 3) ? 'span 2' : undefined }}>
+                  <img src={url} alt="" loading="lazy" onError={cacherSiCassee} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ── ÉTIQUETTE ── */}
+      {config.faq.length > 0 && (
+        <section style={section(cf)}>
+          <div style={{ maxWidth: 1200, margin: '0 auto', display: 'flex', gap: isMobile ? 32 : 64, alignItems: isMobile ? 'stretch' : 'flex-start', flexDirection: isMobile ? 'column' : 'row' }}>
+            <div className="vpm-reveal" style={{ flex: '1 1 0', minWidth: 0 }}>
+              <p style={surtitre}>ÉTIQUETTE</p>
+              <h2 style={{ ...titre(40), marginBottom: 24 }}>{config.faqTitre}</h2>
+              {config.faq.map((item, i) => (
+                <div key={i} style={{ borderBottom: `1px solid ${voile(cp, '22')}` }}>
+                  <button type="button" aria-expanded={faqOuverte === i} onClick={() => setFaqOuverte(faqOuverte === i ? null : i)}
+                    style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '18px 0', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
+                    <span style={{ fontFamily: police, fontSize: 19, color: faqOuverte === i ? cp : ct, minWidth: 0 }}>{item.question}</span>
+                    <span style={{ fontSize: 18, color: cp, transition: 'transform .3s', transform: faqOuverte === i ? 'rotate(180deg)' : 'none', flexShrink: 0 }}>⌄</span>
+                  </button>
+                  {faqOuverte === i && <p style={{ fontSize: 14, fontFamily: SANS, color: doux, lineHeight: 1.8, paddingBottom: 20, whiteSpace: 'pre-line' }}>{item.reponse}</p>}
+                </div>
+              ))}
+            </div>
+            {config.faqPhoto && (
+              <div className="vpm-reveal vpm-d2" style={{ flex: isMobile ? undefined : '1 1 0', borderRadius: 12, overflow: 'hidden', aspectRatio: '4/5', background: '#e8ddd6' }}>
+                <img src={config.faqPhoto} alt="" loading="lazy" onError={cacherSiCassee} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* ── RÉSERVATION ET ABONNEMENT (add-ons) ── */}
+      <AddonsReservationVitrine siteId={siteId} reservationActive={reservationActive} abonnementActif={abonnementActif}
+        idReservation="vpm-reserver" idAbonnement="vpm-abonnements" theme={themeAddon} />
+
+      {/* ── CONTACT (add-on) ── */}
+      <section id="vpm-contact" style={section('#fff')}>
+        <div style={{ maxWidth: 640, margin: '0 auto' }}>
+          <h2 style={{ ...titre(40), color: '#2c1810', textAlign: 'center', marginBottom: 12 }}>{config.contactTitre}</h2>
+          <p style={{ fontSize: 15, fontFamily: SANS, color: '#2c1810aa', lineHeight: 1.7, textAlign: 'center', marginBottom: 28 }}>{config.contactTexte}</p>
+          <AddonContactVitrine
+            isMobile={isMobile}
+            theme={{ primary: cp, bg: '#ffffff', text: '#2c1810', textDim: '#6e5a50', border: '#e8dccf', fontTitre: police, fontTexte: SANS }}
+            data={{
+              titre: 'Votre message',
+              champs: [
+                { id: 'nom', type: 'text', label: 'Nom', requis: true },
+                { id: 'email', type: 'email', label: 'Courriel', requis: true },
+                { id: 'telephone', type: 'tel', label: 'Téléphone', largeurPleine: true },
+                { id: 'message', type: 'textarea', label: 'Message', requis: true, largeurPleine: true },
+              ],
+              boutonTexte: 'Envoyer',
+              messageSuccesTitre: 'Message envoyé',
+              messageSuccesTexte: 'Merci ! Nous vous répondons dès que possible.',
+              endpoint: '/api/vitrines-contact',
+              vendeurId: vendeurId || 0,
+              templateId: 'vitrine-pro-mariage',
+            }}
+          />
         </div>
       </section>
 
-      {/* ── FOOTER ──────────────────────────────────────────────────────────── */}
-      <footer style={{ background: '#fff', padding: isMobile ? '64px 24px' : '80px 64px', borderTop: `1px solid ${cp}22`, textAlign: 'center' }}>
-        <p style={{ fontSize: 12, fontFamily: 'Inter, sans-serif', letterSpacing: '0.2em', textTransform: 'uppercase', color: ca, marginBottom: 16 }}>NOUS NOUS MARIONS !</p>
-        <h2 style={{ fontFamily: police, fontSize: `clamp(36px, 6vw, 72px)`, fontWeight: 400, color: ct, marginBottom: 20 }}>
-          {config.prenomMarie1} <span style={{ color: cp }}>♥</span> {config.prenomMarie2}
-        </h2>
-        <p style={{ fontSize: 14, fontFamily: 'Inter, sans-serif', color: ct + '88' }}>
-          <span style={{ fontWeight: 600 }}>Date :</span> {config.heureMariage} · {dateFormatee}
-        </p>
-        <p style={{ fontSize: 14, fontFamily: 'Inter, sans-serif', color: ct + '88', marginTop: 6 }}>
-          <span style={{ fontWeight: 600 }}>Lieu :</span> {config.lieu}
-        </p>
-        {config.telephone && <p style={{ fontSize: 14, fontFamily: 'Inter, sans-serif', color: ct + '88', marginTop: 6 }}><span style={{ fontWeight: 600 }}>Téléphone :</span> {config.telephone}</p>}
-        <div style={{ height: 1, background: `${cp}22`, maxWidth: 400, margin: '32px auto' }} />
-        <p style={{ fontSize: 12, fontFamily: 'Inter, sans-serif', color: ct + '55' }}>{config.copyright}</p>
-        <p style={{ fontSize: 11, fontFamily: 'Inter, sans-serif', color: ct + '33', marginTop: 8 }}>Propulsé par <span style={{ color: ca }}>e-Vend Studio</span></p>
+      {pubActive && !!vendeurId && (
+        <AddonPubSponsor theme={themeAddon}
+          data={{ siteId: vendeurId, gestionnaireId: vendeurId, pubActive, categorieSite: 'general', titreLabel: 'Nos partenaires' }} />
+      )}
+
+      {/* ── FOOTER ── */}
+      <footer style={{ padding: isMobile ? '56px 18px 28px' : '80px 48px 32px', borderTop: `1px solid ${voile(cp, '22')}`, textAlign: 'center' }}>
+        <p style={surtitre}>{config.heroAnnonce}</p>
+        <h2 style={{ ...titre(72), marginBottom: 20 }}>{config.prenomMarie1} <span style={{ color: cp }}>♥</span> {config.prenomMarie2}</h2>
+        {quand && <p style={info}><strong>Date :</strong> {quand}</p>}
+        {config.lieu && <p style={info}><strong>Lieu :</strong> {config.lieu}</p>}
+        {config.adresse && <p style={info}><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(config.adresse)}`} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>{config.adresse}</a></p>}
+        {config.telephone && <p style={info}><strong>Téléphone :</strong> <a href={`tel:${config.telephone.replace(/[^0-9+]/g, '')}`} style={{ color: 'inherit', textDecoration: 'none' }}>{config.telephone}</a></p>}
+        {!!vendeurId && (
+          <div style={{ maxWidth: 900, margin: '32px auto 0', textAlign: 'left' }}>
+            <BoutiqueInfolettre gestionnaireId={vendeurId} couleur={cp}
+              theme={{ titre: ct, doux, bord: voile(cp, '33'), champFond: '#ffffff', champBord: voile(cp, '88'), champTexte: '#2c1810', boutonTexte: texteSur(cp) }} />
+          </div>
+        )}
+        <div style={{ height: 1, background: voile(cp, '22'), maxWidth: 400, margin: '32px auto 20px' }} />
+        <p style={{ fontSize: 12, fontFamily: SANS, color: voile(ct, '99') }}>{config.copyright}</p>
+        {!cacherBadge && <p style={{ fontSize: 11, fontFamily: SANS, color: voile(ct, '99'), marginTop: 8 }}>Propulsé par <strong>e-Vend Studio</strong></p>}
       </footer>
 
-      {/* ── MODAL RSVP ──────────────────────────────────────────────────────── */}
-      {rsvpOuvert && <ModalRSVP config={config} onClose={() => setRsvpOuvert(false)} cp={cp} ct={ct} cf={cf} />}
+      {rsvpOuvert && <ModalRSVP config={config} vendeurId={vendeurId} onClose={() => setRsvpOuvert(false)} />}
+      {photo !== null && photos[photo] && <Lightbox photos={photos} index={photo} onClose={() => setPhoto(null)} onAller={allerPhoto} />}
     </div>
   );
 }

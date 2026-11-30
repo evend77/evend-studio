@@ -66,7 +66,7 @@ export default function AddonContactVitrine({ theme, data, isMobile = false }: P
   const [loading, setLoading] = useState(false);
   const [erreur, setErreur] = useState('');
   const [honeypot, setHoneypot] = useState('');
-  const [formStartTime] = useState(() => Date.now());
+  const [debut] = useState(() => performance.now()); // durée mesurée sur place : l'heure de l'appareil ne compte pas
 
   const cp       = theme.primary;
   const textDim  = theme.textDim  || `${theme.text}99`;
@@ -100,7 +100,7 @@ export default function AddonContactVitrine({ theme, data, isMobile = false }: P
         message: form.message || '',
         champs_extra: champsExtra,
         honeypot,
-        form_start_time: formStartTime,
+        duree_ms: Math.round(performance.now() - debut),
       };
 
       const res = await fetch(data.endpoint, {

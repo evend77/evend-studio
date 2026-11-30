@@ -68,7 +68,7 @@ import TemplateBoutiqueArcade from '../templates/TemplateBoutiqueArcade';
 import TemplateBoutiqueVapeur from '../templates/TemplateBoutiqueVapeur';
 import TemplateAgricole               from '../templates/TemplateAgricole';
 import TemplateVitrineProSante        from '../templates/TemplateVitrineProSante';
-import TemplateVitrineProMariage      from '../templates/TemplateVitrineProMariage';
+import TemplateVitrineProMariage, { lireConfigProMariage } from '../templates/TemplateVitrineProMariage';
 import TemplateVitrineProBeaute, { lireConfigProBeaute } from '../templates/TemplateVitrineProBeaute';
 import TemplateVitrineProTech, { lireConfigProTech } from '../templates/TemplateVitrineProTech';
 import TemplateVitrineProEntrepreneur, { lireConfigProEntrepreneur } from '../templates/TemplateVitrineProEntrepreneur';
@@ -2154,7 +2154,7 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
     if (templateId === 'cours-coach')              return <TemplateCoachVie config={config} />;
     if (templateId === 'agricole')                 return <TemplateAgricole config={config} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
     if (templateId === 'vitrine-pro-sante')        return <TemplateVitrineProSante config={config} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
-    if (templateId === 'vitrine-pro-mariage')      return <TemplateVitrineProMariage config={config} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
+    if (templateId === 'vitrine-pro-mariage')      return <TemplateVitrineProMariage config={lireConfigProMariage(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-pro-beaute')       return <TemplateVitrineProBeaute config={lireConfigProBeaute(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-pro-tech')         return <TemplateVitrineProTech config={lireConfigProTech(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-pro-entrepreneur') return <TemplateVitrineProEntrepreneur config={lireConfigProEntrepreneur(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;

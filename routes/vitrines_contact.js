@@ -86,11 +86,16 @@ router.post('/', h(async (req, res) => {
 
   // Robots : on répond « envoyé » sans rien enregistrer
   if (b.honeypot !== undefined && b.honeypot !== null && String(b.honeypot).trim() !== '') return ok();
-  if (b.form_start_time !== undefined && b.form_start_time !== null && b.form_start_time !== '') {
-    const debut = Number(b.form_start_time);
-    if (!Number.isFinite(debut)) return refus(400, 'Formulaire invalide.');
-    if (Date.now() - debut < DELAI_MIN) return ok();
-    if (Date.now() - debut > DELAI_MAX) return refus(400, 'Formulaire expiré. Rafraîchissez la page et réessayez.');
+  // Temps passé sur le formulaire. « duree_ms » est mesurée par le navigateur lui-même : une horloge
+  // mal réglée n'a aucun effet. « form_start_time » ne sert plus qu'aux pages encore en cache.
+  const fourni = (v) => v !== undefined && v !== null && v !== '';
+  let duree = null;
+  if (fourni(b.duree_ms)) duree = Number(b.duree_ms);
+  else if (fourni(b.form_start_time)) duree = Date.now() - Number(b.form_start_time);
+  if (duree !== null) {
+    if (!Number.isFinite(duree)) return refus(400, 'Formulaire invalide.');
+    if (duree < DELAI_MIN) return ok();
+    if (duree > DELAI_MAX) return refus(400, 'Formulaire expiré. Rafraîchissez la page et réessayez.');
   }
   if (limiteAtteinte('ip:' + ip, MAX_PAR_IP)) return refus(429, 'Trop de messages. Réessayez plus tard.');
 
