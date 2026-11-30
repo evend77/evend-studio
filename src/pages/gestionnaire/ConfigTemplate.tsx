@@ -29,7 +29,7 @@ import ConfigTemplateEcoleCuisine       from '../studio/ConfigTemplateEcoleCuisi
 import ConfigTemplateStudioYoga         from './ConfigTemplateStudioYoga';
 import ConfigTemplateEquitation         from '../studio/ConfigTemplateEquitation';
 import ConfigTemplateEcolePeinture      from '../studio/ConfigTemplateEcolePeinture';
-import ConfigTemplateEcoleDanse         from '../studio/ConfigTemplateEcoleDanse';
+import ConfigTemplateEcoleDanse         from './ConfigTemplateEcoleDanse';
 import ConfigTemplateFoodTruck          from './ConfigTemplateFoodTruck';
 import ConfigTemplateBoulangerie        from './ConfigTemplateBoulangerie';
 import ConfigTemplateCoachVie          from './ConfigTemplateCoachVie';
