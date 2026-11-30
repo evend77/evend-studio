@@ -1,11 +1,16 @@
 // src/templates/TemplateLangues.tsx
-import { useContactStudio, HoneypotField } from '../hooks/useContactStudio';
-import { useIsMobile } from '../hooks/useIsMobile';
-// e-Vend Studio — Template Cours de Langues
+// e-Vend Studio — Template Cours de Langues (cours-langues)
 // Style : fond blanc/crème, accents violet #4F46E5 et orange #F97316
 // Sections ON/OFF + réordonnables — Gratuit — Catégorie : cours & formation
+// Contenu enregistré dans config.ecoleLangues du site (les anciens réglages « à plat » sont encore lus).
+// Add-ons : Réservation, Abonnement, Contact → messagerie, Infolettre, Pub sponsor, « Cacher Propulsé par ».
 
 import React, { useState, useEffect, useRef } from 'react';
+import AddonContactVitrine, { ChampFormulaire } from '../addons/contact/AddonContactVitrine';
+import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
+import AddonsReservationVitrine, { PropsReservationVitrine } from '../addons/vitrine/AddonsReservationVitrine';
+import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
+import { completer, lienWeb, useCacherBadge, useLargeur, voile } from './communVitrine';
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
 
@@ -95,7 +100,7 @@ export interface ConfigLangues {
   couleurTexte: string;         // #1A1A2E
   
   // Stats
-  stats: { valeur: number; label: string; icone: string }[];
+  stats: { valeur: number; label: string; icone: string; suffixe: string }[];
   
   // Langues enseignées
   langues: Langue[];
@@ -124,7 +129,6 @@ export interface ConfigLangues {
   telephone: string;
   email: string;
   horaires: string[];
-  coordGoogleMaps: string;
   reseaux: { facebook?: string; twitter?: string; youtube?: string; instagram?: string; linkedin?: string };
   
   // Footer
@@ -137,9 +141,70 @@ export interface ConfigLangues {
   // Sections
   sections: SectionConfig[];
   vendeurId?: number;
+  // Autres couleurs
+  couleurBlanc: string;
+  couleurTexteClair: string;
+  couleurVoile: string;
+  couleurBordure: string;
+  couleurChamp: string;
+  couleurPied: string;
+  couleurTextePied: string;
+  couleurChiffres: string;
+  couleurLibelles: string;
+  // Textes
+  navAccueil: string;
+  navFormules: string;
+  navProfs: string;
+  navBlog: string;
+  navContact: string;
+  navEssai: string;
+  navReserver: string;
+  navAbonnements: string;
+  boutonHeroTexte: string;
+  boutonContactTexte: string;
+  languesSurtitre: string;
+  languesTitre: string;
+  formulesSurtitre: string;
+  formulesTitre: string;
+  inscrireTexte: string;
+  essaiTexte: string;
+  profsSurtitre: string;
+  profsTitre: string;
+  profsTexte: string;
+  pourquoiSurtitre: string;
+  pourquoiTitre: string;
+  evenSurtitre: string;
+  evenTitre: string;
+  rsvpTexte: string;
+  blogSurtitre: string;
+  blogTitre: string;
+  blogBouton: string;
+  faqSurtitre: string;
+  faqTitre: string;
+  newsletterSousTexte: string;
+  contactSurtitre: string;
+  contactTitre: string;
+  coordTitre: string;
+  horairesTitre: string;
+  champNom: string;
+  champEmail: string;
+  champTelephone: string;
+  champMessage: string;
+  choixLabel: string;
+  essaiChoix: string;
+  formulaireBouton: string;
+  succesTitre: string;
+  succesTexte: string;
+  piedNavTitre: string;
+  piedAccueil: string;
+  piedFormules: string;
+  piedProfs: string;
+  piedBlog: string;
+  piedContact: string;
+  piedContactTitre: string;
+  piedSuivezTitre: string;
+  piedBouton: string;
 }
-
-// ─── CONFIG PAR DÉFAUT ───────────────────────────────────────────────────────
 
 export const CONFIG_LANGUES_DEFAUT: ConfigLangues = {
   nomEcole: 'LinguaMaster',
@@ -158,10 +223,10 @@ export const CONFIG_LANGUES_DEFAUT: ConfigLangues = {
   couleurTexte: '#1A1A2E',
   
   stats: [
-    { valeur: 15280, label: 'Étudiants formés', icone: '👨‍🎓' },
-    { valeur: 45, label: 'Professeurs experts', icone: '👩‍🏫' },
-    { valeur: 12, label: 'Langues enseignées', icone: '🌍' },
-    { valeur: 98, label: 'Taux de satisfaction', icone: '⭐' },
+    { valeur: 15280, label: 'Étudiants formés', icone: '👨‍🎓', suffixe: '+' },
+    { valeur: 45, label: 'Professeurs experts', icone: '👩‍🏫', suffixe: '+' },
+    { valeur: 8, label: 'Langues enseignées', icone: '🌍', suffixe: '' },
+    { valeur: 98, label: 'Taux de satisfaction', icone: '⭐', suffixe: ' %' },
   ],
   
   langues: [
@@ -292,7 +357,7 @@ export const CONFIG_LANGUES_DEFAUT: ConfigLangues = {
   evenements: [
     {
       titre: 'Webinaire : Maîtriser la prononciation anglaise',
-      date: '2026-07-15T18:00:00',
+      date: '2027-07-15T18:00:00',
       langue: 'Anglais',
       type: 'webinaire',
       lienRSVP: '#',
@@ -300,7 +365,7 @@ export const CONFIG_LANGUES_DEFAUT: ConfigLangues = {
     },
     {
       titre: 'Atelier : Conversation en espagnol (niveau intermédiaire)',
-      date: '2026-07-20T14:00:00',
+      date: '2027-07-20T14:00:00',
       langue: 'Espagnol',
       type: 'atelier',
       lienRSVP: '#',
@@ -308,7 +373,7 @@ export const CONFIG_LANGUES_DEFAUT: ConfigLangues = {
     },
     {
       titre: 'Meetup : Cercle de lecture chinois',
-      date: '2026-07-25T10:00:00',
+      date: '2027-07-25T10:00:00',
       langue: 'Chinois',
       type: 'meetup',
       lienRSVP: '#',
@@ -371,7 +436,6 @@ export const CONFIG_LANGUES_DEFAUT: ConfigLangues = {
   telephone: '(514) 555-0123',
   email: 'bonjour@linguamaster.ca',
   horaires: ['Lun – Ven : 9h – 21h', 'Samedi : 10h – 16h', 'Dimanche : Fermé'],
-  coordGoogleMaps: 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2796.7!2d-73.5698!3d45.4994!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2zNDXCsDI5JzU3LjkiTiA3M8KwMzQnMTEuMyJX!5e0!3m2!1sfr!2sca!4v1',
   reseaux: { facebook: '#', twitter: '#', instagram: '#', linkedin: '#', youtube: '#' },
   
   descFooter: 'LinguaMaster - Votre partenaire pour maîtriser les langues du monde. Méthode immersive, professeurs natifs, résultats garantis.',
@@ -391,15 +455,139 @@ export const CONFIG_LANGUES_DEFAUT: ConfigLangues = {
     { id: 'newsletter',  actif: true,  ordre: 9, label: 'Newsletter' },
     { id: 'contact',     actif: true,  ordre: 10, label: 'Contact & Carte' },
   ],
+
+  // Autres couleurs
+  couleurBlanc: '#ffffff',
+  couleurTexteClair: '#ffffff',
+  couleurVoile: '#000000',
+  couleurBordure: '#f0f0f0',
+  couleurChamp: '#e5e7eb',
+  couleurPied: '#111111',
+  couleurTextePied: '#ffffff',
+  couleurChiffres: '#ffffff',
+  couleurLibelles: '#ffffff',
+
+  // Textes
+  navAccueil: 'ACCUEIL',
+  navFormules: 'FORMULES',
+  navProfs: 'PROFESSEURS',
+  navBlog: 'BLOG',
+  navContact: 'CONTACT',
+  navEssai: 'ESSAI GRATUIT',
+  navReserver: 'RÉSERVER',
+  navAbonnements: 'ABONNEMENTS',
+  boutonHeroTexte: 'COURS GRATUIT',
+  boutonContactTexte: 'NOUS CONTACTER',
+  languesSurtitre: 'NOS LANGUES',
+  languesTitre: 'Apprenez la langue de votre choix',
+  formulesSurtitre: 'NOS FORMULES',
+  formulesTitre: 'Choisissez votre méthode',
+  inscrireTexte: 'Je m\'inscris',
+  essaiTexte: 'Cours d\'essai gratuit de 30 min →',
+  profsSurtitre: 'NOTRE ÉQUIPE',
+  profsTitre: 'Des professeurs passionnés',
+  profsTexte: 'Tous natifs, certifiés et expérimentés pour vous guider vers la fluidité.',
+  pourquoiSurtitre: 'NOS ATOUTS',
+  pourquoiTitre: 'Pourquoi nous choisir ?',
+  evenSurtitre: 'À VENIR',
+  evenTitre: 'Événements gratuits',
+  rsvpTexte: 'S\'inscrire gratuitement',
+  blogSurtitre: 'BLOG & ACTUALITÉS',
+  blogTitre: 'Conseils pour progresser',
+  blogBouton: 'Voir tous les articles →',
+  faqSurtitre: 'QUESTIONS FRÉQUENTES',
+  faqTitre: 'Vous avez des questions ?',
+  newsletterSousTexte: 'Recevez nos astuces hebdomadaires et restez informé de nos événements gratuits.',
+  contactSurtitre: 'CONTACTEZ-NOUS',
+  contactTitre: 'Une question ? On vous répond',
+  coordTitre: '📍 Nos coordonnées',
+  horairesTitre: '🕒 Horaires d\'ouverture',
+  champNom: 'Votre nom',
+  champEmail: 'Votre email',
+  champTelephone: 'Téléphone',
+  champMessage: 'Votre message',
+  choixLabel: 'Je suis intéressé par',
+  essaiChoix: 'Cours d\'essai gratuit',
+  formulaireBouton: 'ENVOYER LE MESSAGE',
+  succesTitre: 'Message envoyé !',
+  succesTexte: 'Nous vous répondrons sous 24h.',
+  piedNavTitre: 'NAVIGATION',
+  piedAccueil: 'Accueil',
+  piedFormules: 'Formules',
+  piedProfs: 'Professeurs',
+  piedBlog: 'Blog',
+  piedContact: 'Contact',
+  piedContactTitre: 'CONTACT',
+  piedSuivezTitre: 'SUIVEZ-NOUS',
+  piedBouton: 'Essai gratuit',
 };
+
+// ─── LECTURE DES RÉGLAGES ─────────────────────────────────────────────────────
+
+const chaine = (v: any) => (typeof v === 'string' ? v : '');
+const objets = (l: any[]) => l.filter(x => x && typeof x === 'object');
+const chaines = (l: any): string[] => (Array.isArray(l) ? l.filter(x => typeof x === 'string') : []);
+const couleurOu = (v: any, def: string) => (/^#[0-9a-fA-F]{6}$/.test(chaine(v)) ? v : def);
+const actif = (x: any) => x.actif !== false;
+
+export const COULEURS_LANGUES = ['couleurPrimaire', 'couleurSecondaire', 'couleurFond', 'couleurTexte', 'couleurBlanc', 'couleurTexteClair', 'couleurVoile', 'couleurBordure', 'couleurChamp', 'couleurPied', 'couleurTextePied', 'couleurChiffres', 'couleurLibelles'] as const;
+
+export function completerLangues(c: any): ConfigLangues {
+  const d = CONFIG_LANGUES_DEFAUT;
+  const r = completer(d, c);
+  const gardees = objets(r.sections).filter(s => d.sections.some(k => k.id === s.id));
+  const couleurs = Object.fromEntries(COULEURS_LANGUES.map(k => [k, couleurOu(r[k], d[k])])) as Pick<ConfigLangues, typeof COULEURS_LANGUES[number]>;
+  const p = couleurs.couleurPrimaire;
+  return {
+    ...r,
+    ...couleurs,
+    heroType: r.heroType === 'photo' ? 'photo' : 'video',
+    sections: [
+      ...gardees.map((s: any) => ({ id: s.id, actif: actif(s), ordre: Number(s.ordre) || 0, label: d.sections.find(k => k.id === s.id)!.label })),
+      ...d.sections.filter(k => !gardees.some((s: any) => s.id === k.id)),
+    ],
+    stats: objets(r.stats).map(s => ({ valeur: Number(s.valeur) || 0, label: chaine(s.label), icone: chaine(s.icone), suffixe: typeof s.suffixe === 'string' ? s.suffixe : '+' })),
+    langues: objets(r.langues).map(l => ({ nom: chaine(l.nom), icone: chaine(l.icone), couleur: couleurOu(l.couleur, p), actif: actif(l) })),
+    formules: objets(r.formules).map(f => ({ titre: chaine(f.titre), description: chaine(f.description), prix: chaine(f.prix), icone: chaine(f.icone), couleur: couleurOu(f.couleur, p), caracteristiques: chaines(f.caracteristiques), actif: actif(f) })),
+    professeurs: objets(r.professeurs).map(x => ({ nom: chaine(x.nom), prenom: chaine(x.prenom), langue: chaine(x.langue), bio: chaine(x.bio), photo: chaine(x.photo), diplome: chaine(x.diplome), actif: actif(x) })),
+    pourquoiItems: objets(r.pourquoiItems).map(x => ({ titre: chaine(x.titre), description: chaine(x.description), icone: chaine(x.icone), couleur: couleurOu(x.couleur, p), actif: actif(x) })),
+    evenements: objets(r.evenements).map(e => ({ titre: chaine(e.titre), date: chaine(e.date), langue: chaine(e.langue), type: e.type === 'atelier' || e.type === 'meetup' ? e.type : 'webinaire', lienRSVP: chaine(e.lienRSVP), actif: actif(e) })),
+    articles: objets(r.articles).map(a => ({ titre: chaine(a.titre), date: chaine(a.date), extrait: chaine(a.extrait), image: chaine(a.image), lien: chaine(a.lien), actif: actif(a) })),
+    faq: objets(r.faq).map(f => ({ question: chaine(f.question), reponse: chaine(f.reponse), actif: actif(f) })),
+    horaires: chaines(r.horaires),
+  };
+}
+
+const estPale = (hex: any) => {
+  if (!/^#[0-9a-fA-F]{6}$/.test(chaine(hex))) return false;
+  const n = parseInt(hex.slice(1), 16);
+  return (299 * (n >> 16) + 587 * ((n >> 8) & 255) + 114 * (n & 255)) / 1000 > 150;
+};
+
+// config.ecoleLangues (« config.langues » est la liste des langues des anciens réglages),
+// sinon les anciens réglages enregistrés directement à la racine
+export function lireConfigLangues(config: any) {
+  if (config?.ecoleLangues) return config.ecoleLangues;
+  if (typeof config?.nomEcole !== 'string') return undefined;
+  if (estPale(config.couleurFond)) return config;
+  // Anciens réglages avec un fond foncé (venus d'un autre template) : couleurs d'origine, comme avant
+  const { couleurFond, couleurPrimaire, couleurSecondaire, couleurTexte, ...reste } = config;
+  return reste;
+}
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 
-function useReveal(threshold = 0.1) {
+const OUTFIT = "'Outfit', sans-serif";
+const INTER = "'Inter', sans-serif";
+const fondImage = (url: string) => (url ? `url("${url.replace(/["\\\n\r]/g, encodeURIComponent)}")` : undefined);
+// Une date sans heure est lue à midi, pour ne pas reculer d'un jour
+const lireDate = (v: string) => new Date(/^\d{4}-\d{2}-\d{2}$/.test(v) ? `${v}T12:00:00` : v);
+
+function useReveal(threshold = 0.02) {
   const ref = useRef<HTMLDivElement>(null);
   const [vis, setVis] = useState(false);
   useEffect(() => {
-    if (!ref.current) return;
+    if (!ref.current || typeof IntersectionObserver === 'undefined') { setVis(true); return; }
     const obs = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setVis(true); obs.disconnect(); } }, { threshold });
     obs.observe(ref.current);
     return () => obs.disconnect();
@@ -407,213 +595,164 @@ function useReveal(threshold = 0.1) {
   return { ref, vis };
 }
 
-function ea<T>(val: any, def: T[]): T[] {
-  return Array.isArray(val) && val.length > 0 ? val : def;
+function getStyle(c: ConfigLangues) {
+  const p = c.couleurPrimaire;
+  const s = c.couleurSecondaire;
+  const clair = c.couleurTexteClair;
+  // :where() = priorité nulle, pour ne pas écraser le style des add-ons
+  return `
+    :where(.vlg) *, :where(.vlg) { box-sizing: border-box; margin: 0; padding: 0; }
+    .vlg [id^="vlg-"] { scroll-margin-top: 70px; }
+    .vlg-nav-lien { font-family:${OUTFIT}; font-size:13px; font-weight:600; letter-spacing:0.08em; cursor:pointer; background:none; border:none; border-bottom:2px solid transparent; padding:0 20px; color:${voile(c.couleurTexte, 'b3')}; transition:color .2s; height:70px; display:flex; align-items:center; white-space:nowrap; }
+    .vlg-nav-lien:hover { color:${p}; }
+    .vlg-nav-lien.actif { color:${p}; border-bottom-color:${p}; }
+    .vlg-btn { display:inline-block; background:${p}; color:${clair}; border:none; padding:12px 28px; font-family:${OUTFIT}; font-size:13px; font-weight:700; border-radius:40px; cursor:pointer; transition:all .2s; letter-spacing:0.02em; text-align:center; text-decoration:none; }
+    .vlg-btn:hover { background:${s}; transform:translateY(-2px); box-shadow:0 8px 20px ${voile(p, '40')}; }
+    .vlg-btn-vide { display:inline-block; background:transparent; color:${p}; border:2px solid ${p}; padding:10px 26px; font-family:${OUTFIT}; font-size:13px; font-weight:700; border-radius:40px; cursor:pointer; transition:all .2s; text-align:center; text-decoration:none; }
+    .vlg-btn-vide:hover { background:${p}; color:${clair}; }
+    .vlg-badge { transition:all .2s; }
+    .vlg-badge:hover { transform:translateY(-3px) scale(1.02); }
+    .vlg-carte { transition:transform .3s cubic-bezier(0.2,0.9,0.4,1.1); }
+    .vlg-carte:hover { transform:translateY(-8px); }
+    .vlg-article img { transition:transform .3s; }
+    .vlg-article[href]:hover img { transform:scale(1.05); }
+    .vlg-pied-lien:hover { color:${p} !important; }
+    .vlg-reseau:hover { background:${p} !important; }
+    .vlg-rv { opacity:0; transform:translateY(32px); transition:opacity .7s ease,transform .7s ease; }
+    .vlg-rv.vis { opacity:1; transform:translateY(0); }
+    .vlg .vlg-formulaire .evend-addon-contact { border-radius:24px; overflow:hidden; box-shadow:0 8px 30px rgba(0,0,0,0.04); }
+    .vlg .vlg-formulaire .evend-addon-contact > div { border:none !important; padding:32px !important; }
+    .vlg .vlg-formulaire h3:empty { display:none; }
+    .vlg .vlg-formulaire .evend-addon-contact .ea-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+    .vlg .vlg-formulaire .evend-addon-contact .ea-inp { background:${c.couleurBlanc}; border:1px solid ${c.couleurChamp}; border-radius:12px; padding:14px 16px; color:${c.couleurTexte}; }
+    .vlg .vlg-formulaire .evend-addon-contact .ea-inp:focus { border-color:${p}; }
+    .vlg .vlg-formulaire .evend-addon-contact .ea-btn { border-radius:40px; font-family:${OUTFIT}; }
+    /* Infolettre : le titre affiché est celui de la section, pas celui de l'add-on */
+    .vlg-info > div { border-top:none !important; padding:0 !important; }
+    .vlg-info > div > div { justify-content:center !important; }
+    .vlg-info > div > div > div:first-child { display:none; }
+    .vlg-info form, .vlg-info [role="status"] { text-align:left; }
+    @media (max-width: 480px) { .vlg-info form > div:first-child { flex-direction:column; } .vlg-info form input[type="email"] { width:100%; } }
+    @media (prefers-reduced-motion: reduce) { .vlg * { animation:none !important; transition:none !important; } .vlg-rv { opacity:1; transform:none; } }
+  `;
 }
 
-// ─── NAV ──────────────────────────────────────────────────────────────────────
+type Page = 'accueil' | 'formules-page' | 'profs-page' | 'blog-page' | 'contact-page';
+interface Ctx { config: ConfigLangues; mobile: boolean; petit: boolean; largeur: number; }
 
-function Nav({ config, page, setPage }: { config: ConfigLangues; page: string; setPage: (p: string) => void }) {
-  const p = config.couleurPrimaire;
-  const s = config.couleurSecondaire;
+const marge = (mobile: boolean): React.CSSProperties => ({ padding: mobile ? '56px 20px' : '80px 40px' });
+const surtitreStyle = (couleur: string): React.CSSProperties => ({ fontSize: 12, fontWeight: 600, letterSpacing: '0.2em', textTransform: 'uppercase', color: couleur, marginBottom: 12 });
+const titreStyle = (mobile: boolean, couleur: string): React.CSSProperties => ({ fontSize: mobile ? 28 : 42, fontWeight: 800, fontFamily: OUTFIT, color: couleur, lineHeight: 1.2 });
+const grille = (min: number, gap: number): React.CSSProperties => ({ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(min(${min}px, 100%), 1fr))`, gap });
 
-  const liens = [
-    ['accueil', 'ACCUEIL'],
-    ['formules-page', 'FORMULES'],
-    ['profs-page', 'PROFESSEURS'],
-    ['blog-page', 'BLOG'],
-    ['contact-page', 'CONTACT'],
-  ];
+function EnTete({ config, mobile, surtitre, titre, texte }: { config: ConfigLangues; mobile: boolean; surtitre: string; titre: string; texte?: string }) {
+  return (
+    <div style={{ textAlign: 'center', marginBottom: mobile ? 36 : 48 }}>
+      <p style={surtitreStyle(config.couleurPrimaire)}>{surtitre}</p>
+      <h2 style={titreStyle(mobile, config.couleurTexte)}>{titre}</h2>
+      {texte && <p style={{ fontSize: 15, color: voile(config.couleurTexte, '99'), maxWidth: 600, margin: '16px auto 0' }}>{texte}</p>}
+    </div>
+  );
+}
 
+function Logo({ config, couleur }: { config: ConfigLangues; couleur: string }) {
   return (
     <>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap');
-        .nav-langues-link {
-          font-family:'Outfit',sans-serif; font-size:13px; font-weight:600;
-          letter-spacing:0.08em; cursor:pointer; background:none; border:none;
-          padding:0 20px; color:rgba(26,26,46,0.7); transition:color .2s;
-          position:relative; height:100%; display:flex; align-items:center;
-        }
-        .nav-langues-link:hover { color:${p}; }
-        .nav-langues-link.active { color:${p}; border-bottom:2px solid ${p}; }
-        .btn-langues {
-          background:${p}; color:#fff; border:none; padding:12px 28px;
-          font-family:'Outfit',sans-serif; font-size:13px; font-weight:700;
-          border-radius:40px; cursor:pointer; transition:all .2s;
-          letter-spacing:0.02em;
-        }
-        .btn-langues:hover { background:${s}; transform:translateY(-2px); box-shadow:0 8px 20px ${p}40; }
-        .btn-langues-outline {
-          background:transparent; color:${p}; border:2px solid ${p}; padding:10px 26px;
-          font-family:'Outfit',sans-serif; font-size:13px; font-weight:700;
-          border-radius:40px; cursor:pointer; transition:all .2s;
-        }
-        .btn-langues-outline:hover { background:${p}; color:#fff; }
-        .langue-badge {
-          transition:all .2s; cursor:pointer; backdrop-filter:blur(8px);
-        }
-        .langue-badge:hover { transform:translateY(-3px) scale(1.02); }
-        .card-formule {
-          transition:all .3s cubic-bezier(0.2,0.9,0.4,1.1);
-        }
-        .card-formule:hover { transform:translateY(-8px); }
-        .rv { opacity:0; transform:translateY(32px); transition:opacity .7s ease,transform .7s ease; }
-        .rv.vis { opacity:1; transform:translateY(0); }
-        .rv-l { opacity:0; transform:translateX(-36px); transition:opacity .7s ease,transform .7s ease; }
-        .rv-l.vis { opacity:1; transform:translateX(0); }
-        .rv-r { opacity:0; transform:translateX(36px); transition:opacity .7s ease,transform .7s ease; }
-        .rv-r.vis { opacity:1; transform:translateX(0); }
-        .counter-num { font-feature-settings: "tnum"; font-variant-numeric: tabular-nums; }
-      `}</style>
-      <nav style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 1000, background: '#fff', boxShadow: '0 1px 0 rgba(0,0,0,0.05)' }}>
-        <div style={{ maxWidth: 1400, margin: '0 auto', padding: '0 40px', height: 70, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div onClick={() => setPage('accueil')} style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontSize: 22, fontWeight: 800, background: `linear-gradient(135deg, ${p}, ${s})`, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-              {config.nomEcole.slice(0, 2)}
-            </span>
-            <span style={{ fontFamily: "'Outfit', sans-serif", fontSize: 16, fontWeight: 700, color: config.couleurTexte, letterSpacing: '0.02em' }}>
-              {config.nomEcole}
-            </span>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            {liens.map(([id, label]) => (
-              <button key={id} className={`nav-langues-link${page === id ? ' active' : ''}`} onClick={() => setPage(id)}>
-                {label}
-              </button>
-            ))}
-            <button className="btn-langues" onClick={() => setPage('formules-page')} style={{ marginLeft: 16 }}>
-              ESSAI GRATUIT
-            </button>
-          </div>
-        </div>
-      </nav>
+      <span style={{ fontSize: 22, fontWeight: 800, background: `linear-gradient(135deg, ${config.couleurPrimaire}, ${config.couleurSecondaire})`, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', flexShrink: 0 }}>{config.nomEcole.slice(0, 2)}</span>
+      <span style={{ fontFamily: OUTFIT, fontSize: 16, fontWeight: 700, color: couleur, letterSpacing: '0.02em', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{config.nomEcole}</span>
     </>
   );
 }
 
-// ─── SECTION STATS AVEC COMPTEURS ANIMÉS ─────────────────────────────────────
+// ─── STATS (compteurs animés) ─────────────────────────────────────────────────
 
-function StatsSection({ config }: { config: ConfigLangues }) {
-  const { ref, vis } = useReveal(0.3);
-  const [counters, setCounters] = useState(config.stats.map(() => 0));
+function Stats({ config, mobile }: Ctx) {
+  const { ref, vis } = useReveal(0.2);
+  const [avance, setAvance] = useState(0); // de 0 à 1
 
   useEffect(() => {
     if (!vis) return;
-    config.stats.forEach((stat, i) => {
-      let start = 0;
-      const end = stat.valeur;
-      const duration = 2000;
-      const increment = end / (duration / 16);
-      const timer = setInterval(() => {
-        start += increment;
-        if (start >= end) {
-          setCounters(prev => { const newC = [...prev]; newC[i] = end; return newC; });
-          clearInterval(timer);
-        } else {
-          setCounters(prev => { const newC = [...prev]; newC[i] = Math.floor(start); return newC; });
-        }
-      }, 16);
-      return () => clearInterval(timer);
-    });
+    let n = 0;
+    const t = window.setInterval(() => {
+      n += 1;
+      setAvance(Math.min(1, n / 100));
+      if (n >= 100) window.clearInterval(t);
+    }, 20);
+    return () => window.clearInterval(t);
   }, [vis]);
 
-  if (config.stats.length === 0) return null;
-
   return (
-    <section style={{ background: `linear-gradient(135deg, ${config.couleurPrimaire}08, ${config.couleurSecondaire}08)`, padding: '60px 40px' }}>
-      <div ref={ref} className={`rv ${vis ? 'vis' : ''}`} style={{ maxWidth: 1400, margin: '0 auto', display: 'grid', gridTemplateColumns: `repeat(${Math.min(config.stats.length, 4)}, 1fr)`, gap: 40, textAlign: 'center' }}>
-        {config.stats.map((stat, i) => (
+    <div style={{ background: `linear-gradient(135deg, ${voile(config.couleurPrimaire, '08')}, ${voile(config.couleurSecondaire, '08')})`, padding: mobile ? '28px 16px' : '60px 40px' }}>
+      <div ref={ref} style={{ maxWidth: 1400, margin: '0 auto', display: 'grid', gridTemplateColumns: `repeat(${Math.min(config.stats.length, mobile ? 2 : 4)}, minmax(0, 1fr))`, gap: mobile ? 20 : 40, textAlign: 'center' }}>
+        {config.stats.map((s, i) => (
           <div key={i}>
-            <div style={{ fontSize: 42, marginBottom: 8 }}>{stat.icone}</div>
-            <div className="counter-num" style={{ fontSize: 42, fontWeight: 800, color: config.couleurPrimaire, fontFamily: "'Outfit', sans-serif" }}>
-              {counters[i].toLocaleString()}+
-            </div>
-            <div style={{ fontSize: 14, color: 'rgba(26,26,46,0.6)', fontWeight: 500, marginTop: 8 }}>{stat.label}</div>
+            <div style={{ fontSize: mobile ? 30 : 42, marginBottom: 8 }}>{s.icone}</div>
+            <div style={{ fontSize: mobile ? 28 : 42, fontWeight: 800, color: config.couleurChiffres, fontFamily: OUTFIT, fontVariantNumeric: 'tabular-nums' }}>{Math.floor(s.valeur * avance).toLocaleString()}{s.suffixe}</div>
+            <div style={{ fontSize: mobile ? 12 : 14, color: voile(config.couleurLibelles, 'e6'), fontWeight: 500, marginTop: 8 }}>{s.label}</div>
           </div>
         ))}
       </div>
-    </section>
+    </div>
   );
 }
 
-// ─── SECTION HERO ────────────────────────────────────────────────────────────
+// ─── HERO ─────────────────────────────────────────────────────────────────────
 
-function SectionHero({ config, setPage }: { config: ConfigLangues; setPage: (p: string) => void }) {
-  const p = config.couleurPrimaire;
-  const [videoLoaded, setVideoLoaded] = useState(false);
+function SectionHero(ctx: Ctx & { isPreview?: boolean; essai: () => void; contacter: () => void }) {
+  const { config, mobile, largeur, isPreview, essai, contacter } = ctx;
+  const [videoRatee, setVideoRatee] = useState('');
+  const [pret, setPret] = useState(false);
+  useEffect(() => { const t = window.setTimeout(() => setPret(true), 50); return () => window.clearTimeout(t); }, []);
+  const video = config.heroType === 'video' ? lienWeb(config.heroVideo) || (config.heroVideo.startsWith('/') ? config.heroVideo : '') : '';
+  // le grand titre doit tenir dans l'écran, même avec un long mot
+  const long = Math.max(1, ...config.heroTitre.split(/\s+/).map(m => m.length));
+  const taille = Math.max(26, Math.min(mobile ? 42 : 72, Math.floor((Math.min(largeur, 600) - (mobile ? 48 : 0)) / (long * 0.62))));
+  const rv = `vlg-rv${pret ? ' vis' : ''}`;
+  const clair = config.couleurTexteClair;
 
   return (
-    <section style={{ background: config.couleurFond, minHeight: '85vh', position: 'relative', display: 'flex', alignItems: 'center', overflow: 'hidden', paddingTop: 70 }}>
-      {/* Média de fond */}
-      <div style={{ position: 'absolute', inset: 0, zIndex: 0 }}>
-        {config.heroType === 'video' && config.heroVideo ? (
-          <video autoPlay loop muted playsInline style={{ width: '100%', height: '100%', objectFit: 'cover' }} onLoadedData={() => setVideoLoaded(true)}>
-            <source src={config.heroVideo} type="video/mp4" />
+    <section style={{ background: config.couleurFond, minHeight: isPreview ? 640 : '85vh', position: 'relative', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      {/* La photo reste dessous : elle s'affiche si la vidéo ne charge pas */}
+      <div style={{ position: 'absolute', inset: 0 }}>
+        <div style={{ position: 'absolute', inset: 0, backgroundColor: config.couleurTexte, backgroundImage: fondImage(config.heroPhoto), backgroundSize: 'cover', backgroundPosition: 'center' }} />
+        {video && video !== videoRatee && (
+          <video key={video} autoPlay loop muted playsInline style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}>
+            <source src={video} type="video/mp4" onError={() => setVideoRatee(video)} />
           </video>
-        ) : (
-          <img src={config.heroPhoto} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
         )}
-        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(135deg, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.4) 100%)' }} />
+        <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(135deg, ${voile(config.couleurVoile, 'b3')} 0%, ${voile(config.couleurVoile, '66')} 100%)` }} />
       </div>
 
-      {/* Contenu */}
-      <div style={{ position: 'relative', zIndex: 2, maxWidth: 1400, margin: '0 auto', padding: '80px 60px', color: '#fff' }}>
-        <p className="rv" style={{ fontSize: 13, fontWeight: 600, letterSpacing: '0.2em', textTransform: 'uppercase', color: config.couleurSecondaire, marginBottom: 20 }}>
-          {config.slogan}
-        </p>
-        <h1 className="rv" style={{ fontSize: 'clamp(42px, 8vw, 72px)', fontWeight: 800, fontFamily: "'Outfit', sans-serif", lineHeight: 1.1, marginBottom: 20, maxWidth: 600 }}>
-          {config.heroTitre}
-        </h1>
-        <p className="rv" style={{ fontSize: 16, color: 'rgba(255,255,255,0.85)', maxWidth: 500, lineHeight: 1.6, marginBottom: 32 }}>
-          {config.heroSousTitre}
-        </p>
-        <div className="rv" style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-          <button className="btn-langues" onClick={() => setPage('formules-page')}>COURS GRATUIT</button>
-          <button className="btn-langues-outline" onClick={() => setPage('contact-page')} style={{ background: 'transparent', borderColor: '#fff', color: '#fff' }}>
-            NOUS CONTACTER
-          </button>
+      <div style={{ position: 'relative', zIndex: 2, flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', width: '100%', maxWidth: 1400, margin: '0 auto', padding: mobile ? '56px 24px 40px' : '80px 60px 40px', color: clair }}>
+        <p className={rv} style={{ fontSize: 13, fontWeight: 600, letterSpacing: '0.2em', textTransform: 'uppercase', color: config.couleurSecondaire, marginBottom: 20 }}>{config.slogan}</p>
+        <h1 className={rv} style={{ fontSize: taille, fontWeight: 800, fontFamily: OUTFIT, lineHeight: 1.1, marginBottom: 20, maxWidth: 600 }}>{config.heroTitre}</h1>
+        <p className={rv} style={{ fontSize: 16, color: voile(clair, 'd9'), maxWidth: 500, lineHeight: 1.6, marginBottom: 32 }}>{config.heroSousTitre}</p>
+        <div className={rv} style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+          <button type="button" className="vlg-btn" onClick={essai}>{config.boutonHeroTexte}</button>
+          <button type="button" className="vlg-btn-vide" onClick={contacter} style={{ borderColor: clair, color: clair }}>{config.boutonContactTexte}</button>
         </div>
       </div>
 
-      {/* Stats flottantes en bas */}
-      <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 2 }}>
-        <StatsSection config={config} />
-      </div>
+      {config.stats.length > 0 && <div style={{ position: 'relative', zIndex: 2 }}><Stats {...ctx} /></div>}
     </section>
   );
 }
 
-// ─── SECTION LANGUES ENSEIGNÉES ──────────────────────────────────────────────
+// ─── LANGUES ENSEIGNÉES ───────────────────────────────────────────────────────
 
-function SectionLangues({ config }: { config: ConfigLangues }) {
-  const p = config.couleurPrimaire;
-  const { ref, vis } = useReveal(0.1);
-  const languesActives = ea(config.langues, CONFIG_LANGUES_DEFAUT.langues).filter(l => l.actif);
-
-  if (languesActives.length === 0) return null;
-
+function SectionLangues({ config, mobile }: Ctx) {
+  const { ref, vis } = useReveal();
+  const langues = config.langues.filter(actif);
+  if (!langues.length) return null;
   return (
-    <section style={{ background: config.couleurFond, padding: '80px 40px' }}>
-      <div ref={ref} className={`rv ${vis ? 'vis' : ''}`} style={{ maxWidth: 1400, margin: '0 auto', textAlign: 'center' }}>
-        <p style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.2em', textTransform: 'uppercase', color: p, marginBottom: 12 }}>NOS LANGUES</p>
-        <h2 style={{ fontSize: 'clamp(28px, 4vw, 42px)', fontWeight: 800, fontFamily: "'Outfit', sans-serif", color: config.couleurTexte, marginBottom: 48 }}>
-          Apprenez la langue de votre choix
-        </h2>
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 20 }}>
-          {languesActives.map(langue => (
-            <div key={langue.nom} className="langue-badge" style={{
-              padding: '12px 28px',
-              background: `linear-gradient(135deg, ${langue.couleur}15, ${langue.couleur}08)`,
-              borderRadius: 60,
-              border: `1px solid ${langue.couleur}30`,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-            }}>
-              <span style={{ fontSize: 28 }}>{langue.icone}</span>
-              <span style={{ fontSize: 16, fontWeight: 700, color: config.couleurTexte }}>{langue.nom}</span>
+    <section style={{ ...marge(mobile), background: config.couleurFond }}>
+      <div ref={ref} className={`vlg-rv${vis ? ' vis' : ''}`} style={{ maxWidth: 1400, margin: '0 auto', textAlign: 'center' }}>
+        <EnTete config={config} mobile={mobile} surtitre={config.languesSurtitre} titre={config.languesTitre} />
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: mobile ? 12 : 20 }}>
+          {langues.map((l, i) => (
+            <div key={i} className="vlg-badge" style={{ padding: mobile ? '10px 18px' : '12px 28px', background: `linear-gradient(135deg, ${voile(l.couleur, '15')}, ${voile(l.couleur, '08')})`, borderRadius: 60, border: `1px solid ${voile(l.couleur, '30')}`, display: 'flex', alignItems: 'center', gap: 12 }}>
+              <span style={{ fontSize: mobile ? 22 : 28 }}>{l.icone}</span>
+              <span style={{ fontSize: 16, fontWeight: 700, color: config.couleurTexte }}>{l.nom}</span>
             </div>
           ))}
         </div>
@@ -622,98 +761,63 @@ function SectionLangues({ config }: { config: ConfigLangues }) {
   );
 }
 
-// ─── SECTION FORMULES ────────────────────────────────────────────────────────
+// ─── FORMULES ─────────────────────────────────────────────────────────────────
 
-function SectionFormules({ config, setPage }: { config: ConfigLangues; setPage: (p: string) => void }) {
-  const p = config.couleurPrimaire;
-  const { ref, vis } = useReveal(0.1);
-  const formulesActives = ea(config.formules, CONFIG_LANGUES_DEFAUT.formules).filter(f => f.actif);
+const nomFormule = (f: Formule) => (f.prix ? `${f.titre} — ${f.prix}` : f.titre);
 
-  if (formulesActives.length === 0) return null;
-
+function SectionFormules({ config, mobile, inscrire, essai }: Ctx & { inscrire: (choix: string) => void; essai: () => void }) {
+  const { ref, vis } = useReveal();
+  const formules = config.formules.filter(actif);
+  if (!formules.length) return null;
   return (
-    <section style={{ background: '#fff', padding: '80px 40px' }}>
-      <div ref={ref} className={`rv ${vis ? 'vis' : ''}`} style={{ maxWidth: 1400, margin: '0 auto' }}>
-        <div style={{ textAlign: 'center', marginBottom: 48 }}>
-          <p style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.2em', textTransform: 'uppercase', color: p, marginBottom: 12 }}>NOS FORMULES</p>
-          <h2 style={{ fontSize: 'clamp(28px, 4vw, 42px)', fontWeight: 800, fontFamily: "'Outfit', sans-serif", color: config.couleurTexte }}>
-            Choisissez votre méthode
-          </h2>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 30 }}>
-          {formulesActives.map((formule, i) => (
-            <div key={i} className="card-formule" style={{
-              background: '#fff',
-              borderRadius: 28,
-              padding: '32px 28px',
-              border: `1px solid ${formule.couleur}20`,
-              boxShadow: '0 8px 30px rgba(0,0,0,0.04)',
-              textAlign: 'center',
-              transition: 'all 0.3s',
-            }}>
-              <div style={{ fontSize: 48, marginBottom: 16 }}>{formule.icone}</div>
-              <h3 style={{ fontSize: 22, fontWeight: 800, fontFamily: "'Outfit', sans-serif", color: config.couleurTexte, marginBottom: 8 }}>{formule.titre}</h3>
-              <p style={{ fontSize: 14, color: 'rgba(26,26,46,0.6)', lineHeight: 1.5, marginBottom: 20 }}>{formule.description}</p>
-              <div style={{ fontSize: 32, fontWeight: 800, color: formule.couleur, marginBottom: 20 }}>{formule.prix}</div>
-              <div style={{ borderTop: '1px solid #f0f0f0', paddingTop: 20, marginBottom: 24 }}>
-                {formule.caracteristiques.map((c, idx) => (
-                  <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, fontSize: 13, color: 'rgba(26,26,46,0.7)' }}>
-                    <span style={{ color: formule.couleur }}>✓</span> {c}
+    <section style={{ ...marge(mobile), background: config.couleurBlanc }}>
+      <div ref={ref} className={`vlg-rv${vis ? ' vis' : ''}`} style={{ maxWidth: 1400, margin: '0 auto' }}>
+        <EnTete config={config} mobile={mobile} surtitre={config.formulesSurtitre} titre={config.formulesTitre} />
+        <div style={grille(320, 30)}>
+          {formules.map((f, i) => (
+            <div key={i} className="vlg-carte" style={{ background: config.couleurBlanc, borderRadius: 28, padding: '32px 28px', border: `1px solid ${voile(f.couleur, '20')}`, boxShadow: '0 8px 30px rgba(0,0,0,0.04)', textAlign: 'center', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+              <div style={{ fontSize: 48, marginBottom: 16 }}>{f.icone}</div>
+              <h3 style={{ fontSize: 22, fontWeight: 800, fontFamily: OUTFIT, color: config.couleurTexte, marginBottom: 8 }}>{f.titre}</h3>
+              <p style={{ fontSize: 14, color: voile(config.couleurTexte, '99'), lineHeight: 1.5, marginBottom: 20 }}>{f.description}</p>
+              <div style={{ fontSize: 32, fontWeight: 800, color: f.couleur, marginBottom: 20 }}>{f.prix}</div>
+              <div style={{ borderTop: `1px solid ${config.couleurBordure}`, paddingTop: 20, marginBottom: 24, flex: 1 }}>
+                {f.caracteristiques.filter(x => x.trim()).map((x, j) => (
+                  <div key={j} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, fontSize: 13, color: voile(config.couleurTexte, 'b3'), textAlign: 'left' }}>
+                    <span aria-hidden="true" style={{ color: f.couleur }}>✓</span> {x}
                   </div>
                 ))}
               </div>
-              <button className="btn-langues" onClick={() => setPage('contact-page')} style={{ width: '100%' }}>
-                Je m'inscris
-              </button>
+              <button type="button" className="vlg-btn" onClick={() => inscrire(nomFormule(f))} style={{ width: '100%' }}>{config.inscrireTexte}</button>
             </div>
           ))}
         </div>
         <div style={{ textAlign: 'center', marginTop: 40 }}>
-          <button className="btn-langues-outline" onClick={() => setPage('contact-page')}>
-            Cours d'essai gratuit de 30 min →
-          </button>
+          <button type="button" className="vlg-btn-vide" onClick={essai}>{config.essaiTexte}</button>
         </div>
       </div>
     </section>
   );
 }
 
-// ─── SECTION PROFESSEURS ─────────────────────────────────────────────────────
+// ─── PROFESSEURS ──────────────────────────────────────────────────────────────
 
-function SectionProfesseurs({ config }: { config: ConfigLangues }) {
+function SectionProfesseurs({ config, mobile }: Ctx) {
+  const { ref, vis } = useReveal();
+  const profs = config.professeurs.filter(actif);
   const p = config.couleurPrimaire;
-  const { ref, vis } = useReveal(0.1);
-  const profsActifs = ea(config.professeurs, CONFIG_LANGUES_DEFAUT.professeurs).filter(p => p.actif);
-
-  if (profsActifs.length === 0) return null;
-
+  if (!profs.length) return null;
   return (
-    <section style={{ background: config.couleurFond, padding: '80px 40px' }}>
-      <div ref={ref} className={`rv ${vis ? 'vis' : ''}`} style={{ maxWidth: 1400, margin: '0 auto' }}>
-        <div style={{ textAlign: 'center', marginBottom: 48 }}>
-          <p style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.2em', textTransform: 'uppercase', color: p, marginBottom: 12 }}>NOTRE ÉQUIPE</p>
-          <h2 style={{ fontSize: 'clamp(28px, 4vw, 42px)', fontWeight: 800, fontFamily: "'Outfit', sans-serif", color: config.couleurTexte }}>
-            Des professeurs passionnés
-          </h2>
-          <p style={{ fontSize: 15, color: 'rgba(26,26,46,0.6)', maxWidth: 600, margin: '16px auto 0' }}>
-            Tous natifs, certifiés et expérimentés pour vous guider vers la fluidité.
-          </p>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 32 }}>
-          {profsActifs.map((prof, i) => (
-            <div key={i} style={{ textAlign: 'center' }}>
-              <div style={{
-                width: 180, height: 180, margin: '0 auto 20px',
-                borderRadius: '50%', overflow: 'hidden',
-                border: `4px solid ${p}20`,
-                boxShadow: '0 8px 30px rgba(0,0,0,0.1)',
-              }}>
-                <img src={prof.photo} alt={prof.prenom} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              </div>
-              <h3 style={{ fontSize: 20, fontWeight: 700, color: config.couleurTexte }}>{prof.prenom} {prof.nom}</h3>
-              <p style={{ fontSize: 13, color: p, fontWeight: 600, marginBottom: 8 }}>{prof.langue}</p>
-              <p style={{ fontSize: 12, color: 'rgba(26,26,46,0.5)', marginBottom: 4 }}>{prof.diplome}</p>
-              <p style={{ fontSize: 13, color: 'rgba(26,26,46,0.7)', lineHeight: 1.5, marginTop: 12 }}>{prof.bio}</p>
+    <section style={{ ...marge(mobile), background: config.couleurFond }}>
+      <div ref={ref} className={`vlg-rv${vis ? ' vis' : ''}`} style={{ maxWidth: 1400, margin: '0 auto' }}>
+        <EnTete config={config} mobile={mobile} surtitre={config.profsSurtitre} titre={config.profsTitre} texte={config.profsTexte} />
+        <div style={grille(260, 32)}>
+          {profs.map((x, i) => (
+            <div key={i} style={{ textAlign: 'center', minWidth: 0 }}>
+              <div role="img" aria-label={`${x.prenom} ${x.nom}`} style={{ width: 180, height: 180, margin: '0 auto 20px', borderRadius: '50%', backgroundColor: voile(p, '20'), backgroundImage: fondImage(x.photo), backgroundSize: 'cover', backgroundPosition: 'center', border: `4px solid ${voile(p, '20')}`, boxShadow: '0 8px 30px rgba(0,0,0,0.1)' }} />
+              <h3 style={{ fontSize: 20, fontWeight: 700, color: config.couleurTexte }}>{x.prenom} {x.nom}</h3>
+              <p style={{ fontSize: 13, color: p, fontWeight: 600, marginBottom: 8 }}>{x.langue}</p>
+              <p style={{ fontSize: 12, color: voile(config.couleurTexte, '80'), marginBottom: 4 }}>{x.diplome}</p>
+              <p style={{ fontSize: 13, color: voile(config.couleurTexte, 'b3'), lineHeight: 1.5, marginTop: 12 }}>{x.bio}</p>
             </div>
           ))}
         </div>
@@ -722,36 +826,22 @@ function SectionProfesseurs({ config }: { config: ConfigLangues }) {
   );
 }
 
-// ─── SECTION POURQUOI NOUS ───────────────────────────────────────────────────
+// ─── POURQUOI NOUS ────────────────────────────────────────────────────────────
 
-function SectionPourquoi({ config }: { config: ConfigLangues }) {
-  const p = config.couleurPrimaire;
-  const { ref, vis } = useReveal(0.1);
-  const itemsActifs = ea(config.pourquoiItems, CONFIG_LANGUES_DEFAUT.pourquoiItems).filter(i => i.actif);
-
-  if (itemsActifs.length === 0) return null;
-
+function SectionPourquoi({ config, mobile }: Ctx) {
+  const { ref, vis } = useReveal();
+  const items = config.pourquoiItems.filter(actif);
+  if (!items.length) return null;
   return (
-    <section style={{ background: '#fff', padding: '80px 40px' }}>
-      <div ref={ref} className={`rv ${vis ? 'vis' : ''}`} style={{ maxWidth: 1400, margin: '0 auto' }}>
-        <div style={{ textAlign: 'center', marginBottom: 48 }}>
-          <p style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.2em', textTransform: 'uppercase', color: p, marginBottom: 12 }}>NOS ATOUTS</p>
-          <h2 style={{ fontSize: 'clamp(28px, 4vw, 42px)', fontWeight: 800, fontFamily: "'Outfit', sans-serif", color: config.couleurTexte }}>
-            Pourquoi nous choisir ?
-          </h2>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 24 }}>
-          {itemsActifs.map((item, i) => (
-            <div key={i} style={{
-              padding: '28px',
-              background: `${item.couleur}05`,
-              borderRadius: 24,
-              border: `1px solid ${item.couleur}15`,
-              transition: 'all 0.3s',
-            }}>
-              <div style={{ fontSize: 40, marginBottom: 16 }}>{item.icone}</div>
-              <h3 style={{ fontSize: 18, fontWeight: 700, color: config.couleurTexte, marginBottom: 8 }}>{item.titre}</h3>
-              <p style={{ fontSize: 14, color: 'rgba(26,26,46,0.6)', lineHeight: 1.6 }}>{item.description}</p>
+    <section style={{ ...marge(mobile), background: config.couleurBlanc }}>
+      <div ref={ref} className={`vlg-rv${vis ? ' vis' : ''}`} style={{ maxWidth: 1400, margin: '0 auto' }}>
+        <EnTete config={config} mobile={mobile} surtitre={config.pourquoiSurtitre} titre={config.pourquoiTitre} />
+        <div style={grille(300, 24)}>
+          {items.map((x, i) => (
+            <div key={i} style={{ padding: 28, background: voile(x.couleur, '05'), borderRadius: 24, border: `1px solid ${voile(x.couleur, '15')}`, minWidth: 0 }}>
+              <div style={{ fontSize: 40, marginBottom: 16 }}>{x.icone}</div>
+              <h3 style={{ fontSize: 18, fontWeight: 700, color: config.couleurTexte, marginBottom: 8 }}>{x.titre}</h3>
+              <p style={{ fontSize: 14, color: voile(config.couleurTexte, '99'), lineHeight: 1.6 }}>{x.description}</p>
             </div>
           ))}
         </div>
@@ -760,151 +850,112 @@ function SectionPourquoi({ config }: { config: ConfigLangues }) {
   );
 }
 
-// ─── SECTION ÉVÉNEMENTS ─────────────────────────────────────────────────────
+// ─── ÉVÉNEMENTS ───────────────────────────────────────────────────────────────
 
-function SectionEvenements({ config }: { config: ConfigLangues }) {
-  const p = config.couleurPrimaire;
-  const { ref, vis } = useReveal(0.1);
-  const eventsActifs = ea(config.evenements, CONFIG_LANGUES_DEFAUT.evenements).filter(e => e.actif);
+const ICONES_EVENEMENT: Record<string, string> = { webinaire: '🎥', atelier: '✏️', meetup: '🤝' };
 
-  if (eventsActifs.length === 0) return null;
+const dateEvenement = (v: string) => {
+  const d = lireDate(v);
+  return isNaN(d.getTime()) ? '' : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+};
 
-  const formatDate = (dateStr: string) => {
-    const d = new Date(dateStr);
-    return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-  };
-
-  const typeIcone: Record<string, string> = { webinaire: '🎥', atelier: '✏️', meetup: '🤝' };
-
+function SectionEvenements({ config, mobile, inscrire }: Ctx & { inscrire: (choix: string) => void }) {
+  const { ref, vis } = useReveal();
+  const events = config.evenements.filter(actif);
+  if (!events.length) return null;
   return (
-    <section style={{ background: `linear-gradient(135deg, ${p}05, transparent)`, padding: '80px 40px' }}>
-      <div ref={ref} className={`rv ${vis ? 'vis' : ''}`} style={{ maxWidth: 1400, margin: '0 auto' }}>
-        <div style={{ textAlign: 'center', marginBottom: 48 }}>
-          <p style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.2em', textTransform: 'uppercase', color: p, marginBottom: 12 }}>À VENIR</p>
-          <h2 style={{ fontSize: 'clamp(28px, 4vw, 42px)', fontWeight: 800, fontFamily: "'Outfit', sans-serif", color: config.couleurTexte }}>
-            Événements gratuits
-          </h2>
-        </div>
+    <section style={{ ...marge(mobile), background: `linear-gradient(135deg, ${voile(config.couleurPrimaire, '05')}, transparent)` }}>
+      <div ref={ref} className={`vlg-rv${vis ? ' vis' : ''}`} style={{ maxWidth: 1400, margin: '0 auto' }}>
+        <EnTete config={config} mobile={mobile} surtitre={config.evenSurtitre} titre={config.evenTitre} />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {eventsActifs.map((event, i) => (
-            <div key={i} style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-              flexWrap: 'wrap', gap: 16,
-              padding: '20px 28px',
-              background: '#fff',
-              borderRadius: 20,
-              border: '1px solid #f0f0f0',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                <div style={{ fontSize: 32 }}>{typeIcone[event.type] || '📅'}</div>
-                <div>
-                  <h3 style={{ fontSize: 16, fontWeight: 700, color: config.couleurTexte }}>{event.titre}</h3>
-                  <p style={{ fontSize: 13, color: 'rgba(26,26,46,0.5)' }}>{formatDate(event.date)} · {event.langue}</p>
+          {events.map((e, i) => {
+            const lien = lienWeb(e.lienRSVP);
+            const style: React.CSSProperties = { padding: '8px 24px', fontSize: 12, width: mobile ? '100%' : undefined };
+            return (
+              <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16, padding: mobile ? '18px' : '20px 28px', background: config.couleurBlanc, borderRadius: 20, border: `1px solid ${config.couleurBordure}`, boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 16, minWidth: 0 }}>
+                  <div aria-hidden="true" style={{ fontSize: 32, flexShrink: 0 }}>{ICONES_EVENEMENT[e.type] || '📅'}</div>
+                  <div style={{ minWidth: 0 }}>
+                    <h3 style={{ fontSize: 16, fontWeight: 700, color: config.couleurTexte }}>{e.titre}</h3>
+                    <p style={{ fontSize: 13, color: voile(config.couleurTexte, '80') }}>{[dateEvenement(e.date), e.langue].filter(Boolean).join(' · ')}</p>
+                  </div>
                 </div>
+                {lien
+                  ? <a className="vlg-btn-vide" href={lien} target="_blank" rel="noopener noreferrer" style={style}>{config.rsvpTexte}</a>
+                  : <button type="button" className="vlg-btn-vide" onClick={() => inscrire(e.titre)} style={style}>{config.rsvpTexte}</button>}
               </div>
-              <button className="btn-langues-outline" onClick={() => window.open(event.lienRSVP, '_blank')} style={{ padding: '8px 24px', fontSize: 12 }}>
-                S'inscrire gratuitement
-              </button>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </section>
   );
 }
 
-// ─── SECTION BLOG ────────────────────────────────────────────────────────────
+// ─── BLOG ─────────────────────────────────────────────────────────────────────
 
-function SectionBlog({ config, setPage }: { config: ConfigLangues; setPage: (p: string) => void }) {
-  const p = config.couleurPrimaire;
-  const { ref, vis } = useReveal(0.1);
-  const articlesActifs = ea(config.articles, CONFIG_LANGUES_DEFAUT.articles).filter(a => a.actif).slice(0, 3);
-
-  if (articlesActifs.length === 0) return null;
-
+function SectionBlog({ config, mobile, tout, voirTout }: Ctx & { tout?: boolean; voirTout: () => void }) {
+  const { ref, vis } = useReveal();
+  const tous = config.articles.filter(actif);
+  const articles = tout ? tous : tous.slice(0, 3);
+  if (!articles.length) return null;
   return (
-    <section style={{ background: config.couleurFond, padding: '80px 40px' }}>
-      <div ref={ref} className={`rv ${vis ? 'vis' : ''}`} style={{ maxWidth: 1400, margin: '0 auto' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', marginBottom: 48 }}>
+    <section style={{ ...marge(mobile), background: config.couleurFond }}>
+      <div ref={ref} className={`vlg-rv${vis ? ' vis' : ''}`} style={{ maxWidth: 1400, margin: '0 auto' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16, marginBottom: mobile ? 32 : 48 }}>
           <div>
-            <p style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.2em', textTransform: 'uppercase', color: p, marginBottom: 8 }}>BLOG & ACTUALITÉS</p>
-            <h2 style={{ fontSize: 'clamp(24px, 3vw, 36px)', fontWeight: 800, fontFamily: "'Outfit', sans-serif", color: config.couleurTexte }}>
-              Conseils pour progresser
-            </h2>
+            <p style={{ ...surtitreStyle(config.couleurPrimaire), marginBottom: 8 }}>{config.blogSurtitre}</p>
+            <h2 style={{ ...titreStyle(mobile, config.couleurTexte), fontSize: mobile ? 24 : 36 }}>{config.blogTitre}</h2>
           </div>
-          <button className="btn-langues-outline" onClick={() => setPage('blog-page')} style={{ fontSize: 12, padding: '10px 24px' }}>
-            Voir tous les articles →
-          </button>
+          {!tout && <button type="button" className="vlg-btn-vide" onClick={voirTout} style={{ fontSize: 12, padding: '10px 24px' }}>{config.blogBouton}</button>}
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 30 }}>
-          {articlesActifs.map((article, i) => (
-            <div key={i} style={{
-              background: '#fff',
-              borderRadius: 20,
-              overflow: 'hidden',
-              boxShadow: '0 4px 20px rgba(0,0,0,0.04)',
-              transition: 'transform 0.3s',
-              cursor: 'pointer',
-            }} onClick={() => window.open(article.lien, '_blank')}>
-              <div style={{ height: 200, overflow: 'hidden' }}>
-                <img src={article.image} alt={article.titre} style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.3s' }}
-                  onMouseEnter={e => (e.currentTarget as HTMLImageElement).style.transform = 'scale(1.05)'}
-                  onMouseLeave={e => (e.currentTarget as HTMLImageElement).style.transform = 'scale(1)'} />
-              </div>
-              <div style={{ padding: '20px 24px' }}>
-                <p style={{ fontSize: 11, color: 'rgba(26,26,46,0.4)', marginBottom: 8 }}>{new Date(article.date).toLocaleDateString('fr-FR')}</p>
-                <h3 style={{ fontSize: 16, fontWeight: 700, color: config.couleurTexte, marginBottom: 8, lineHeight: 1.4 }}>{article.titre}</h3>
-                <p style={{ fontSize: 13, color: 'rgba(26,26,46,0.6)', lineHeight: 1.5 }}>{article.extrait}</p>
-              </div>
-            </div>
-          ))}
+        <div style={grille(320, 30)}>
+          {articles.map((a, i) => {
+            const lien = lienWeb(a.lien);
+            const d = lireDate(a.date);
+            const contenu = (
+              <>
+                <div style={{ height: 200, overflow: 'hidden' }}>
+                  {a.image && <img src={a.image} alt={a.titre} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />}
+                </div>
+                <div style={{ padding: '20px 24px' }}>
+                  <p style={{ fontSize: 11, color: voile(config.couleurTexte, '66'), marginBottom: 8 }}>{isNaN(d.getTime()) ? '' : d.toLocaleDateString('fr-FR')}</p>
+                  <h3 style={{ fontSize: 16, fontWeight: 700, color: config.couleurTexte, marginBottom: 8, lineHeight: 1.4 }}>{a.titre}</h3>
+                  <p style={{ fontSize: 13, color: voile(config.couleurTexte, '99'), lineHeight: 1.5 }}>{a.extrait}</p>
+                </div>
+              </>
+            );
+            const style: React.CSSProperties = { display: 'block', background: config.couleurBlanc, borderRadius: 20, overflow: 'hidden', boxShadow: '0 4px 20px rgba(0,0,0,0.04)', textDecoration: 'none', minWidth: 0 };
+            return lien
+              ? <a key={i} className="vlg-article" href={lien} target="_blank" rel="noopener noreferrer" style={style}>{contenu}</a>
+              : <div key={i} className="vlg-article" style={style}>{contenu}</div>;
+          })}
         </div>
       </div>
     </section>
   );
 }
 
-// ─── SECTION FAQ ─────────────────────────────────────────────────────────────
+// ─── FAQ ──────────────────────────────────────────────────────────────────────
 
-function SectionFAQ({ config }: { config: ConfigLangues }) {
-  const p = config.couleurPrimaire;
-  const { ref, vis } = useReveal(0.1);
-  const faqActifs = ea(config.faq, CONFIG_LANGUES_DEFAUT.faq).filter(f => f.actif);
-  const [openIndex, setOpenIndex] = useState<number | null>(null);
-
-  if (faqActifs.length === 0) return null;
-
+function SectionFAQ({ config, mobile }: Ctx) {
+  const { ref, vis } = useReveal();
+  const [ouvert, setOuvert] = useState<number | null>(null);
+  const items = config.faq.filter(actif);
+  if (!items.length) return null;
   return (
-    <section style={{ background: '#fff', padding: '80px 40px' }}>
-      <div ref={ref} className={`rv ${vis ? 'vis' : ''}`} style={{ maxWidth: 1000, margin: '0 auto' }}>
-        <div style={{ textAlign: 'center', marginBottom: 48 }}>
-          <p style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.2em', textTransform: 'uppercase', color: p, marginBottom: 12 }}>QUESTIONS FRÉQUENTES</p>
-          <h2 style={{ fontSize: 'clamp(28px, 4vw, 42px)', fontWeight: 800, fontFamily: "'Outfit', sans-serif", color: config.couleurTexte }}>
-            Vous avez des questions ?
-          </h2>
-        </div>
+    <section style={{ ...marge(mobile), background: config.couleurBlanc }}>
+      <div ref={ref} className={`vlg-rv${vis ? ' vis' : ''}`} style={{ maxWidth: 1000, margin: '0 auto' }}>
+        <EnTete config={config} mobile={mobile} surtitre={config.faqSurtitre} titre={config.faqTitre} />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {faqActifs.map((item, i) => (
-            <div key={i} style={{
-              borderBottom: '1px solid #f0f0f0',
-            }}>
-              <button
-                onClick={() => setOpenIndex(openIndex === i ? null : i)}
-                style={{
-                  width: '100%', padding: '20px 0', textAlign: 'left',
-                  background: 'none', border: 'none', cursor: 'pointer',
-                  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                  fontSize: 16, fontWeight: 600, color: config.couleurTexte, fontFamily: 'inherit',
-                }}>
-                {item.question}
-                <span style={{ fontSize: 20, color: p }}>{openIndex === i ? '−' : '+'}</span>
+          {items.map((x, i) => (
+            <div key={i} style={{ borderBottom: `1px solid ${config.couleurBordure}` }}>
+              <button type="button" aria-expanded={ouvert === i} onClick={() => setOuvert(ouvert === i ? null : i)}
+                style={{ width: '100%', padding: '20px 0', textAlign: 'left', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, fontSize: 16, fontWeight: 600, color: config.couleurTexte, fontFamily: 'inherit' }}>
+                <span style={{ minWidth: 0 }}>{x.question}</span>
+                <span aria-hidden="true" style={{ fontSize: 20, color: config.couleurPrimaire }}>{ouvert === i ? '−' : '+'}</span>
               </button>
-              {openIndex === i && (
-                <p style={{ padding: '0 0 20px 0', fontSize: 14, color: 'rgba(26,26,46,0.6)', lineHeight: 1.6 }}>
-                  {item.reponse}
-                </p>
-              )}
+              {ouvert === i && <p style={{ paddingBottom: 20, fontSize: 14, color: voile(config.couleurTexte, '99'), lineHeight: 1.6 }}>{x.reponse}</p>}
             </div>
           ))}
         </div>
@@ -913,69 +964,41 @@ function SectionFAQ({ config }: { config: ConfigLangues }) {
   );
 }
 
-// ─── SECTION NEWSLETTER ──────────────────────────────────────────────────────
+// ─── INFOLETTRE (add-on) ──────────────────────────────────────────────────────
 
-function SectionNewsletter({ config }: { config: ConfigLangues }) {
-  const { isMobile } = useIsMobile();
+function SectionInfolettre({ config, mobile, vendeurId, apercu }: Ctx & { vendeurId: number; apercu?: boolean }) {
+  const [addon, setAddon] = useState(false);
   const p = config.couleurPrimaire;
-  const [email, setEmail] = useState('');
-  const [subscribed, setSubscribed] = useState(false);
+  const clair = config.couleurTexteClair;
 
-  if (!config.newsletterActif) return null;
+  useEffect(() => {
+    if (apercu || !vendeurId) return;
+    let vivant = true;
+    fetch(`/api/boutique/infolettre/${vendeurId}/config`).then(r => (r.ok ? r.json() : null)).then(c => { if (vivant) setAddon(!!c?.afficher_footer); }).catch(() => {});
+    return () => { vivant = false; };
+  }, [vendeurId, apercu]);
 
-  const handleSubmit = async () => {
-    try {
-      await fetch('/api/studio/newsletter', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, type: 'langues', vendeur_id: config.vendeurId || 0 }),
-      });
-      setSubscribed(true);
-    } catch { setSubscribed(true); }
-  };
+  if (!config.newsletterActif || (!apercu && !addon)) return null;
+  const pilule: React.CSSProperties = { padding: '14px 24px', borderRadius: 60, fontSize: 14, maxWidth: '100%' };
 
   return (
-    <section style={{ background: `linear-gradient(135deg, ${p}, ${config.couleurSecondaire})`, padding: '60px 40px' }}>
-      <div style={{ maxWidth: 800, margin: '0 auto', textAlign: 'center', color: '#fff' }}>
-        <div style={{ fontSize: 48, marginBottom: 16 }}>📧</div>
-        <h2 style={{ fontSize: 'clamp(24px, 3vw, 32px)', fontWeight: 800, fontFamily: "'Outfit', sans-serif", marginBottom: 12 }}>
-          {config.newsletterTexte}
-        </h2>
-        <p style={{ fontSize: 14, opacity: 0.9, marginBottom: 28 }}>
-          Recevez nos astuces hebdomadaires et restez informé de nos événements gratuits.
-        </p>
-        {subscribed ? (
-          <div style={{ background: 'rgba(255,255,255,0.2)', padding: '16px', borderRadius: 60 }}>
-            ✅ Merci ! Vérifiez votre boîte mail pour confirmer.
-          </div>
+    <section style={{ background: `linear-gradient(135deg, ${p}, ${config.couleurSecondaire})`, padding: mobile ? '48px 20px' : '60px 40px' }}>
+      <div style={{ maxWidth: 800, margin: '0 auto', textAlign: 'center', color: clair }}>
+        <div aria-hidden="true" style={{ fontSize: 48, marginBottom: 16 }}>📧</div>
+        <h2 style={{ fontSize: mobile ? 24 : 32, fontWeight: 800, fontFamily: OUTFIT, marginBottom: 12 }}>{config.newsletterTexte}</h2>
+        <p style={{ fontSize: 14, opacity: 0.9, marginBottom: 28 }}>{config.newsletterSousTexte}</p>
+        {apercu ? (
+          <>
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
+              <span style={{ ...pilule, width: 280, background: config.couleurBlanc, color: voile(config.couleurTexte, '80'), textAlign: 'left' }}>Votre adresse email</span>
+              <span style={{ ...pilule, background: config.couleurBlanc, color: p, fontWeight: 700 }}>Je m'abonne</span>
+            </div>
+            <p style={{ display: 'inline-block', fontSize: 12, fontWeight: 700, border: `1.5px dashed ${clair}`, borderRadius: 20, padding: '6px 16px', marginTop: 20 }}>Aperçu : add-on Infolettre activé</p>
+          </>
         ) : (
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
-            <input
-              type="email"
-              value={email}
-              onChange={e => setEmail(e.target.value)}
-              placeholder="Votre adresse email"
-              style={{
-                padding: '14px 24px',
-                borderRadius: 60,
-                border: 'none',
-                width: '280px',
-                fontSize: 14,
-                outline: 'none',
-              }}
-            />
-            <button onClick={handleSubmit} style={{
-              padding: '14px 32px',
-              borderRadius: 60,
-              border: 'none',
-              background: '#fff',
-              color: p,
-              fontWeight: 700,
-              fontSize: 14,
-              cursor: 'pointer',
-            }}>
-              Je m'abonne
-            </button>
+          <div className="vlg-info">
+            <BoutiqueInfolettre gestionnaireId={vendeurId} couleur={config.couleurBlanc}
+              theme={{ titre: clair, doux: clair, bord: 'transparent', champFond: config.couleurBlanc, champBord: config.couleurBlanc, champTexte: config.couleurTexte, boutonTexte: p, erreur: clair }} />
           </div>
         )}
       </div>
@@ -983,248 +1006,249 @@ function SectionNewsletter({ config }: { config: ConfigLangues }) {
   );
 }
 
-// ─── SECTION CONTACT ─────────────────────────────────────────────────────────
+// ─── CONTACT → messagerie du gestionnaire ─────────────────────────────────────
 
-function SectionContact({ config }: { config: ConfigLangues }) {
-  const { isMobile } = useIsMobile();
+function SectionContact({ config, mobile, petit, vendeurId, choix }: Ctx & { vendeurId: number; choix: string }) {
   const p = config.couleurPrimaire;
-  const [form, setForm] = useState({ nom: '', email: '', telephone: '', message: '' });
-  const [envoye, setEnvoye] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [honeypot, setHoneypot] = useState('');
-  const horaires = ea(config.horaires, CONFIG_LANGUES_DEFAUT.horaires);
-
-  const handleSubmit = async () => {
-    setLoading(true);
-    try {
-      await fetch('/api/studio/contact', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, ecole: config.nomEcole, type: 'contact-langues', vendeur_id: config.vendeurId || 0 }),
-      });
-      setEnvoye(true); // handled by hook
-    } catch {}
-    setLoading(false);
-  };
+  const doux: React.CSSProperties = { fontSize: 14, color: voile(config.couleurTexte, '99'), marginBottom: 6 };
+  const soustitre: React.CSSProperties = { fontSize: 16, fontWeight: 700, color: config.couleurTexte, marginBottom: 16 };
+  const adresse = [config.adresse, config.ville].map(x => x.trim()).filter(Boolean).join(', ');
+  const options = [config.essaiChoix, ...config.formules.filter(actif).map(nomFormule), ...config.evenements.filter(actif).map(e => e.titre)].filter(Boolean);
+  const champs: ChampFormulaire[] = [
+    { id: 'nom', type: 'text', label: config.champNom, placeholder: `${config.champNom} *`, requis: true, largeurPleine: true },
+    { id: 'email', type: 'email', label: config.champEmail, placeholder: `${config.champEmail} *`, requis: true, largeurPleine: true },
+    { id: 'telephone', type: 'tel', label: config.champTelephone, placeholder: config.champTelephone, largeurPleine: true },
+    ...(choix ? [{ id: 'interet', type: 'select' as const, label: config.choixLabel, options, defaut: choix, largeurPleine: true }] : []),
+    { id: 'message', type: 'textarea', label: config.champMessage, placeholder: `${config.champMessage} *`, requis: true, largeurPleine: true },
+  ];
 
   return (
-    <section style={{ background: config.couleurFond, padding: '80px 40px' }}>
+    <section id="vlg-contact" style={{ ...marge(mobile), background: config.couleurFond }}>
       <div style={{ maxWidth: 1400, margin: '0 auto' }}>
-        <div style={{ textAlign: 'center', marginBottom: 48 }}>
-          <p style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.2em', textTransform: 'uppercase', color: p, marginBottom: 8 }}>CONTACTEZ-NOUS</p>
-          <h2 style={{ fontSize: 'clamp(28px, 4vw, 42px)', fontWeight: 800, fontFamily: "'Outfit', sans-serif", color: config.couleurTexte }}>
-            Une question ? On vous répond
-          </h2>
+        <div style={{ textAlign: 'center', marginBottom: mobile ? 36 : 48 }}>
+          <p style={{ ...surtitreStyle(p), marginBottom: 8 }}>{config.contactSurtitre}</p>
+          <h2 style={titreStyle(mobile, config.couleurTexte)}>{config.contactTitre}</h2>
         </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: isMobile ? 24 : 60 }}>
-          {/* Infos */}
-          <div>
+        <div style={{ display: 'grid', gridTemplateColumns: mobile ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))', gap: mobile ? 32 : 60, alignItems: 'start' }}>
+          <div style={{ minWidth: 0 }}>
             <div style={{ marginBottom: 32 }}>
-              <h3 style={{ fontSize: 16, fontWeight: 700, color: config.couleurTexte, marginBottom: 16 }}>📍 Nos coordonnées</h3>
-              <p style={{ fontSize: 14, color: 'rgba(26,26,46,0.6)', marginBottom: 8 }}>{config.adresse}</p>
-              <p style={{ fontSize: 14, color: 'rgba(26,26,46,0.6)', marginBottom: 8 }}>{config.ville}</p>
-              <p style={{ fontSize: 14, color: p, fontWeight: 500, marginTop: 12 }}>{config.telephone}</p>
-              <p style={{ fontSize: 14, color: p }}>{config.email}</p>
+              <h3 style={soustitre}>{config.coordTitre}</h3>
+              <p style={doux}>{config.adresse}</p>
+              <p style={doux}>{config.ville}</p>
+              {config.telephone && <p style={{ marginTop: 12 }}><a href={`tel:${config.telephone.replace(/[^0-9+]/g, '')}`} style={{ fontSize: 14, color: p, fontWeight: 500, textDecoration: 'none' }}>{config.telephone}</a></p>}
+              {config.email && <p><a href={`mailto:${config.email}`} style={{ fontSize: 14, color: p, textDecoration: 'none', overflowWrap: 'anywhere' }}>{config.email}</a></p>}
             </div>
-            <div style={{ marginBottom: 32 }}>
-              <h3 style={{ fontSize: 16, fontWeight: 700, color: config.couleurTexte, marginBottom: 16 }}>🕒 Horaires d'ouverture</h3>
-              {horaires.map((h, i) => (
-                <p key={i} style={{ fontSize: 14, color: 'rgba(26,26,46,0.6)', marginBottom: 6 }}>{h}</p>
-              ))}
-            </div>
-            <div style={{ height: 280, borderRadius: 16, overflow: 'hidden' }}>
-              <iframe src={config.coordGoogleMaps} width="100%" height="100%" style={{ border: 0, filter: 'grayscale(0.3)' }} allowFullScreen loading="lazy" />
-            </div>
-          </div>
-
-          {/* Formulaire */}
-          <div>
-            {envoye ? (
-              <div style={{ textAlign: 'center', padding: '60px 20px', background: '#fff', borderRadius: 24 }}>
-                <div style={{ fontSize: 48, marginBottom: 16 }}>✅</div>
-                <h3 style={{ fontSize: 20, fontWeight: 700, color: config.couleurTexte }}>Message envoyé !</h3>
-                <p style={{ fontSize: 14, color: 'rgba(26,26,46,0.5)' }}>Nous vous répondrons sous 24h.</p>
+            {config.horaires.length > 0 && (
+              <div style={{ marginBottom: 32 }}>
+                <h3 style={soustitre}>{config.horairesTitre}</h3>
+                {config.horaires.filter(h => h.trim()).map((h, i) => <p key={i} style={doux}>{h}</p>)}
               </div>
-            ) : (
-              <div style={{ background: '#fff', borderRadius: 24, padding: '32px', boxShadow: '0 8px 30px rgba(0,0,0,0.04)' }}>
-                <div style={{ marginBottom: 20 }}>
-                  <input className="input-langues" placeholder="Votre nom *" value={form.nom} onChange={e => setForm({ ...form, nom: e.target.value })}
-                    style={{ width: '100%', padding: '14px 16px', border: '1px solid #e5e7eb', borderRadius: 12, fontSize: 14, outline: 'none' }}
-                    onFocus={e => e.target.style.borderColor = p} onBlur={e => e.target.style.borderColor = '#e5e7eb'} />
-                </div>
-                <div style={{ marginBottom: 20 }}>
-                  <input type="email" className="input-langues" placeholder="Votre email *" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })}
-                    style={{ width: '100%', padding: '14px 16px', border: '1px solid #e5e7eb', borderRadius: 12, fontSize: 14, outline: 'none' }} />
-                </div>
-                <div style={{ marginBottom: 20 }}>
-                  <input className="input-langues" placeholder="Téléphone" value={form.telephone} onChange={e => setForm({ ...form, telephone: e.target.value })}
-                    style={{ width: '100%', padding: '14px 16px', border: '1px solid #e5e7eb', borderRadius: 12, fontSize: 14, outline: 'none' }} />
-                </div>
-                <div style={{ marginBottom: 28 }}>
-                  <textarea rows={4} placeholder="Votre message *" value={form.message} onChange={e => setForm({ ...form, message: e.target.value })}
-                    style={{ width: '100%', padding: '14px 16px', border: '1px solid #e5e7eb', borderRadius: 12, fontSize: 14, outline: 'none', resize: 'vertical', fontFamily: 'inherit' }} />
-                </div>
-              <button disabled={loading || !form.nom || !form.email || !form.message}
-                  style={{ width: '100%', padding: '14px', opacity: !form.nom || !form.email || !form.message ? 0.6 : 1 }}>
-                  {loading ? 'ENVOI...' : 'ENVOYER LE MESSAGE'}
-                </button>
+            )}
+            {adresse && (
+              <div style={{ height: 280, borderRadius: 16, overflow: 'hidden', background: config.couleurBlanc }}>
+                <iframe src={`https://maps.google.com/maps?q=${encodeURIComponent(adresse)}&t=&z=15&ie=UTF8&iwloc=&output=embed`} title="Localisation" width="100%" height="100%" style={{ border: 0, display: 'block', filter: 'grayscale(0.3)' }} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen />
               </div>
             )}
           </div>
+          <div className="vlg-formulaire" style={{ minWidth: 0 }}>
+            <AddonContactVitrine
+              key={choix}
+              isMobile={petit}
+              theme={{ primary: p, primaryText: config.couleurTexteClair, bg: config.couleurBlanc, secondary: config.couleurBlanc, text: config.couleurTexte, textDim: voile(config.couleurTexte, '99'), border: config.couleurChamp, fontTitre: OUTFIT, fontTexte: INTER }}
+              data={{
+                titre: '',
+                champs,
+                boutonTexte: config.formulaireBouton,
+                messageSuccesTitre: config.succesTitre,
+                messageSuccesTexte: config.succesTexte,
+                messageSuccesEmoji: '✅',
+                endpoint: '/api/vitrines-contact',
+                vendeurId,
+                templateId: 'cours-langues',
+                composerMessage: f => ({ sujet: (f.interet || 'Message du site').slice(0, 200), message: [f.interet && `Intérêt : ${f.interet}.`, f.message].filter(Boolean).join('\n') }),
+              }}
+            />
+          </div>
         </div>
       </div>
     </section>
   );
 }
 
-// ─── FOOTER ──────────────────────────────────────────────────────────────────
+// ─── COMPOSANT PRINCIPAL ──────────────────────────────────────────────────────
 
-function Footer({ config, setPage }: { config: ConfigLangues; setPage: (p: string) => void }) {
+export interface TemplateLanguesProps extends PropsReservationVitrine {
+  config?: any;
+  vendeurId?: number | string;
+  pubActive?: boolean;
+  isPreview?: boolean;
+  demo?: boolean;
+}
+
+export default function TemplateLangues({ config: configProp, vendeurId, pubActive, isPreview, demo, siteId, reservationActive, abonnementActif }: TemplateLanguesProps) {
+  const config = completerLangues(configProp);
+  const vid = Number(vendeurId || 0);
   const p = config.couleurPrimaire;
+  const [page, setPage] = useState<Page>('accueil');
+  const [menu, setMenu] = useState(false);
+  const [choix, setChoix] = useState('');
+  const { racine, largeur } = useLargeur();
+  const mobile = largeur < 768;
+  const petit = largeur < 600;
+  const cacherBadge = useCacherBadge(vid);
 
-  return (
-    <footer style={{ background: '#111', padding: '48px 40px 32px', color: 'rgba(255,255,255,0.7)' }}>
-      <div style={{ maxWidth: 1400, margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 40, marginBottom: 40 }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
-            <span style={{ fontSize: 22, fontWeight: 800, background: `linear-gradient(135deg, ${p}, ${config.couleurSecondaire})`, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-              {config.nomEcole.slice(0, 2)}
-            </span>
-            <span style={{ fontSize: 16, fontWeight: 700, color: '#fff' }}>{config.nomEcole}</span>
-          </div>
+  const avecResa = !!reservationActive && !!siteId;
+  const avecAbo = !!abonnementActif && !!siteId;
+  const active = (id: string) => config.sections.some(s => s.id === id && s.actif);
+
+  const aller = (cible: Page, interet = '') => {
+    setMenu(false); setChoix(interet); setPage(cible);
+    if (isPreview) racine.current?.scrollIntoView({ block: 'start' });
+    else window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const versAccueil = (id: string) => {
+    setMenu(false); setPage('accueil');
+    setTimeout(() => racine.current?.querySelector(`#${id}`)?.scrollIntoView({ behavior: 'smooth' }), 60);
+  };
+  const inscrire = (interet: string) => aller('contact-page', interet);
+  // « Essai gratuit » : la réservation si l'add-on est actif, sinon le formulaire
+  const essai = () => (avecResa ? versAccueil('vlg-reserver') : inscrire(config.essaiChoix));
+
+  const aFormules = config.formules.some(actif);
+  const aProfs = config.professeurs.some(actif);
+  const aArticles = config.articles.some(actif);
+  const pages = ([
+    ['accueil', config.navAccueil, config.piedAccueil, true],
+    ['formules-page', config.navFormules, config.piedFormules, aFormules],
+    ['profs-page', config.navProfs, config.piedProfs, aProfs],
+    ['blog-page', config.navBlog, config.piedBlog, aArticles],
+    ['contact-page', config.navContact, config.piedContact, true],
+  ] as [Page, string, string, boolean][]).filter(x => x[3]);
+  const liens: { cle: string; nom: string; clic: () => void }[] = [
+    ...pages.map(([id, nom]) => ({ cle: id, nom, clic: () => aller(id) })),
+    ...(avecResa ? [{ cle: 'resa', nom: config.navReserver, clic: () => versAccueil('vlg-reserver') }] : []),
+    ...(avecAbo ? [{ cle: 'abo', nom: config.navAbonnements, clic: () => versAccueil('vlg-abonnements') }] : []),
+  ];
+  const avecMenu = largeur < 1040 + (avecResa ? 120 : 0) + (avecAbo ? 160 : 0);
+
+  const ctx: Ctx = { config, mobile, petit, largeur };
+  const themeAddon = { primary: p, bg: config.couleurFond, cardBg: config.couleurBlanc, border: config.couleurChamp, text: config.couleurTexte, textDim: voile(config.couleurTexte, '99'), fontTitre: OUTFIT, fontTexte: INTER };
+
+  const formules = <SectionFormules {...ctx} inscrire={inscrire} essai={essai} />;
+  const evenements = <SectionEvenements {...ctx} inscrire={inscrire} />;
+  const blog = (tout: boolean) => <SectionBlog key={tout ? 'tout' : 'trois'} {...ctx} tout={tout} voirTout={() => aller('blog-page')} />;
+  const sections: Record<string, React.ReactNode> = {
+    hero: <SectionHero {...ctx} isPreview={isPreview} essai={essai} contacter={() => aller('contact-page')} />,
+    langues: <SectionLangues {...ctx} />,
+    formules,
+    professeurs: <SectionProfesseurs {...ctx} />,
+    pourquoi: <SectionPourquoi {...ctx} />,
+    evenements,
+    blog: blog(false),
+    faq: <SectionFAQ {...ctx} />,
+    newsletter: <SectionInfolettre {...ctx} vendeurId={vid} apercu={demo || isPreview} />,
+    contact: <SectionContact {...ctx} vendeurId={vid} choix="" />,
+  };
+  const ordre = [...config.sections].filter(s => s.actif).sort((a, b) => a.ordre - b.ordre);
+
+  const reservation = avecResa && (
+    <div style={{ background: config.couleurFond }}>
+      <AddonsReservationVitrine siteId={siteId} reservationActive theme={themeAddon} idReservation="vlg-reserver" idAbonnement="vlg-abonnements"
+        choix={aFormules ? { label: 'Formule souhaitée', options: [config.essaiChoix, ...config.formules.filter(actif).map(f => f.titre)].filter(Boolean) } : undefined} />
+    </div>
+  );
+  const abonnement = avecAbo && (
+    <div style={{ background: config.couleurFond }}>
+      <AddonsReservationVitrine siteId={siteId} abonnementActif theme={themeAddon} idReservation="vlg-reserver" idAbonnement="vlg-abonnements" />
+    </div>
+  );
+
+  const pale = voile(config.couleurTextePied, 'b3');
+  const titrePied: React.CSSProperties = { fontSize: 13, fontWeight: 700, color: config.couleurTextePied, marginBottom: 16, letterSpacing: '0.08em' };
+  const reseaux = ([['facebook', '📘'], ['twitter', '🐦'], ['instagram', '📸'], ['linkedin', '🔗'], ['youtube', '📺']] as const)
+    .map(([cle, icone]) => ({ cle, icone, url: lienWeb(config.reseaux?.[cle] || '') })).filter(x => x.url);
+  const pied = (
+    <footer style={{ background: config.couleurPied, padding: mobile ? '40px 20px 24px' : '48px 40px 32px', color: pale, overflowWrap: 'anywhere' }}>
+      <div style={{ ...grille(200, mobile ? 32 : 40), maxWidth: 1400, margin: '0 auto 40px' }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}><Logo config={config} couleur={config.couleurTextePied} /></div>
           <p style={{ fontSize: 13, lineHeight: 1.6, marginBottom: 16 }}>{config.descFooter}</p>
-          <div style={{ display: 'flex', gap: 12 }}>
-            {Object.entries(config.reseaux).filter(([, url]) => url && url !== '#').map(([res, url]) => {
-              const icons: Record<string, string> = { facebook: '📘', twitter: '🐦', instagram: '📸', linkedin: '🔗', youtube: '📺' };
-              return (
-                <a key={res} href={url} target="_blank" rel="noreferrer" style={{
-                  width: 36, height: 36, background: 'rgba(255,255,255,0.1)', borderRadius: '50%',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16,
-                  textDecoration: 'none', transition: 'background 0.2s',
-                }} onMouseEnter={e => (e.currentTarget as HTMLAnchorElement).style.background = p}
-                   onMouseLeave={e => (e.currentTarget as HTMLAnchorElement).style.background = 'rgba(255,255,255,0.1)'}>
-                  {icons[res] || '🔗'}
-                </a>
-              );
-            })}
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+            {reseaux.map(x => <a key={x.cle} className="vlg-reseau" href={x.url} target="_blank" rel="noopener noreferrer" aria-label={x.cle} style={{ width: 36, height: 36, background: voile(config.couleurTextePied, '1a'), borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, textDecoration: 'none' }}>{x.icone}</a>)}
           </div>
         </div>
         <div>
-          <p style={{ fontSize: 13, fontWeight: 700, color: '#fff', marginBottom: 16, letterSpacing: '0.08em' }}>NAVIGATION</p>
-          {[['accueil', 'Accueil'], ['formules-page', 'Formules'], ['profs-page', 'Professeurs'], ['blog-page', 'Blog'], ['contact-page', 'Contact']].map(([id, label]) => (
-            <p key={id} onClick={() => setPage(id)} style={{ fontSize: 13, marginBottom: 10, cursor: 'pointer', transition: 'color 0.2s' }}
-               onMouseEnter={e => (e.currentTarget as HTMLParagraphElement).style.color = p}
-               onMouseLeave={e => (e.currentTarget as HTMLParagraphElement).style.color = 'rgba(255,255,255,0.6)'}>
-              {label}
-            </p>
-          ))}
+          <p style={titrePied}>{config.piedNavTitre}</p>
+          {pages.map(([id, , nom]) => <button key={id} type="button" className="vlg-pied-lien" onClick={() => aller(id)} style={{ display: 'block', background: 'none', border: 'none', textAlign: 'left', fontFamily: 'inherit', fontSize: 13, color: pale, marginBottom: 10, cursor: 'pointer' }}>{nom}</button>)}
         </div>
-        <div>
-          <p style={{ fontSize: 13, fontWeight: 700, color: '#fff', marginBottom: 16, letterSpacing: '0.08em' }}>CONTACT</p>
-          <p style={{ fontSize: 13, marginBottom: 6 }}>{config.telephone}</p>
-          <p style={{ fontSize: 13, marginBottom: 6 }}>{config.email}</p>
+        <div style={{ minWidth: 0 }}>
+          <p style={titrePied}>{config.piedContactTitre}</p>
+          {config.telephone && <p style={{ fontSize: 13, marginBottom: 6 }}><a className="vlg-pied-lien" href={`tel:${config.telephone.replace(/[^0-9+]/g, '')}`} style={{ color: pale, textDecoration: 'none' }}>{config.telephone}</a></p>}
+          {config.email && <p style={{ fontSize: 13, marginBottom: 6 }}><a className="vlg-pied-lien" href={`mailto:${config.email}`} style={{ color: pale, textDecoration: 'none' }}>{config.email}</a></p>}
           <p style={{ fontSize: 13, lineHeight: 1.5 }}>{config.adresse}<br />{config.ville}</p>
         </div>
         <div>
-          <p style={{ fontSize: 13, fontWeight: 700, color: '#fff', marginBottom: 16, letterSpacing: '0.08em' }}>SUIVEZ-NOUS</p>
-          <button className="btn-langues-outline" onClick={() => setPage('contact-page')} style={{ background: 'transparent', borderColor: 'rgba(255,255,255,0.3)', color: '#fff', marginBottom: 12 }}>
-            Essai gratuit
-          </button>
+          <p style={titrePied}>{config.piedSuivezTitre}</p>
+          <button type="button" className="vlg-btn-vide" onClick={essai} style={{ borderColor: voile(config.couleurTextePied, '4d'), color: config.couleurTextePied }}>{config.piedBouton}</button>
         </div>
       </div>
-      <div style={{ textAlign: 'center', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 24, fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>
-        © {new Date().getFullYear()} {config.nomEcole} — Propulsé par e-Vend Studio
+      <div style={{ textAlign: 'center', borderTop: `1px solid ${voile(config.couleurTextePied, '1a')}`, paddingTop: 24, fontSize: 12, color: voile(config.couleurTextePied, '66') }}>
+        © {new Date().getFullYear()} {config.nomEcole}{!cacherBadge && ' — Propulsé par e-Vend Studio'}
       </div>
     </footer>
   );
-}
-
-// ─── COMPOSANT PRINCIPAL ─────────────────────────────────────────────────────
-
-export interface TemplateLanguesProps {
-  config?: Partial<ConfigLangues>;
-  isPreview?: boolean;
-}
-
-export default function TemplateLangues({ config: partiel, isPreview }: TemplateLanguesProps) {
-  // Valider les couleurs — si le fond est sombre (< luminance 80) on ignore
-  // car ce template est clair (fond blanc/crème)
-  const estCouleurClaire = (hex?: string): boolean => {
-    if (!hex || typeof hex !== 'string') return false;
-    const h = hex.replace('#', '');
-    if (h.length < 6) return false;
-    const r = parseInt(h.slice(0,2),16), g = parseInt(h.slice(2,4),16), b = parseInt(h.slice(4,6),16);
-    return (r*299 + g*587 + b*114)/1000 > 150;
-  };
-  const fondValide = estCouleurClaire(partiel?.couleurFond);
-
-  const config: ConfigLangues = {
-    ...CONFIG_LANGUES_DEFAUT,
-    ...partiel,
-    // Si fond sombre vient d'un autre template → garder les couleurs par défaut
-    couleurFond:       fondValide ? (partiel?.couleurFond       || CONFIG_LANGUES_DEFAUT.couleurFond)       : CONFIG_LANGUES_DEFAUT.couleurFond,
-    couleurPrimaire:   fondValide ? (partiel?.couleurPrimaire   || CONFIG_LANGUES_DEFAUT.couleurPrimaire)   : CONFIG_LANGUES_DEFAUT.couleurPrimaire,
-    couleurSecondaire: fondValide ? (partiel?.couleurSecondaire || CONFIG_LANGUES_DEFAUT.couleurSecondaire) : CONFIG_LANGUES_DEFAUT.couleurSecondaire,
-    couleurTexte:      fondValide ? (partiel?.couleurTexte      || CONFIG_LANGUES_DEFAUT.couleurTexte)      : CONFIG_LANGUES_DEFAUT.couleurTexte,
-  };
-  config.langues = ea(partiel?.langues, CONFIG_LANGUES_DEFAUT.langues);
-  config.formules = ea(partiel?.formules, CONFIG_LANGUES_DEFAUT.formules);
-  config.professeurs = ea(partiel?.professeurs, CONFIG_LANGUES_DEFAUT.professeurs);
-  config.pourquoiItems = ea(partiel?.pourquoiItems, CONFIG_LANGUES_DEFAUT.pourquoiItems);
-  config.evenements = ea(partiel?.evenements, CONFIG_LANGUES_DEFAUT.evenements);
-  config.articles = ea(partiel?.articles, CONFIG_LANGUES_DEFAUT.articles);
-  config.faq = ea(partiel?.faq, CONFIG_LANGUES_DEFAUT.faq);
-  config.horaires = ea(partiel?.horaires, CONFIG_LANGUES_DEFAUT.horaires);
-  // Valider que les sections correspondent à ce template
-  const VALID_IDS_LANGUES = ['hero', 'langues', 'formules', 'professeurs', 'pourquoi', 'evenements', 'blog', 'faq', 'newsletter', 'contact'];
-  const rawSectionsLangues = ea(partiel?.sections, CONFIG_LANGUES_DEFAUT.sections);
-  config.sections = rawSectionsLangues.every((s: SectionConfig) => VALID_IDS_LANGUES.includes(s.id))
-    ? rawSectionsLangues
-    : CONFIG_LANGUES_DEFAUT.sections;
-
-  const [page, setPage] = useState('accueil');
-
-  useEffect(() => { window.scrollTo(0, 0); }, []);
-
-  const handlePage = (p: string) => {
-    setPage(p);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const sectionsActives = [...config.sections].filter(s => s.actif).sort((a, b) => a.ordre - b.ordre);
-
-  const renderSection = (id: string) => {
-    switch (id) {
-      case 'hero': return <SectionHero config={config} setPage={handlePage} />;
-      case 'langues': return <SectionLangues config={config} />;
-      case 'formules': return <SectionFormules config={config} setPage={handlePage} />;
-      case 'professeurs': return <SectionProfesseurs config={config} />;
-      case 'pourquoi': return <SectionPourquoi config={config} />;
-      case 'evenements': return <SectionEvenements config={config} />;
-      case 'blog': return <SectionBlog config={config} setPage={handlePage} />;
-      case 'faq': return <SectionFAQ config={config} />;
-      case 'newsletter': return <SectionNewsletter config={config} />;
-      case 'contact': return <SectionContact config={config} />;
-      default: return null;
-    }
-  };
 
   return (
-    <div style={{ background: config.couleurFond, margin: 0, padding: 0, fontFamily: "'Inter', sans-serif" }}>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap');
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-      `}</style>
-      <Nav config={config} page={page} setPage={handlePage} />
+    <div ref={racine} className="vlg" style={{ position: 'relative', background: config.couleurFond, color: config.couleurTexte, fontFamily: INTER, overflowX: 'clip', overflowWrap: 'break-word' }}>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" />
+      <style>{getStyle(config)}</style>
+
+      <nav style={{ position: isPreview ? 'absolute' : 'fixed', top: 0, left: 0, right: 0, zIndex: 1000, background: config.couleurBlanc, boxShadow: '0 1px 0 rgba(0,0,0,0.05)' }}>
+        <div style={{ maxWidth: 1400, margin: '0 auto', padding: mobile ? '0 16px' : '0 40px', height: 70, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
+          <button type="button" aria-label="Accueil" onClick={() => aller('accueil')} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+            <Logo config={config} couleur={config.couleurTexte} />
+          </button>
+          {avecMenu ? (
+            <button type="button" aria-label={menu ? 'Fermer le menu' : 'Ouvrir le menu'} aria-expanded={menu} onClick={() => setMenu(!menu)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 22, width: 44, height: 44, flexShrink: 0, color: config.couleurTexte }}>{menu ? '✕' : '☰'}</button>
+          ) : (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+              {liens.map(l => <button key={l.cle} type="button" className={`vlg-nav-lien${page === l.cle ? ' actif' : ''}`} onClick={l.clic}>{l.nom}</button>)}
+              <button type="button" className="vlg-btn" onClick={essai} style={{ marginLeft: 16, whiteSpace: 'nowrap' }}>{config.navEssai}</button>
+            </div>
+          )}
+        </div>
+        {avecMenu && menu && (
+          <div role="dialog" aria-label="Menu" style={{ position: 'absolute', top: '100%', left: 0, right: 0, maxHeight: isPreview ? undefined : 'calc(100vh - 70px)', overflowY: 'auto', background: config.couleurBlanc, padding: 20, display: 'flex', flexDirection: 'column', gap: 4, borderBottom: `2px solid ${p}` }}>
+            {liens.map(l => <button key={l.cle} type="button" onClick={l.clic} style={{ background: 'none', border: 'none', padding: '12px 16px', textAlign: 'left', fontFamily: OUTFIT, fontSize: 14, letterSpacing: '0.08em', color: page === l.cle ? p : config.couleurTexte, cursor: 'pointer', fontWeight: 600, flexShrink: 0 }}>{l.nom}</button>)}
+            <button type="button" className="vlg-btn" onClick={essai} style={{ marginTop: 8, flexShrink: 0 }}>{config.navEssai}</button>
+          </div>
+        )}
+      </nav>
+
       <div style={{ paddingTop: 70 }}>
         {page === 'accueil' && (
-          <>{sectionsActives.map(s => <div key={s.id}>{renderSection(s.id)}</div>)}<Footer config={config} setPage={handlePage} /></>
+          <>
+            {ordre.map(s => (
+              <React.Fragment key={s.id}>
+                {s.id === 'contact' && reservation}
+                {sections[s.id]}
+                {s.id === 'formules' && abonnement}
+              </React.Fragment>
+            ))}
+            {!active('contact') && reservation}
+            {!active('formules') && abonnement}
+          </>
         )}
-        {page === 'formules-page' && (<><SectionFormules config={config} setPage={handlePage} /><Footer config={config} setPage={handlePage} /></>)}
-        {page === 'profs-page' && (<><SectionProfesseurs config={config} /><Footer config={config} setPage={handlePage} /></>)}
-        {page === 'blog-page' && (<><SectionBlog config={config} setPage={handlePage} /><Footer config={config} setPage={handlePage} /></>)}
-        {page === 'contact-page' && (<><SectionContact config={config} /><Footer config={config} setPage={handlePage} /></>)}
+        {page === 'formules-page' && formules}
+        {page === 'profs-page' && sections.professeurs}
+        {page === 'blog-page' && blog(true)}
+        {page === 'contact-page' && <SectionContact {...ctx} vendeurId={vid} choix={choix} />}
+
+        {pubActive && !!vid && (
+          <AddonPubSponsor theme={themeAddon}
+            data={{ siteId: vid, gestionnaireId: vid, pubActive, categorieSite: 'general', titreLabel: 'Nos partenaires' }} />
+        )}
+        {pied}
       </div>
     </div>
   );

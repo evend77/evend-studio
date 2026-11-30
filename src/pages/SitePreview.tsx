@@ -92,7 +92,7 @@ import TemplateAvocat, { lireConfigAvocat } from '../templates/TemplateAvocat';
 import TemplateResto, { lireConfigResto } from '../templates/TemplateResto';
 import TemplateBistro, { lireConfigBistro } from '../templates/TemplateBistro';
 import TemplatePiano                  from '../templates/TemplatePiano';
-import TemplateLangues                from '../templates/TemplateLangues';
+import TemplateLangues, { lireConfigLangues } from '../templates/TemplateLangues';
 import TemplateFormationWeb           from '../templates/TemplateFormationWeb';
 import TemplateEcoleCuisine           from '../templates/TemplateEcoleCuisine';
 import TemplateStudioYoga, { lireConfigYoga } from '../templates/TemplateStudioYoga';
@@ -2146,7 +2146,7 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
     if (templateId === 'vitrine-resto')            return <TemplateResto config={lireConfigResto(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-bistro')           return <TemplateBistro config={lireConfigBistro(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'cours-piano')              return <TemplatePiano config={config} />;
-    if (templateId === 'cours-langues')            return <TemplateLangues config={config} />;
+    if (templateId === 'cours-langues')            return <TemplateLangues config={lireConfigLangues(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} demo={isDemo} {...rdvVitrine} />;
     if (templateId === 'cours-web')                return <TemplateFormationWeb config={config} />;
     if (templateId === 'cours-cuisine')            return <TemplateEcoleCuisine config={config} />;
     if (templateId === 'cours-yoga')               return <TemplateStudioYoga config={lireConfigYoga(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} demo={isDemo} {...rdvVitrine} />;
