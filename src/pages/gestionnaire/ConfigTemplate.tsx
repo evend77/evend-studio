@@ -28,7 +28,7 @@ import ConfigTemplateFormationWeb       from '../studio/ConfigTemplateFormationW
 import ConfigTemplateEcoleCuisine       from '../studio/ConfigTemplateEcoleCuisine';
 import ConfigTemplateStudioYoga         from './ConfigTemplateStudioYoga';
 import ConfigTemplateEquitation         from '../studio/ConfigTemplateEquitation';
-import ConfigTemplateEcolePeinture      from '../studio/ConfigTemplateEcolePeinture';
+import ConfigTemplateEcolePeinture      from './ConfigTemplateEcolePeinture';
 import ConfigTemplateEcoleDanse         from './ConfigTemplateEcoleDanse';
 import ConfigTemplateFoodTruck          from './ConfigTemplateFoodTruck';
 import ConfigTemplateBoulangerie        from './ConfigTemplateBoulangerie';
@@ -201,7 +201,7 @@ export default function ConfigTemplate({ vendeurId, templateId, ...resetProps }:
     if (templateId === 'cours-equitation')
       return wrapper("Centre d'Équitation", '#8b2635', <ConfigTemplateEquitation key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
     if (templateId === 'cours-peinture')
-      return wrapper('École de Peinture', '#e63946', <ConfigTemplateEcolePeinture key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
+      return <ConfigTemplateEcolePeinture key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />;
     if (templateId === 'cours-danse')
       return <ConfigTemplateEcoleDanse key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />;
     if (templateId === 'vitrine-foodtruck')

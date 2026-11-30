@@ -98,7 +98,7 @@ import TemplateFormationWeb           from '../templates/TemplateFormationWeb';
 import TemplateEcoleCuisine           from '../templates/TemplateEcoleCuisine';
 import TemplateStudioYoga, { lireConfigYoga } from '../templates/TemplateStudioYoga';
 import TemplateEquitation             from '../templates/TemplateEquitation';
-import TemplateEcolePeinture          from '../templates/TemplateEcolePeinture';
+import TemplateEcolePeinture, { lireConfigPeinture } from '../templates/TemplateEcolePeinture';
 import TemplateEcoleDanse, { lireConfigDanse } from '../templates/TemplateEcoleDanse';
 import TemplateFoodTruck, { lireConfigFoodTruck } from '../templates/TemplateFoodTruck';
 import TemplateBoulangerie, { lireConfigBoulangerie } from '../templates/TemplateBoulangerie';
@@ -2152,7 +2152,7 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
     if (templateId === 'cours-cuisine')            return <TemplateEcoleCuisine config={config} />;
     if (templateId === 'cours-yoga')               return <TemplateStudioYoga config={lireConfigYoga(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} demo={isDemo} {...rdvVitrine} />;
     if (templateId === 'cours-equitation')         return <TemplateEquitation config={config} />;
-    if (templateId === 'cours-peinture')           return <TemplateEcolePeinture config={config} siteId={siteId} reservationActive={!!options.reservation_ecole} abonnementActive={!!options.abonnement_ecole} />;
+    if (templateId === 'cours-peinture')           return <TemplateEcolePeinture config={lireConfigPeinture(config)} vendeurId={Number(vendeurId || 0)} siteId={siteId} reservationActive={!isDemo && !!options?.reservation_ecole} abonnementActive={!isDemo && !!options?.abonnement_ecole} pubActive={!isDemo && !!options?.pub_sponsor} />;
     if (templateId === 'cours-danse')              return <TemplateEcoleDanse config={lireConfigDanse(config)} vendeurId={Number(vendeurId || 0)} siteId={siteId} reservationActive={!isDemo && !!options?.reservation_ecole} abonnementActive={!isDemo && !!options?.abonnement_ecole} pubActive={!isDemo && !!options?.pub_sponsor} />;
     if (templateId === 'vitrine-foodtruck')        return <TemplateFoodTruck config={lireConfigFoodTruck(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-boulangerie')      return <TemplateBoulangerie config={lireConfigBoulangerie(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
