@@ -1,13 +1,18 @@
 // src/templates/TemplatePiano.tsx
-import { useContactStudio, HoneypotField } from '../hooks/useContactStudio';
-// e-Vend Studio — Template Cours de Piano & Musicien
+// e-Vend Studio — Template Cours de Piano & Musicien (cours-piano)
 // Style : fond noir pur #000 / accent pêche #e8a87c / blanc
 // Typo : Raleway ultra-thin + light (grands titres) + Inter
-// Nav : hamburger fullscreen + initiales logo
+// Nav : hamburger plein écran + initiales logo
 // Sections ON/OFF + réordonnables — Gratuit — Catégorie : cours
+// Contenu enregistré dans config.piano du site (les anciens réglages « à plat » sont encore lus).
+// Add-ons : Réservation, Abonnement, Contact → messagerie, Infolettre, Pub sponsor, « Cacher Propulsé par ».
 
 import React, { useState, useEffect, useRef } from 'react';
-import { useIsMobile } from '../hooks/useIsMobile';
+import AddonContactVitrine, { ChampFormulaire } from '../addons/contact/AddonContactVitrine';
+import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
+import AddonsReservationVitrine, { PropsReservationVitrine } from '../addons/vitrine/AddonsReservationVitrine';
+import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
+import { completer, lienWeb, useCacherBadge, useLargeur, voile } from './communVitrine';
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
 
@@ -41,6 +46,7 @@ export interface Recompense {
   icone: string;
   titre: string;
   description: string;
+  affichage?: 'dessin' | 'emoji'; // dessin d'origine ou l'emoji ci-dessus
 }
 
 export interface ConfigPiano {
@@ -65,7 +71,10 @@ export interface ConfigPiano {
   couleurFond: string;       // #000000
   couleurAccent: string;     // #e8a87c pêche
   couleurTexte: string;      // #ffffff
-  couleurGris: string;       // rgba(255,255,255,0.55)
+  couleurNav: string;
+  couleurTexteNav: string;
+  couleurTexteHero: string;
+  couleurDessin: string;
 
   // Récompenses
   recompenses: Recompense[];
@@ -81,6 +90,40 @@ export interface ConfigPiano {
   // Sections
   sections: SectionConfig[];
   vendeurId?: number;
+  // Textes
+  navAccueil: string;
+  navLecons: string;
+  navGalerie: string;
+  navContact: string;
+  navReserver: string;
+  navAbonnements: string;
+  bioSurtitre: string;
+  boutonCoursTexte: string;
+  recSurtitre: string;
+  recTexte: string;
+  leconsSurtitre: string;
+  leconsTitre: string;
+  leconsTexte: string;
+  boutonSavoirTexte: string;
+  leconsTexte2: string;
+  tarifsSurtitre: string;
+  coursTitre: string;
+  prestationsTitre: string;
+  reserverTexte: string;
+  galerieSurtitre: string;
+  contactSurtitre: string;
+  boutonContactTexte: string;
+  telTitre: string;
+  courrielTitre: string;
+  champNom: string;
+  champTelephone: string;
+  champEmail: string;
+  champMessage: string;
+  choixLabel: string;
+  formulaireBouton: string;
+  succesTitre: string;
+  succesTexte: string;
+  piedDroits: string;
 }
 
 export const CONFIG_PIANO_DEFAUT: ConfigPiano = {
@@ -123,7 +166,10 @@ export const CONFIG_PIANO_DEFAUT: ConfigPiano = {
   couleurFond: '#000000',
   couleurAccent: '#e8a87c',
   couleurTexte: '#ffffff',
-  couleurGris: 'rgba(255,255,255,0.55)',
+  couleurNav: '#0a0a14',
+  couleurTexteNav: '#ffffff',
+  couleurTexteHero: '#ffffff',
+  couleurDessin: '#ffffff',
 
   recompenses: [
     { icone: '🏆', titre: 'Concours International de Piano', description: 'Premier prix au prestigieux Concours International de Piano de Montréal, récompensant l\'excellence technique et l\'expression artistique.' },
@@ -158,15 +204,94 @@ export const CONFIG_PIANO_DEFAUT: ConfigPiano = {
     { id: 'galerie',     actif: true,  ordre: 7, label: 'Galerie'               },
     { id: 'contact',     actif: true,  ordre: 8, label: 'Contact'               },
   ],
+
+  // Textes
+  navAccueil: 'ACCUEIL',
+  navLecons: 'COURS DE PIANO',
+  navGalerie: 'GALERIE',
+  navContact: 'ME CONTACTER',
+  navReserver: 'RÉSERVER',
+  navAbonnements: 'ABONNEMENTS',
+  bioSurtitre: 'À PROPOS DE MOI',
+  boutonCoursTexte: 'Cours de piano',
+  recSurtitre: 'RÉCOMPENSES',
+  recTexte: 'Tout au long de sa brillante carrière, {nom} a été honoré(e) de nombreuses récompenses prestigieuses célébrant son talent exceptionnel et son dévouement à l\'art du piano.',
+  leconsSurtitre: 'COURS DE PIANO',
+  leconsTitre: 'MAÎTRISEZ L\'ART DU PIANO',
+  leconsTexte: 'Découvrez l\'art du piano avec des cours privés adaptés à votre niveau et à votre rythme. Que vous soyez débutant ou musicien avancé, mes cours personnalisés vous aideront à développer votre technique, votre expression musicale et votre confiance au piano.',
+  boutonSavoirTexte: 'En savoir plus',
+  leconsTexte2: 'Chaque cours est conçu autour de vos objectifs musicaux pour assurer des progrès constants et significatifs. Rejoignez-nous et commencez votre parcours musical aujourd\'hui!',
+  tarifsSurtitre: 'TARIFS',
+  coursTitre: 'Cours de Piano',
+  prestationsTitre: 'Prestations & Concerts',
+  reserverTexte: 'Réserver',
+  galerieSurtitre: 'GALERIE',
+  contactSurtitre: 'ME CONTACTER',
+  boutonContactTexte: 'CONTACT',
+  telTitre: 'Téléphone',
+  courrielTitre: 'Courriel',
+  champNom: 'Nom',
+  champTelephone: 'Téléphone',
+  champEmail: 'Email',
+  champMessage: 'Message',
+  choixLabel: 'Je suis intéressé par',
+  formulaireBouton: 'ME CONTACTER',
+  succesTitre: 'MESSAGE ENVOYÉ',
+  succesTexte: 'Je vous répondrai très rapidement.',
+  piedDroits: 'TOUS DROITS RÉSERVÉS',
 };
+
+// ─── LECTURE DES RÉGLAGES ─────────────────────────────────────────────────────
+
+const chaine = (v: any) => (typeof v === 'string' ? v : '');
+const objets = (l: any) => (Array.isArray(l) ? l.filter((x: any) => x && typeof x === 'object') : []);
+const chaines = (l: any): string[] => (Array.isArray(l) ? l.filter(x => typeof x === 'string') : []);
+const couleurOu = (v: any, def: string) => (/^#[0-9a-fA-F]{6}$/.test(chaine(v)) ? v : def);
+
+export const COULEURS_PIANO = ['couleurAccent', 'couleurFond', 'couleurTexte', 'couleurNav', 'couleurTexteNav', 'couleurTexteHero', 'couleurDessin'] as const;
+
+export function completerPiano(c: any): ConfigPiano {
+  const d = CONFIG_PIANO_DEFAUT;
+  const r = completer(d, c);
+  const gardees = objets(r.sections).filter((s: any) => d.sections.some(k => k.id === s.id));
+  const couleurs = Object.fromEntries(COULEURS_PIANO.map(k => [k, couleurOu(r[k], d[k])])) as Pick<ConfigPiano, typeof COULEURS_PIANO[number]>;
+  return {
+    ...r,
+    ...couleurs,
+    sections: [
+      ...gardees.map((s: any) => ({ id: s.id, actif: s.actif !== false, ordre: Number(s.ordre) || 0, label: d.sections.find(k => k.id === s.id)!.label })),
+      ...d.sections.filter(k => !gardees.some((s: any) => s.id === k.id)),
+    ],
+    photosGalerieHero: chaines(r.photosGalerieHero),
+    photosGalerie: chaines(r.photosGalerie),
+    recompenses: objets(r.recompenses).map((x: any) => ({ icone: chaine(x.icone), titre: chaine(x.titre), description: chaine(x.description), affichage: x.affichage === 'emoji' ? 'emoji' as const : 'dessin' as const })),
+    prix: {
+      cours: objets(r.prix?.cours).map((x: any) => ({ formule: chaine(x.formule), prix: chaine(x.prix), duree: chaine(x.duree), description: chaine(x.description), inclus: chaines(x.inclus) })),
+      prestations: objets(r.prix?.prestations).map((x: any) => ({ type: chaine(x.type), prix: chaine(x.prix), description: chaine(x.description) })),
+    },
+  };
+}
+
+// config.piano, sinon les anciens réglages enregistrés directement à la racine
+export function lireConfigPiano(config: any) {
+  if (config?.piano) return config.piano;
+  if (typeof config?.nomArtiste !== 'string') return undefined;
+  // L'ancien template ignorait le fond et la couleur du texte (toujours noir et blanc)
+  const { couleurFond, couleurTexte, ...reste } = config;
+  return reste;
+}
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 
-function useReveal(t = 0.1) {
+const RALEWAY = "'Raleway', sans-serif";
+const INTER = "'Inter', sans-serif";
+const fondImage = (url: string) => (url ? `url("${url.replace(/["\\\n\r]/g, encodeURIComponent)}")` : undefined);
+
+function useReveal(t = 0.02) {
   const ref = useRef<HTMLDivElement>(null);
   const [vis, setVis] = useState(false);
   useEffect(() => {
-    if (!ref.current) return;
+    if (!ref.current || typeof IntersectionObserver === 'undefined') { setVis(true); return; }
     const obs = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setVis(true); obs.disconnect(); } }, { threshold: t });
     obs.observe(ref.current);
     return () => obs.disconnect();
@@ -174,309 +299,153 @@ function useReveal(t = 0.1) {
   return { ref, vis };
 }
 
-function ea<T>(val: any, def: T[]): T[] { return Array.isArray(val) && val.length > 0 ? val : def; }
-
-// ─── NAV — Hamburger + Menu fullscreen ────────────────────────────────────────
-
-function Nav({ config, page, setPage }: { config: ConfigPiano; page: string; setPage: (p: string) => void }) {
-  const { isMobile } = useIsMobile();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const ca = config.couleurAccent;
-
-  const goTo = (p: string) => { setPage(p); setMenuOpen(false); };
-
-  const liens = [
-    ['accueil', 'ACCUEIL'],
-    ['lecons-page', 'COURS DE PIANO'],
-    ['galerie-page', 'GALERIE'],
-    ['contact-page', 'ME CONTACTER'],
-  ];
-
-  return (
-    <>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Raleway:wght@100;200;300;400;600&family=Inter:wght@300;400;500;600&display=swap');
-        .piano-menu-link {
-          font-family:'Raleway',sans-serif; font-size: clamp(36px, 6vw, 72px); font-weight:100;
-          color:#fff; cursor:pointer; background:none; border:none; text-align:left;
-          letter-spacing:0.05em; line-height:1.1; transition:color .3s;
-          display:block; padding:8px 0;
-        }
-        .piano-menu-link:hover { color:${ca}; }
-        .piano-menu-open { animation: menuIn .5s cubic-bezier(.22,1,.36,1) both; }
-        @keyframes menuIn { from{opacity:0;transform:translateY(-20px)}to{opacity:1;transform:translateY(0)} }
-        @keyframes pianoFadeUp { from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:translateY(0)} }
-        .pfu { animation:pianoFadeUp .9s cubic-bezier(.22,1,.36,1) both; }
-        .pfu2 { animation:pianoFadeUp .9s .15s cubic-bezier(.22,1,.36,1) both; }
-        .rv { opacity:0;transform:translateY(32px);transition:opacity .7s ease,transform .7s ease; }
-        .rv.vis { opacity:1;transform:translateY(0); }
-        .rv-l { opacity:0;transform:translateX(-36px);transition:opacity .7s ease,transform .7s ease; }
-        .rv-l.vis { opacity:1;transform:translateX(0); }
-        .rv-r { opacity:0;transform:translateX(36px);transition:opacity .7s ease,transform .7s ease; }
-        .rv-r.vis { opacity:1;transform:translateX(0); }
-        .label-section {
-          display:inline-flex; align-items:center; gap:10px;
-          font-family:'Raleway',sans-serif; font-size:12px; font-weight:300;
-          letter-spacing:0.2em; text-transform:uppercase; color:${ca};
-          margin-bottom:20px;
-        }
-        .label-section::before { content:''; display:block; width:28px; height:1px; background:${ca}; }
-        .btn-piano {
-          border:1px solid rgba(255,255,255,0.5); background:transparent; color:#fff;
-          padding:14px 40px; font-family:'Raleway',sans-serif; font-size:13px; font-weight:300;
-          letter-spacing:0.15em; cursor:pointer; transition:all .3s; text-transform:uppercase;
-        }
-        .btn-piano:hover { border-color:#fff; background:rgba(255,255,255,0.06); }
-        .input-piano {
-          width:100%; padding:14px 0; background:transparent;
-          border:none; border-bottom:1px solid rgba(255,255,255,0.2);
-          color:#fff; font-family:'Raleway',sans-serif; font-size:14px; font-weight:300;
-          outline:none; letter-spacing:0.08em; box-sizing:border-box; transition:border-color .2s;
-        }
-        .input-piano:focus { border-bottom-color:${ca}; }
-        .input-piano::placeholder { color:rgba(255,255,255,0.3); text-transform:uppercase; font-size:12px; letter-spacing:0.15em; }
-        .carte-prix {
-          border:1px solid rgba(255,255,255,0.12); padding:36px 32px;
-          transition:border-color .3s,transform .3s;
-        }
-        .carte-prix:hover { border-color:${ca}; transform:translateY(-4px); }
-        .galerie-item { overflow:hidden; cursor:default; }
-        .galerie-item img { transition:transform .6s ease; display:block; width:100%; height:100%; object-fit:cover; }
-        .galerie-item:hover img { transform:scale(1.06); }
-      `}</style>
-
-      {/* Barre nav */}
-      <nav style={{
-        position: 'fixed', top: 0, left: 0, right: 0, zIndex: 1000,
-        padding: '24px 40px', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-        background: 'rgba(10,10,20,.88)',
-        transition: 'background .3s',
-      }}>
-        {/* Initiales logo */}
-        <div onClick={() => goTo('accueil')} style={{ cursor: 'pointer', fontFamily: "'Raleway', sans-serif", fontSize: 28, fontWeight: 100, color: '#fff', letterSpacing: '0.05em' }}>
-          {config.initiales}
-        </div>
-
-        {/* Droite : réseaux + burger */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
-          {config.reseaux?.facebook && (
-            <a href={config.reseaux.facebook} target="_blank" rel="noreferrer" style={{ color: '#fff', fontSize: 18, textDecoration: 'none', opacity: 0.8, transition: 'opacity .2s' }}
-              onMouseEnter={e => (e.currentTarget as HTMLAnchorElement).style.opacity = '1'}
-              onMouseLeave={e => (e.currentTarget as HTMLAnchorElement).style.opacity = '0.8'}>📘</a>
-          )}
-          {config.reseaux?.instagram && (
-            <a href={config.reseaux.instagram} target="_blank" rel="noreferrer" style={{ color: '#fff', fontSize: 18, textDecoration: 'none', opacity: 0.8, transition: 'opacity .2s' }}
-              onMouseEnter={e => (e.currentTarget as HTMLAnchorElement).style.opacity = '1'}
-              onMouseLeave={e => (e.currentTarget as HTMLAnchorElement).style.opacity = '0.8'}>📸</a>
-          )}
-
-          {/* Burger */}
-          <button onClick={() => setMenuOpen(!menuOpen)} style={{
-            background: 'none', border: 'none', cursor: 'pointer',
-            display: 'flex', flexDirection: 'column', gap: 5, padding: 4,
-          }}>
-            <span style={{ display: 'block', width: 24, height: 1.5, background: '#fff', transition: 'transform .3s, opacity .3s', transform: menuOpen ? 'translateY(6.5px) rotate(45deg)' : 'none' }} />
-            <span style={{ display: 'block', width: 24, height: 1.5, background: '#fff', transition: 'opacity .3s', opacity: menuOpen ? 0 : 1 }} />
-            <span style={{ display: 'block', width: 24, height: 1.5, background: '#fff', transition: 'transform .3s', transform: menuOpen ? 'translateY(-6.5px) rotate(-45deg)' : 'none' }} />
-          </button>
-        </div>
-      </nav>
-
-      {/* Menu fullscreen */}
-      {menuOpen && (
-        <div style={{
-          position: 'fixed', inset: 0, zIndex: 999, background: 'rgba(0,0,0,0.97)',
-          display: 'flex', flexDirection: 'column', justifyContent: 'center',
-          padding: isMobile ? '60px 20px' : '80px 60px',
-        }} className="piano-menu-open">
-          <div style={{ marginBottom: 60 }}>
-            {liens.map(([id, label], i) => (
-              <button key={id} className="piano-menu-link"
-                style={{ animationDelay: `${i * 0.08}s`, color: page === id ? ca : '#fff' }}
-                onClick={() => goTo(id)}>
-                {label}
-              </button>
-            ))}
-          </div>
-          {/* Initiales bas droite */}
-          <div style={{ position: 'absolute', bottom: 40, right: 60, fontFamily: "'Raleway', sans-serif", fontSize: 36, fontWeight: 100, color: '#fff', opacity: 0.3 }}>
-            {config.initiales}
-          </div>
-        </div>
-      )}
-    </>
-  );
+function getStyle(c: ConfigPiano) {
+  const ca = c.couleurAccent;
+  const t = c.couleurTexte;
+  // :where() = priorité nulle, pour ne pas écraser le style des add-ons
+  return `
+    :where(.vpi) *, :where(.vpi) { box-sizing: border-box; margin: 0; padding: 0; }
+    .vpi [id^="vpi-"] { scroll-margin-top: 80px; }
+    .vpi-menu-lien { font-family:${RALEWAY}; font-weight:100; cursor:pointer; background:none; border:none; text-align:left; letter-spacing:0.05em; line-height:1.1; transition:color .3s; display:block; padding:8px 0; }
+    .vpi-menu-lien:hover { color:${ca} !important; }
+    .vpi-menu { animation: vpi-menu .5s cubic-bezier(.22,1,.36,1) both; }
+    @keyframes vpi-menu { from{opacity:0;transform:translateY(-20px)} to{opacity:1;transform:translateY(0)} }
+    @keyframes vpi-monte { from{opacity:0;transform:translateY(28px)} to{opacity:1;transform:translateY(0)} }
+    .vpi-monte { animation:vpi-monte .9s cubic-bezier(.22,1,.36,1) both; }
+    .vpi-monte2 { animation:vpi-monte .9s .15s cubic-bezier(.22,1,.36,1) both; }
+    .vpi-rv { opacity:0; transform:translateY(32px); transition:opacity .7s ease,transform .7s ease; }
+    .vpi-rv.vis { opacity:1; transform:translateY(0); }
+    .vpi-label { display:inline-flex; align-items:center; gap:10px; font-family:${RALEWAY}; font-size:12px; font-weight:300; letter-spacing:0.2em; text-transform:uppercase; color:${ca}; }
+    .vpi-label::before { content:''; display:block; width:28px; height:1px; background:${ca}; flex-shrink:0; }
+    .vpi-btn { display:inline-block; border:1px solid ${voile(t, '80')}; background:transparent; color:${t}; padding:14px 40px; font-family:${RALEWAY}; font-size:13px; font-weight:300; letter-spacing:0.15em; cursor:pointer; transition:all .3s; text-transform:uppercase; text-align:center; }
+    .vpi-btn:hover { border-color:${t}; background:${voile(t, '0f')}; }
+    .vpi-carte { border:1px solid ${voile(t, '1f')}; padding:36px 32px; transition:border-color .3s,transform .3s; display:flex; flex-direction:column; min-width:0; }
+    .vpi-carte:hover { border-color:${ca}; transform:translateY(-4px); }
+    .vpi-recompense { border:1px solid ${voile(t, '1a')}; transition:border-color .3s; }
+    .vpi-recompense:hover { border-color:${voile(ca, '60')}; }
+    .vpi-grille { position:relative; overflow:hidden; clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 20px 100%, 0 calc(100% - 20px)); }
+    .vpi-grille img { width:100%; height:100%; object-fit:cover; display:block; transition:transform .6s ease,filter .4s; filter:brightness(0.7); }
+    .vpi-grille:hover img { transform:scale(1.08); filter:brightness(1); }
+    .vpi-galerie { overflow:hidden; min-width:0; }
+    .vpi-galerie img { display:block; width:100%; height:100%; object-fit:cover; transition:transform .6s ease; }
+    .vpi-galerie:hover img { transform:scale(1.06); }
+    .vpi-zoom { transition:transform .6s; }
+    .vpi-zoom:hover { transform:scale(1.04); }
+    .vpi .vpi-formulaire .evend-addon-contact { background:transparent !important; }
+    .vpi .vpi-formulaire .evend-addon-contact > div { border:none !important; padding:0 !important; }
+    .vpi .vpi-formulaire h3:empty { display:none; }
+    .vpi .vpi-formulaire .evend-addon-contact .ea-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+    .vpi .vpi-formulaire .evend-addon-contact .ea-inp { background:transparent; border:none; border-bottom:1px solid ${voile(t, '33')}; border-radius:0; padding:14px 0; font-weight:300; letter-spacing:0.08em; }
+    .vpi .vpi-formulaire .evend-addon-contact .ea-inp:focus { border-bottom-color:${ca}; }
+    .vpi .vpi-formulaire .evend-addon-contact .ea-inp::placeholder { color:${voile(t, '66')}; text-transform:uppercase; font-size:12px; letter-spacing:0.15em; }
+    .vpi .vpi-formulaire .evend-addon-contact .ea-btn { width:auto !important; align-self:flex-start; background:transparent; color:${t}; border:1px solid ${voile(t, '80')}; padding:14px 40px; font-weight:300; letter-spacing:0.15em; text-transform:uppercase; }
+    @media (prefers-reduced-motion: reduce) { .vpi * { animation:none !important; transition:none !important; } .vpi-rv { opacity:1; transform:none; } }
+  `;
 }
 
-// ─── SECTION HERO ─────────────────────────────────────────────────────────────
+type Page = 'accueil' | 'lecons-page' | 'galerie-page' | 'contact-page';
+interface Ctx { config: ConfigPiano; mobile: boolean; petit: boolean; largeur: number; }
 
-function SectionHero({ config }: { config: ConfigPiano }) {
-  const { isMobile } = useIsMobile();
+const marge = (mobile: boolean): React.CSSProperties => ({ padding: mobile ? '72px 20px' : '120px 60px' });
+const Label = ({ texte, mobile }: { texte: string; mobile: boolean }) => <div style={{ marginBottom: mobile ? 36 : 60 }}><span className="vpi-label">{texte}</span></div>;
+const telephoneLien = (v: string) => `tel:${v.replace(/[^0-9+]/g, '')}`;
+
+// ─── HERO ─────────────────────────────────────────────────────────────────────
+
+function SectionHero({ config, mobile, largeur, isPreview }: Ctx & { isPreview?: boolean }) {
+  const mots = config.nomArtiste.split(' ').filter(Boolean);
+  const long = Math.max(1, ...mots.map(m => m.length));
+  const place = mobile ? largeur - 40 : largeur / 2 - 40;
+  const taille = Math.max(26, Math.min(130, Math.max(56, largeur * 0.1), Math.floor(place / (long * 0.7))));
+  const clair = config.couleurTexteHero;
   return (
-    <section style={{ background: '#000', minHeight: '100vh', position: 'relative', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', overflow: 'hidden' }}>
-      {/* Photo fond */}
-      <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${config.photoHero})`, backgroundSize: 'cover', backgroundPosition: 'center', filter: 'brightness(0.3)' }} />
-
-      {/* Contenu */}
-      <div style={{ position: 'relative', padding: '40px 60px 80px', display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 40, alignItems: 'flex-end' }}>
-        {/* Nom géant */}
-        <div>
-          <h1 className="pfu" style={{
-            fontFamily: "'Raleway', sans-serif",
-            fontSize: 'clamp(56px, 10vw, 130px)',
-            fontWeight: 100, color: '#fff',
-            lineHeight: 0.9, letterSpacing: '0.02em',
-            margin: 0,
-          }}>
-            {config.nomArtiste.split(' ').map((mot, i) => (
-              <span key={i} style={{ display: 'block' }}>{mot.toUpperCase()}</span>
-            ))}
+    <section style={{ background: '#000', minHeight: isPreview ? 700 : '100vh', position: 'relative', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', overflow: 'hidden' }}>
+      <div style={{ position: 'absolute', inset: 0, backgroundImage: fondImage(config.photoHero), backgroundSize: 'cover', backgroundPosition: 'center', filter: 'brightness(0.3)' }} />
+      <div style={{ position: 'relative', padding: mobile ? '110px 20px 56px' : '110px 60px 80px', display: 'grid', gridTemplateColumns: mobile ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))', gap: mobile ? 24 : 40, alignItems: 'flex-end' }}>
+        <div style={{ minWidth: 0 }}>
+          <h1 className="vpi-monte" style={{ fontFamily: RALEWAY, fontSize: taille, fontWeight: 100, color: clair, lineHeight: 0.9, letterSpacing: '0.02em' }}>
+            {mots.map((mot, i) => <span key={i} style={{ display: 'block' }}>{mot.toUpperCase()}</span>)}
           </h1>
-          <p className="pfu2" style={{
-            fontFamily: "'Raleway', sans-serif",
-            fontSize: 'clamp(12px, 1.5vw, 16px)',
-            fontWeight: 300, color: '#fff',
-            letterSpacing: '0.5em', marginTop: 20, textTransform: 'uppercase', opacity: 0.8,
-          }}>
-            {config.titre}
-          </p>
+          <p className="vpi-monte2" style={{ fontFamily: RALEWAY, fontSize: mobile ? 12 : 16, fontWeight: 300, color: clair, letterSpacing: '0.5em', marginTop: 20, textTransform: 'uppercase', opacity: 0.8 }}>{config.titre}</p>
         </div>
-
-        {/* Texte droite */}
-        <div className="pfu2" style={{ paddingBottom: 8 }}>
-          <p style={{
-            fontFamily: "'Raleway', sans-serif", fontSize: 14, fontWeight: 300,
-            color: 'rgba(255,255,255,0.65)', lineHeight: 1.9, maxWidth: 420,
-          }}>
-            {config.slogan}
-          </p>
+        <div className="vpi-monte2" style={{ paddingBottom: 8 }}>
+          <p style={{ fontFamily: RALEWAY, fontSize: 14, fontWeight: 300, color: voile(clair, 'a6'), lineHeight: 1.9, maxWidth: 420 }}>{config.slogan}</p>
         </div>
       </div>
     </section>
   );
 }
 
-// ─── SECTION BIO ──────────────────────────────────────────────────────────────
+// ─── BIOGRAPHIE ───────────────────────────────────────────────────────────────
 
-function SectionBio({ config, setPage }: { config: ConfigPiano; setPage: (p: string) => void }) {
-  const { isMobile } = useIsMobile();
-  const ca = config.couleurAccent;
-  const rvL = useReveal(0.08);
-  const rvR = useReveal(0.08);
-
+function SectionBio({ config, mobile, voirCours }: Ctx & { voirCours: () => void }) {
+  const texte = useReveal();
+  const image = useReveal();
   return (
-    <section style={{ background: '#000', padding: '120px 60px' }}>
-      {/* Label section */}
-      <div style={{ marginBottom: 60 }}>
-        <span className="label-section">À PROPOS DE MOI</span>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: isMobile ? 32 : 80, alignItems: 'center' }}>
-        {/* Texte gauche */}
-        <div ref={rvL.ref} className={`rv-l${rvL.vis ? ' vis' : ''}`}>
-          <p style={{ fontFamily: "'Raleway', sans-serif", fontSize: 'clamp(15px, 1.6vw, 19px)', fontWeight: 300, color: '#fff', lineHeight: 1.9, marginBottom: 40 }}>
-            {config.descriptionBio}
-          </p>
-          <button className="btn-piano" onClick={() => setPage('lecons-page')}>
-            Cours de piano
-          </button>
+    <section style={{ ...marge(mobile), background: config.couleurFond }}>
+      <Label texte={config.bioSurtitre} mobile={mobile} />
+      <div style={{ display: 'grid', gridTemplateColumns: mobile ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))', gap: mobile ? 40 : 80, alignItems: 'center' }}>
+        <div ref={texte.ref} className={`vpi-rv${texte.vis ? ' vis' : ''}`} style={{ minWidth: 0 }}>
+          <p style={{ fontFamily: RALEWAY, fontSize: mobile ? 15 : 19, fontWeight: 300, color: config.couleurTexte, lineHeight: 1.9, marginBottom: 40, whiteSpace: 'pre-line' }}>{config.descriptionBio}</p>
+          <button type="button" className="vpi-btn" onClick={voirCours}>{config.boutonCoursTexte}</button>
         </div>
-
-        {/* Photo droite avec plan de composition */}
-        <div ref={rvR.ref} className={`rv-r${rvR.vis ? ' vis' : ''}`} style={{ position: 'relative' }}>
+        <div ref={image.ref} className={`vpi-rv${image.vis ? ' vis' : ''}`} style={{ position: 'relative', minWidth: 0, marginBottom: config.photoBio2 ? 40 : 0 }}>
           <div style={{ overflow: 'hidden', aspectRatio: '3/4' }}>
-            <img src={config.photoBio} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', filter: 'brightness(0.85)', transition: 'transform .6s' }}
-              onMouseEnter={e => (e.currentTarget as HTMLImageElement).style.transform = 'scale(1.04)'}
-              onMouseLeave={e => (e.currentTarget as HTMLImageElement).style.transform = 'scale(1)'} />
+            {config.photoBio && <img className="vpi-zoom" src={config.photoBio} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', filter: 'brightness(0.85)' }} />}
           </div>
-          {/* Ligne accent */}
-          <div style={{ position: 'absolute', bottom: -16, left: -16, width: 80, height: 80, border: `1px solid ${ca}50` }} />
+          <div style={{ position: 'absolute', bottom: -16, left: -16, width: 80, height: 80, border: `1px solid ${voile(config.couleurAccent, '50')}`, pointerEvents: 'none' }} />
+          {config.photoBio2 && (
+            <img src={config.photoBio2} alt="" style={{ position: 'absolute', right: mobile ? -8 : -24, bottom: -40, width: '42%', aspectRatio: '3/4', objectFit: 'cover', display: 'block', border: `6px solid ${config.couleurFond}`, boxShadow: '0 16px 40px rgba(0,0,0,0.45)' }} />
+          )}
         </div>
       </div>
     </section>
   );
 }
 
-// ─── SECTION GRILLE DIAGONALE ─────────────────────────────────────────────────
+// ─── GRILLE DE PHOTOS ─────────────────────────────────────────────────────────
 
-function SectionGrille({ config }: { config: ConfigPiano }) {
-  const { isMobile } = useIsMobile();
-  const photos = ea(config.photosGalerieHero, CONFIG_PIANO_DEFAUT.photosGalerieHero);
-
+function SectionGrille({ config, mobile }: Ctx) {
+  const photos = config.photosGalerieHero.filter(Boolean).slice(0, 9);
+  if (!photos.length) return null;
   return (
-    <section style={{ background: '#000', padding: '0' }}>
-      {/* Grille 3x3 avec effet diagonal clip-path */}
-      <style>{`
-        .grille-cell { position:relative; overflow:hidden; }
-        .grille-cell img { width:100%; height:100%; object-fit:cover; display:block; transition:transform .6s ease,filter .4s; filter:brightness(0.7); }
-        .grille-cell:hover img { transform:scale(1.08); filter:brightness(1); }
-        .grille-diagonal { clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 20px 100%, 0 calc(100% - 20px)); }
-      `}</style>
-      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr 1fr', gridTemplateRows: 'repeat(3, 200px)', gap: 3 }}>
-        {photos.slice(0, 9).map((url, i) => (
-          <div key={i} className="grille-cell grille-diagonal">
-            <img src={url} alt="" />
-          </div>
-        ))}
+    <section style={{ background: config.couleurFond }}>
+      <div style={{ display: 'grid', gridTemplateColumns: mobile ? 'minmax(0, 1fr)' : 'repeat(3, minmax(0, 1fr))', gridAutoRows: 200, gap: 3 }}>
+        {photos.map((url, i) => <div key={i} className="vpi-grille"><img src={url} alt="" /></div>)}
       </div>
     </section>
   );
 }
 
-// ─── SECTION RÉCOMPENSES ──────────────────────────────────────────────────────
+// ─── RÉCOMPENSES ──────────────────────────────────────────────────────────────
 
-function SectionRecompenses({ config }: { config: ConfigPiano }) {
-  const ca = config.couleurAccent;
-  const rv = useReveal(0.05);
-  const recompenses = ea(config.recompenses, CONFIG_PIANO_DEFAUT.recompenses);
+const Dessin = ({ couleur }: { couleur: string }) => (
+  <svg viewBox="0 0 40 40" width="40" height="40" fill="none" stroke={couleur} strokeWidth="1.5" aria-hidden="true">
+    <path d="M14 4h12v12c0 6.627-5.373 12-12 12S2 22.627 2 16V4h12z" transform="translate(7,2)" />
+    <path d="M8 28v4M12 32H4" transform="translate(8,2)" />
+    <path d="M14 4H2v4c0 2.209 1.791 4 4 4h2" transform="translate(7,2)" />
+    <path d="M10 4h12v4c0 2.209-1.791 4-4 4h-2" transform="translate(7,2)" />
+  </svg>
+);
 
+function SectionRecompenses({ config, mobile }: Ctx) {
+  const rv = useReveal();
+  const t = config.couleurTexte;
+  if (!config.recompenses.length) return null;
   return (
-    <section style={{ background: '#000', padding: '120px 60px' }}>
-      <div style={{ marginBottom: 60 }}>
-        <span className="label-section">RÉCOMPENSES</span>
-      </div>
-
-      <p style={{ fontFamily: "'Raleway', sans-serif", fontSize: 'clamp(15px, 1.5vw, 18px)', fontWeight: 300, color: 'rgba(255,255,255,0.7)', lineHeight: 1.9, maxWidth: 760, marginBottom: 80, textAlign: 'center', margin: '0 auto 80px' }}>
-        Tout au long de sa brillante carrière, {config.nomArtiste} a été honoré(e) de nombreuses récompenses prestigieuses célébrant son talent exceptionnel et son dévouement à l'art du piano.
-      </p>
-
-      {/* Cards récompenses — alternance avec fond fumée */}
-      <div ref={rv.ref} className={`rv${rv.vis ? ' vis' : ''}`}>
-        {recompenses.map((r, i) => (
+    <section style={{ ...marge(mobile), background: config.couleurFond }}>
+      <Label texte={config.recSurtitre} mobile={mobile} />
+      {config.recTexte && <p style={{ fontFamily: RALEWAY, fontSize: mobile ? 15 : 18, fontWeight: 300, color: voile(t, 'b3'), lineHeight: 1.9, maxWidth: 760, textAlign: 'center', margin: mobile ? '0 auto 48px' : '0 auto 80px' }}>{config.recTexte.split('{nom}').join(config.nomArtiste)}</p>}
+      <div ref={rv.ref} className={`vpi-rv${rv.vis ? ' vis' : ''}`}>
+        {config.recompenses.map((r, i) => (
           <div key={i} style={{ position: 'relative', marginBottom: 40 }}>
-            {/* Fond fumée visuel */}
-            {i % 2 !== 0 && (
-              <div style={{
-                position: 'absolute', inset: 0,
-                background: `radial-gradient(ellipse at ${i % 2 === 0 ? 'left' : 'right'} center, ${ca}15, transparent 60%)`,
-                pointerEvents: 'none',
-              }} />
-            )}
-            <div style={{
-              border: `1px solid rgba(255,255,255,0.1)`,
-              padding: '40px 48px',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              flexDirection: 'column', textAlign: 'center',
-              transition: 'border-color .3s',
-              maxWidth: 560, margin: '0 auto',
-            }}
-              onMouseEnter={e => (e.currentTarget as HTMLDivElement).style.borderColor = `${ca}60`}
-              onMouseLeave={e => (e.currentTarget as HTMLDivElement).style.borderColor = 'rgba(255,255,255,0.1)'}>
-              {/* Icône trophée SVG */}
-              <div style={{ fontSize: 40, marginBottom: 20, opacity: 0.8 }}>
-                <svg viewBox="0 0 40 40" width="40" height="40" fill="none" stroke="white" strokeWidth="1.5">
-                  <path d="M14 4h12v12c0 6.627-5.373 12-12 12S2 22.627 2 16V4h12z" transform="translate(7,2)" />
-                  <path d="M8 28v4M12 32H4" transform="translate(8,2)" />
-                  <path d="M14 4H2v4c0 2.209 1.791 4 4 4h2" transform="translate(7,2)" />
-                  <path d="M10 4h12v4c0 2.209-1.791 4-4 4h-2" transform="translate(7,2)" />
-                </svg>
+            {i % 2 !== 0 && <div style={{ position: 'absolute', inset: 0, background: `radial-gradient(ellipse at right center, ${voile(config.couleurAccent, '15')}, transparent 60%)`, pointerEvents: 'none' }} />}
+            <div className="vpi-recompense" style={{ position: 'relative', padding: mobile ? '32px 20px' : '40px 48px', display: 'flex', alignItems: 'center', flexDirection: 'column', textAlign: 'center', maxWidth: 560, margin: '0 auto' }}>
+              <div style={{ fontSize: 40, marginBottom: 20, opacity: 0.8, lineHeight: 1 }}>
+                {r.affichage === 'emoji' && r.icone ? r.icone : <Dessin couleur={config.couleurDessin} />}
               </div>
-              <h3 style={{ fontFamily: "'Raleway', sans-serif", fontSize: 'clamp(18px, 2vw, 26px)', fontWeight: 200, color: '#fff', marginBottom: 16, lineHeight: 1.3 }}>
-                {r.titre}
-              </h3>
-              <p style={{ fontFamily: "'Raleway', sans-serif", fontSize: 14, fontWeight: 300, color: 'rgba(255,255,255,0.55)', fontStyle: 'italic', lineHeight: 1.7 }}>
-                {r.description}
-              </p>
+              <h3 style={{ fontFamily: RALEWAY, fontSize: mobile ? 19 : 26, fontWeight: 200, color: t, marginBottom: 16, lineHeight: 1.3 }}>{r.titre}</h3>
+              <p style={{ fontFamily: RALEWAY, fontSize: 14, fontWeight: 300, color: voile(t, '8c'), fontStyle: 'italic', lineHeight: 1.7 }}>{r.description}</p>
             </div>
           </div>
         ))}
@@ -485,339 +454,341 @@ function SectionRecompenses({ config }: { config: ConfigPiano }) {
   );
 }
 
-// ─── SECTION LEÇONS ───────────────────────────────────────────────────────────
+// ─── COURS DE PIANO ───────────────────────────────────────────────────────────
 
-function SectionLecons({ config }: { config: ConfigPiano }) {
-  const { isMobile } = useIsMobile();
-  const ca = config.couleurAccent;
-  const rv = useReveal(0.05);
-
+function SectionLecons({ config, mobile, largeur, voirTarifs }: Ctx & { voirTarifs: () => void }) {
+  const rv = useReveal();
+  const t = config.couleurTexte;
+  const deux = mobile ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))';
+  const bloc: React.CSSProperties = { padding: mobile ? '36px 0' : 60, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'stretch', minWidth: 0 };
+  const texte: React.CSSProperties = { fontFamily: RALEWAY, fontSize: 15, fontWeight: 300, color: voile(t, 'a6'), lineHeight: 1.9 };
+  const image: React.CSSProperties = { width: '100%', height: '100%', objectFit: 'cover', display: 'block' };
   return (
-    <section style={{ background: '#000', padding: '120px 60px' }}>
-      <div style={{ marginBottom: 60 }}>
-        <span className="label-section">COURS DE PIANO</span>
-      </div>
-
-      <div ref={rv.ref} className={`rv${rv.vis ? ' vis' : ''}`} style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 0 }}>
-        {/* Photo + nuages */}
-        <div style={{ position: 'relative', overflow: 'hidden', minHeight: 500 }}>
-          <img src={config.photoLecons} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+    <section style={{ ...marge(mobile), background: config.couleurFond }}>
+      <Label texte={config.leconsSurtitre} mobile={mobile} />
+      <div ref={rv.ref} className={`vpi-rv${rv.vis ? ' vis' : ''}`} style={{ display: 'grid', gridTemplateColumns: deux }}>
+        <div style={{ position: 'relative', overflow: 'hidden', minHeight: mobile ? 300 : 500, minWidth: 0 }}>
+          {config.photoLecons && <img src={config.photoLecons} alt="" style={image} />}
         </div>
-
-        {/* Texte droite */}
-        <div style={{ padding: '60px 60px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-          <h2 style={{ fontFamily: "'Raleway', sans-serif", fontSize: 'clamp(28px, 3.5vw, 48px)', fontWeight: 100, color: '#fff', letterSpacing: '0.05em', lineHeight: 1.2, marginBottom: 28, textTransform: 'uppercase' }}>
-            MAÎTRISEZ L'ART DU PIANO
-          </h2>
-          <p style={{ fontFamily: "'Raleway', sans-serif", fontSize: 15, fontWeight: 300, color: 'rgba(255,255,255,0.65)', lineHeight: 1.9, marginBottom: 36 }}>
-            Découvrez l'art du piano avec des cours privés adaptés à votre niveau et à votre rythme. Que vous soyez débutant ou musicien avancé, mes cours personnalisés vous aideront à développer votre technique, votre expression musicale et votre confiance au piano.
-          </p>
-          <button className="btn-piano">En savoir plus</button>
+        <div style={bloc}>
+          <h2 style={{ fontFamily: RALEWAY, fontSize: mobile ? 28 : Math.max(28, Math.min(48, largeur * 0.035)), fontWeight: 100, color: t, letterSpacing: '0.05em', lineHeight: 1.2, marginBottom: 28, textTransform: 'uppercase' }}>{config.leconsTitre}</h2>
+          <p style={{ ...texte, marginBottom: 36 }}>{config.leconsTexte}</p>
+          <button type="button" className="vpi-btn" onClick={voirTarifs}>{config.boutonSavoirTexte}</button>
         </div>
       </div>
-
-      {/* Photo + texte 2 */}
-      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 0, marginTop: 3 }}>
-        <div style={{ padding: '60px 60px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-          <p style={{ fontFamily: "'Raleway', sans-serif", fontSize: 15, fontWeight: 300, color: 'rgba(255,255,255,0.65)', lineHeight: 1.9 }}>
-            Chaque cours est conçu autour de vos objectifs musicaux pour assurer des progrès constants et significatifs. Rejoignez-nous et commencez votre parcours musical aujourd'hui!
-          </p>
-        </div>
-        <div style={{ overflow: 'hidden', minHeight: 340 }}>
-          <img src={config.photoLecons2} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', filter: 'brightness(0.75)' }} />
+      <div style={{ display: 'grid', gridTemplateColumns: deux, marginTop: 3 }}>
+        <div style={bloc}><p style={texte}>{config.leconsTexte2}</p></div>
+        <div style={{ overflow: 'hidden', minHeight: mobile ? 260 : 340, minWidth: 0 }}>
+          {config.photoLecons2 && <img src={config.photoLecons2} alt="" style={{ ...image, filter: 'brightness(0.75)' }} />}
         </div>
       </div>
     </section>
   );
 }
 
-// ─── SECTION TARIFS ───────────────────────────────────────────────────────────
+// ─── TARIFS ───────────────────────────────────────────────────────────────────
 
-function SectionTarifs({ config, setPage }: { config: ConfigPiano; setPage: (p: string) => void }) {
-  const { isMobile } = useIsMobile();
+function SectionTarifs({ config, mobile, largeur, reserver }: Ctx & { reserver: (formule: string) => void }) {
+  const rv = useReveal();
   const ca = config.couleurAccent;
-  const rv = useReveal(0.05);
-  const cours = ea(config.prix?.cours || [], CONFIG_PIANO_DEFAUT.prix.cours);
-  const prestations = ea(config.prix?.prestations || [], CONFIG_PIANO_DEFAUT.prix.prestations);
-
+  const t = config.couleurTexte;
+  const { cours, prestations } = config.prix;
+  const titre: React.CSSProperties = { fontFamily: RALEWAY, fontSize: mobile ? 24 : 36, fontWeight: 200, color: t, letterSpacing: '0.1em', textTransform: 'uppercase' };
+  if (!cours.length && !prestations.length) return null;
   return (
-    <section style={{ background: '#000', padding: '120px 60px' }}>
-      <div style={{ marginBottom: 60 }}>
-        <span className="label-section">TARIFS</span>
+    <section id="vpi-tarifs" style={{ ...marge(mobile), background: config.couleurFond }}>
+      <Label texte={config.tarifsSurtitre} mobile={mobile} />
+      <div ref={rv.ref} className={`vpi-rv${rv.vis ? ' vis' : ''}`} style={{ maxWidth: 1200, margin: '0 auto' }}>
+        {cours.length > 0 && (
+          <>
+            <h2 style={{ ...titre, marginBottom: mobile ? 32 : 48 }}>{config.coursTitre}</h2>
+            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${mobile ? 1 : largeur < 1000 ? 2 : 3}, minmax(0, 1fr))`, gap: 24, marginBottom: prestations.length ? 80 : 0 }}>
+              {cours.map((c, i) => (
+                <div key={i} className="vpi-carte" style={{ padding: mobile ? '28px 22px' : undefined }}>
+                  <p style={{ fontFamily: RALEWAY, fontSize: 11, fontWeight: 600, color: ca, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 12 }}>{c.formule}</p>
+                  <p style={{ fontFamily: RALEWAY, fontSize: 48, fontWeight: 100, color: t, lineHeight: 1, marginBottom: 4 }}>{c.prix}</p>
+                  <p style={{ fontFamily: INTER, fontSize: 12, color: voile(t, '66'), marginBottom: 20, letterSpacing: '0.05em' }}>{c.duree}</p>
+                  <div style={{ width: 40, height: 1, background: voile(ca, '60'), marginBottom: 20 }} />
+                  <p style={{ fontFamily: INTER, fontSize: 13, color: voile(t, '99'), lineHeight: 1.7, marginBottom: 24 }}>{c.description}</p>
+                  <ul style={{ listStyle: 'none', flex: 1 }}>
+                    {c.inclus.map((x, j) => (
+                      <li key={j} style={{ fontFamily: INTER, fontSize: 12, color: voile(t, '80'), marginBottom: 8, paddingLeft: 16, position: 'relative' }}>
+                        <span aria-hidden="true" style={{ position: 'absolute', left: 0, color: ca }}>✓</span>{x}
+                      </li>
+                    ))}
+                  </ul>
+                  <button type="button" className="vpi-btn" onClick={() => reserver(c.formule)} style={{ marginTop: 28, width: '100%' }}>{config.reserverTexte}</button>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+        {prestations.length > 0 && (
+          <>
+            <h2 style={{ ...titre, marginBottom: 32 }}>{config.prestationsTitre}</h2>
+            {prestations.map((p, i) => (
+              <div key={i} style={{ display: 'grid', gridTemplateColumns: mobile ? 'minmax(0, 1fr)' : 'repeat(3, minmax(0, 1fr))', gap: mobile ? 8 : 20, padding: '24px 0', borderBottom: `1px solid ${voile(t, '14')}`, alignItems: 'center' }}>
+                <p style={{ fontFamily: RALEWAY, fontSize: 16, fontWeight: 300, color: t, letterSpacing: '0.05em' }}>{p.type}</p>
+                <p style={{ fontFamily: INTER, fontSize: 13, color: voile(t, '80'), lineHeight: 1.6 }}>{p.description}</p>
+                <p style={{ fontFamily: RALEWAY, fontSize: 20, fontWeight: 200, color: ca, textAlign: mobile ? 'left' : 'right' }}>{p.prix}</p>
+              </div>
+            ))}
+          </>
+        )}
       </div>
+    </section>
+  );
+}
 
-      <div ref={rv.ref} className={`rv${rv.vis ? ' vis' : ''}`} style={{ maxWidth: 1200, margin: '0 auto' }}>
-        {/* Cours */}
-        <h2 style={{ fontFamily: "'Raleway', sans-serif", fontSize: 'clamp(24px, 2.5vw, 36px)', fontWeight: 200, color: '#fff', letterSpacing: '0.1em', marginBottom: 48, textTransform: 'uppercase' }}>
-          Cours de Piano
-        </h2>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 24, marginBottom: 80 }}>
-          {cours.map((c, i) => (
-            <div key={i} className="carte-prix">
-              <p style={{ fontFamily: "'Raleway', sans-serif", fontSize: 11, fontWeight: 600, color: ca, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 12 }}>
-                {c.formule}
-              </p>
-              <p style={{ fontFamily: "'Raleway', sans-serif", fontSize: 48, fontWeight: 100, color: '#fff', lineHeight: 1, marginBottom: 4 }}>{c.prix}</p>
-              <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 12, color: 'rgba(255,255,255,0.4)', marginBottom: 20, letterSpacing: '0.05em' }}>{c.duree}</p>
-              <div style={{ width: 40, height: 1, background: `${ca}60`, marginBottom: 20 }} />
-              <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.6)', lineHeight: 1.7, marginBottom: 24 }}>{c.description}</p>
-              <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-                {c.inclus.map((item, j) => (
-                  <li key={j} style={{ fontFamily: "'Inter', sans-serif", fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 8, paddingLeft: 16, position: 'relative' }}>
-                    <span style={{ position: 'absolute', left: 0, color: ca }}>✓</span>
-                    {item}
-                  </li>
-                ))}
-              </ul>
-              <button className="btn-piano" onClick={() => setPage('contact-page')} style={{ marginTop: 28, width: '100%', textAlign: 'center' }}>
-                Réserver
-              </button>
-            </div>
-          ))}
-        </div>
+// ─── GALERIE ──────────────────────────────────────────────────────────────────
 
-        {/* Prestations */}
-        <h2 style={{ fontFamily: "'Raleway', sans-serif", fontSize: 'clamp(24px, 2.5vw, 36px)', fontWeight: 200, color: '#fff', letterSpacing: '0.1em', marginBottom: 32, textTransform: 'uppercase' }}>
-          Prestations & Concerts
-        </h2>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-          {prestations.map((p, i) => (
-            <div key={i} style={{
-              display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr 1fr', gap: 20,
-              padding: '24px 0', borderBottom: '1px solid rgba(255,255,255,0.08)',
-              alignItems: 'center',
-            }}>
-              <p style={{ fontFamily: "'Raleway', sans-serif", fontSize: 16, fontWeight: 300, color: '#fff', letterSpacing: '0.05em' }}>{p.type}</p>
-              <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.5)', lineHeight: 1.6 }}>{p.description}</p>
-              <p style={{ fontFamily: "'Raleway', sans-serif", fontSize: 20, fontWeight: 200, color: ca, textAlign: 'right' }}>{p.prix}</p>
-            </div>
-          ))}
+function SectionGalerie({ config, mobile }: Ctx) {
+  const rv = useReveal();
+  const photos = config.photosGalerie.filter(Boolean);
+  if (!photos.length) return null;
+  const image = (url: string, cle: number, style: React.CSSProperties) => <div key={cle} className="vpi-galerie" style={style}><img src={url} alt="" /></div>;
+  // Disposition d'origine : 1 grande + 4 petites, puis rangées de 3
+  const mosaique = !mobile && photos.length >= 5;
+  return (
+    <section style={{ ...marge(mobile), background: config.couleurFond }}>
+      <Label texte={config.galerieSurtitre} mobile={mobile} />
+      <div ref={rv.ref} className={`vpi-rv${rv.vis ? ' vis' : ''}`} style={{ maxWidth: 1280, margin: '0 auto' }}>
+        {mosaique && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gridTemplateRows: 'repeat(2, 254px)', gap: 3, marginBottom: 3 }}>
+            {image(photos[0], 0, { gridColumn: '1', gridRow: '1 / 3' })}
+            {photos.slice(1, 5).map((url, i) => image(url, i + 1, {}))}
+          </div>
+        )}
+        <div style={{ display: 'grid', gridTemplateColumns: mobile ? 'minmax(0, 1fr)' : 'repeat(3, minmax(0, 1fr))', gap: 3 }}>
+          {/* Sur téléphone : une colonne, hauteurs d'origine */}
+          {photos.slice(mosaique ? 5 : 0).map((url, i) => image(url, i, { height: !mobile ? 300 : i === 0 ? 520 : i < 5 ? 254 : 300 }))}
         </div>
       </div>
     </section>
   );
 }
 
-// ─── SECTION GALERIE ──────────────────────────────────────────────────────────
+// ─── CONTACT → messagerie du gestionnaire ─────────────────────────────────────
 
-function SectionGalerie({ config }: { config: ConfigPiano }) {
-  const { isMobile } = useIsMobile();
+function SectionContact({ config, mobile, petit, largeur, vendeurId, choix }: Ctx & { vendeurId: number; choix: string }) {
   const ca = config.couleurAccent;
-  const rv = useReveal(0.05);
-  const photos = ea(config.photosGalerie, CONFIG_PIANO_DEFAUT.photosGalerie);
-
-  // Layout masonry : 1 grande gauche + 2 petites droite, puis 3 petites, etc.
+  const t = config.couleurTexte;
+  const formulaire = useRef<HTMLDivElement>(null);
+  const options = [...config.prix.cours.map(c => c.formule), ...config.prix.prestations.map(p => p.type)].filter(Boolean);
+  const champs: ChampFormulaire[] = [
+    { id: 'nom', type: 'text', label: config.champNom, placeholder: `${config.champNom} *`, requis: true, largeurPleine: true },
+    { id: 'telephone', type: 'tel', label: config.champTelephone, placeholder: config.champTelephone, largeurPleine: true },
+    { id: 'email', type: 'email', label: config.champEmail, placeholder: `${config.champEmail} *`, requis: true, largeurPleine: true },
+    ...(choix ? [{ id: 'interet', type: 'select' as const, label: config.choixLabel, options, defaut: choix, largeurPleine: true }] : []),
+    { id: 'message', type: 'textarea', label: config.champMessage, placeholder: `${config.champMessage} *`, requis: true, largeurPleine: true },
+  ];
+  const coordonnees = [
+    { titre: config.telTitre, valeur: config.telephone, href: telephoneLien(config.telephone) },
+    { titre: config.courrielTitre, valeur: config.email, href: `mailto:${config.email}` },
+  ].filter(x => x.valeur);
   return (
-    <section style={{ background: '#000', padding: '120px 60px' }}>
-      <div style={{ marginBottom: 60 }}>
-        <span className="label-section">GALERIE</span>
-      </div>
-
-      <div ref={rv.ref} className={`rv${rv.vis ? ' vis' : ''}`} style={{ maxWidth: 1280, margin: '0 auto' }}>
-        {/* Rangée 1 : grande + 2 petites */}
-        <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr 1fr', gridTemplateRows: 'auto', gap: 3, marginBottom: 3 }}>
-          <div className="galerie-item" style={{ gridColumn: '1', gridRow: '1 / 3', height: 520 }}>
-            <img src={photos[0]} alt="" />
-          </div>
-          <div className="galerie-item" style={{ height: 254 }}>
-            <img src={photos[1]} alt="" />
-          </div>
-          <div className="galerie-item" style={{ height: 254 }}>
-            <img src={photos[2]} alt="" />
-          </div>
-          <div className="galerie-item" style={{ height: 254 }}>
-            <img src={photos[3]} alt="" />
-          </div>
-          <div className="galerie-item" style={{ height: 254, gridColumn: '3' }}>
-            <img src={photos[4]} alt="" />
+    <section style={{ ...marge(mobile), background: config.couleurFond }}>
+      <Label texte={config.contactSurtitre} mobile={mobile} />
+      <div style={{ display: 'grid', gridTemplateColumns: mobile ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))', gap: mobile ? 48 : 'clamp(40px, 8vw, 120px)', alignItems: 'flex-start', maxWidth: 1200, margin: '0 auto' }}>
+        <div style={{ minWidth: 0 }}>
+          <h2 style={{ fontFamily: RALEWAY, fontSize: mobile ? 24 : Math.max(24, Math.min(44, largeur * 0.03)), fontWeight: 100, color: t, letterSpacing: '0.05em', textTransform: 'uppercase', lineHeight: 1.2, marginBottom: 40 }}>{config.descriptionCTA}</h2>
+          <button type="button" className="vpi-btn" onClick={() => { formulaire.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); formulaire.current?.querySelector<HTMLElement>('input:not([name="website"])')?.focus({ preventScroll: true }); }}>{config.boutonContactTexte}</button>
+          <div style={{ marginTop: mobile ? 40 : 60 }}>
+            {coordonnees.map((x, i) => (
+              <div key={i} style={{ marginBottom: 20 }}>
+                <p style={{ fontFamily: RALEWAY, fontSize: 11, fontWeight: 600, color: ca, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 6 }}>{x.titre}</p>
+                <a href={x.href} style={{ fontFamily: RALEWAY, fontSize: mobile ? 18 : 20, fontWeight: 200, color: ca, textDecoration: 'none', overflowWrap: 'anywhere' }}>{x.valeur}</a>
+              </div>
+            ))}
           </div>
         </div>
-
-        {/* Rangée 2 : 3 colonnes */}
-        <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr 1fr', gap: 3 }}>
-          {photos.slice(5, 8).map((url, i) => (
-            <div key={i} className="galerie-item" style={{ height: 300 }}>
-              <img src={url} alt="" />
-            </div>
-          ))}
+        <div ref={formulaire} className="vpi-formulaire" style={{ minWidth: 0 }}>
+          <AddonContactVitrine
+            key={choix}
+            isMobile={petit}
+            theme={{ primary: ca, primaryText: t, bg: config.couleurFond, secondary: config.couleurFond, text: t, textDim: voile(t, '80'), border: voile(t, '33'), fontTitre: RALEWAY, fontTexte: RALEWAY }}
+            data={{
+              titre: '',
+              champs,
+              boutonTexte: config.formulaireBouton,
+              messageSuccesTitre: config.succesTitre,
+              messageSuccesTexte: config.succesTexte,
+              messageSuccesEmoji: '✅',
+              endpoint: '/api/vitrines-contact',
+              vendeurId,
+              templateId: 'cours-piano',
+              composerMessage: f => ({ sujet: (f.interet || 'Message du site').slice(0, 200), message: [f.interet && `Intérêt : ${f.interet}.`, f.message].filter(Boolean).join('\n') }),
+            }}
+          />
         </div>
       </div>
     </section>
   );
 }
 
-// ─── SECTION CONTACT ──────────────────────────────────────────────────────────
+// ─── RÉSEAUX SOCIAUX ──────────────────────────────────────────────────────────
+// vide = masqué, « # » = icône sans lien
 
-function SectionContact({ config }: { config: ConfigPiano }) {
-  const { isMobile } = useIsMobile();
-  const ca = config.couleurAccent;
-  const [form, setForm] = useState({ nom: '', telephone: '', email: '', message: '' });
-  const [envoye, setEnvoye] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [honeypot, setHoneypot] = useState('');
-
-  const handleSubmit = async () => {
-    setLoading(true);
-    try {
-      await fetch('/api/studio/contact', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, artiste: config.nomArtiste, type: 'contact-piano', vendeur_id: config.vendeurId || 0 }),
-      });
-    } catch {}
-    setEnvoye(true); // handled by hook
-    setLoading(false);
-  };
-
+function Reseaux({ config, taille, opacite, gap }: { config: ConfigPiano; taille: number; opacite: number; gap: number }) {
+  const liste = ([['facebook', '📘', 'Facebook'], ['instagram', '📸', 'Instagram']] as const)
+    .map(([cle, icone, nom]) => ({ cle, icone, nom, valeur: (config.reseaux?.[cle] || '').trim() }))
+    .filter(x => x.valeur === '#' || lienWeb(x.valeur));
+  const style: React.CSSProperties = { fontSize: taille, textDecoration: 'none', opacity: opacite };
   return (
-    <section style={{ background: '#000', padding: '120px 60px' }}>
-      <div style={{ marginBottom: 60 }}>
-        <span className="label-section">ME CONTACTER</span>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 120, alignItems: 'flex-start', maxWidth: 1200, margin: '0 auto' }}>
-        {/* Infos gauche */}
-        <div>
-          <h2 style={{ fontFamily: "'Raleway', sans-serif", fontSize: 'clamp(24px, 3vw, 44px)', fontWeight: 100, color: '#fff', letterSpacing: '0.05em', textTransform: 'uppercase', lineHeight: 1.2, marginBottom: 40 }}>
-            {config.descriptionCTA}
-          </h2>
-          <button className="btn-piano" onClick={() => {}}>CONTACT</button>
-
-          <div style={{ marginTop: 60 }}>
-            {config.telephone && (
-              <div style={{ marginBottom: 20 }}>
-                <p style={{ fontFamily: "'Raleway', sans-serif", fontSize: 11, fontWeight: 600, color: ca, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 6 }}>Téléphone</p>
-                <p style={{ fontFamily: "'Raleway', sans-serif", fontSize: 20, fontWeight: 200, color: ca }}>{config.telephone}</p>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Formulaire droite */}
-        <div>
-          {envoye ? (
-            <div style={{ textAlign: 'center', padding: '60px 0' }}>
-              <div style={{ fontSize: 48, marginBottom: 20 }}>✅</div>
-              <h3 style={{ fontFamily: "'Raleway', sans-serif", fontSize: 24, fontWeight: 200, color: '#fff', letterSpacing: '0.1em', marginBottom: 12 }}>MESSAGE ENVOYÉ</h3>
-              <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.5)' }}>Je vous répondrai très rapidement.</p>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-              <div>
-                <input className="input-piano" value={form.nom} onChange={e => setForm({ ...form, nom: e.target.value })} placeholder="Nom" />
-              </div>
-              <div>
-                <input className="input-piano" type="tel" value={form.telephone} onChange={e => setForm({ ...form, telephone: e.target.value })} placeholder="Téléphone" />
-              </div>
-              <div>
-                <input className="input-piano" type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder="Email *" />
-              </div>
-              <div>
-                <textarea className="input-piano" rows={4} value={form.message} onChange={e => setForm({ ...form, message: e.target.value })} placeholder="Message *"
-                  style={{ resize: 'none' }} />
-              </div>
-              <button disabled={loading || !form.email || !form.message}
-                style={{ opacity: !form.email || !form.message ? 0.4 : 1, alignSelf: 'flex-start' }}>
-                {loading ? 'ENVOI...' : 'ME CONTACTER'}
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ─── FOOTER ───────────────────────────────────────────────────────────────────
-
-function Footer({ config, setPage }: { config: ConfigPiano; setPage: (p: string) => void }) {
-  const ca = config.couleurAccent;
-
-  return (
-    <footer style={{ background: '#000', borderTop: '1px solid rgba(255,255,255,0.06)', padding: '32px 60px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
-        <div onClick={() => setPage('accueil')} style={{ cursor: 'pointer', fontFamily: "'Raleway', sans-serif", fontSize: 24, fontWeight: 100, color: '#fff', letterSpacing: '0.1em' }}>
-          {config.initiales}
-        </div>
-        <p style={{ fontFamily: "'Raleway', sans-serif", fontSize: 11, fontWeight: 300, color: 'rgba(255,255,255,0.3)', letterSpacing: '0.1em' }}>
-          © {new Date().getFullYear()} {config.nomArtiste.toUpperCase()} — TOUS DROITS RÉSERVÉS
-        </p>
-        <div style={{ display: 'flex', gap: 20 }}>
-          {config.reseaux?.facebook && (
-            <a href={config.reseaux.facebook} target="_blank" rel="noreferrer" style={{ color: '#fff', fontSize: 16, textDecoration: 'none', opacity: 0.4, transition: 'opacity .2s' }}
-              onMouseEnter={e => (e.currentTarget as HTMLAnchorElement).style.opacity = '1'}
-              onMouseLeave={e => (e.currentTarget as HTMLAnchorElement).style.opacity = '0.4'}>📘</a>
-          )}
-          {config.reseaux?.instagram && (
-            <a href={config.reseaux.instagram} target="_blank" rel="noreferrer" style={{ color: '#fff', fontSize: 16, textDecoration: 'none', opacity: 0.4, transition: 'opacity .2s' }}
-              onMouseEnter={e => (e.currentTarget as HTMLAnchorElement).style.opacity = '1'}
-              onMouseLeave={e => (e.currentTarget as HTMLAnchorElement).style.opacity = '0.4'}>📸</a>
-          )}
-        </div>
-      </div>
-    </footer>
+    <div style={{ display: 'flex', gap }}>
+      {liste.map(x => (x.valeur === '#'
+        ? <span key={x.cle} title={x.nom} style={style}>{x.icone}</span>
+        : <a key={x.cle} href={lienWeb(x.valeur)} target="_blank" rel="noopener noreferrer" aria-label={x.nom} style={style}>{x.icone}</a>))}
+    </div>
   );
 }
 
 // ─── COMPOSANT PRINCIPAL ──────────────────────────────────────────────────────
 
-export interface TemplatePianoProps {
-  config?: Partial<ConfigPiano>;
+export interface TemplatePianoProps extends PropsReservationVitrine {
+  config?: any;
+  vendeurId?: number | string;
+  pubActive?: boolean;
   isPreview?: boolean;
 }
 
-export default function TemplatePiano({ config: partiel, isPreview }: TemplatePianoProps) {
-  const config: ConfigPiano = { ...CONFIG_PIANO_DEFAUT, ...partiel };
-  config.recompenses     = ea(partiel?.recompenses,     CONFIG_PIANO_DEFAUT.recompenses);
-  config.photosGalerieHero = ea(partiel?.photosGalerieHero, CONFIG_PIANO_DEFAUT.photosGalerieHero);
-  config.photosGalerie   = ea(partiel?.photosGalerie,   CONFIG_PIANO_DEFAUT.photosGalerie);
-  // Valider que les sections viennent bien de ce template (IDs connus)
-  const VALID_IDS_PIANO = ['hero', 'bio', 'grille', 'recompenses', 'lecons', 'tarifs', 'galerie', 'contact'];
-  const rawSections = ea(partiel?.sections, CONFIG_PIANO_DEFAUT.sections);
-  config.sections = rawSections.every(s => VALID_IDS_PIANO.includes(s.id))
-    ? rawSections
-    : CONFIG_PIANO_DEFAUT.sections;
-  if (!config.prix?.cours?.length) config.prix = CONFIG_PIANO_DEFAUT.prix;
+export default function TemplatePiano({ config: configProp, vendeurId, pubActive, isPreview, siteId, reservationActive, abonnementActif }: TemplatePianoProps) {
+  const config = completerPiano(configProp);
+  const vid = Number(vendeurId || 0);
+  const ca = config.couleurAccent;
+  const t = config.couleurTexte;
+  const [page, setPage] = useState<Page>('accueil');
+  const [menu, setMenu] = useState(false);
+  const [choix, setChoix] = useState('');
+  const { racine, largeur } = useLargeur();
+  const mobile = largeur < 768;
+  const petit = largeur < 600;
+  const cacherBadge = useCacherBadge(vid);
 
-  const [page, setPage] = useState('accueil');
+  const avecResa = !!reservationActive && !!siteId;
+  const avecAbo = !!abonnementActif && !!siteId;
+  const active = (id: string) => config.sections.some(s => s.id === id && s.actif);
 
-  // Reset scroll au montage
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
-
-  const handlePage = (p: string) => {
-    setPage(p);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  const defilerVers = (id: string) => setTimeout(() => racine.current?.querySelector(`#${id}`)?.scrollIntoView({ behavior: 'smooth' }), 80);
+  const aller = (cible: Page, interet = '') => {
+    setMenu(false); setChoix(interet); setPage(cible);
+    if (isPreview) racine.current?.scrollIntoView({ block: 'start' });
+    else window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const versAccueil = (id: string) => { setMenu(false); setPage('accueil'); defilerVers(id); };
+  // « Réserver » : la réservation si l'add-on est actif, sinon le formulaire
+  const reserver = (formule: string) => (avecResa ? versAccueil('vpi-reserver') : aller('contact-page', formule));
+  const voirTarifs = () => {
+    if (!racine.current?.querySelector('#vpi-tarifs')) setPage('lecons-page');
+    defilerVers('vpi-tarifs');
   };
 
-  const sectionsActives = [...config.sections].filter(s => s.actif).sort((a, b) => a.ordre - b.ordre);
+  const liens: { cle: string; nom: string; clic: () => void }[] = [
+    { cle: 'accueil', nom: config.navAccueil, clic: () => aller('accueil') },
+    { cle: 'lecons-page', nom: config.navLecons, clic: () => aller('lecons-page') },
+    ...(config.photosGalerie.some(Boolean) || config.photosGalerieHero.some(Boolean) ? [{ cle: 'galerie-page', nom: config.navGalerie, clic: () => aller('galerie-page') }] : []),
+    { cle: 'contact-page', nom: config.navContact, clic: () => aller('contact-page') },
+    ...(avecResa ? [{ cle: 'resa', nom: config.navReserver, clic: () => versAccueil('vpi-reserver') }] : []),
+    ...(avecAbo ? [{ cle: 'abo', nom: config.navAbonnements, clic: () => versAccueil('vpi-abonnements') }] : []),
+  ];
 
-  const renderSection = (id: string) => {
-    switch (id) {
-      case 'hero':        return <SectionHero        config={config} />;
-      case 'bio':         return <SectionBio         config={config} setPage={handlePage} />;
-      case 'grille':      return <SectionGrille      config={config} />;
-      case 'recompenses': return <SectionRecompenses config={config} />;
-      case 'lecons':      return <SectionLecons      config={config} />;
-      case 'tarifs':      return <SectionTarifs      config={config} setPage={handlePage} />;
-      case 'galerie':     return <SectionGalerie     config={config} />;
-      case 'contact':     return <SectionContact     config={config} />;
-      default:            return null;
-    }
+  const ctx: Ctx = { config, mobile, petit, largeur };
+  const themeAddon = { primary: ca, bg: config.couleurFond, cardBg: config.couleurFond, border: voile(t, '33'), text: t, textDim: voile(t, '99'), fontTitre: RALEWAY, fontTexte: INTER };
+
+  const lecons = <SectionLecons {...ctx} voirTarifs={voirTarifs} />;
+  const tarifs = <SectionTarifs {...ctx} reserver={reserver} />;
+  const sections: Record<string, React.ReactNode> = {
+    hero: <SectionHero {...ctx} isPreview={isPreview} />,
+    bio: <SectionBio {...ctx} voirCours={() => aller('lecons-page')} />,
+    grille: <SectionGrille {...ctx} />,
+    recompenses: <SectionRecompenses {...ctx} />,
+    lecons,
+    tarifs,
+    galerie: <SectionGalerie {...ctx} />,
+    contact: <SectionContact {...ctx} vendeurId={vid} choix="" />,
   };
+  const ordre = [...config.sections].filter(s => s.actif).sort((a, b) => a.ordre - b.ordre);
+
+  const reservation = avecResa && (
+    <div style={{ background: config.couleurFond }}>
+      <AddonsReservationVitrine siteId={siteId} reservationActive theme={themeAddon} idReservation="vpi-reserver" idAbonnement="vpi-abonnements"
+        choix={config.prix.cours.length ? { label: 'Formule souhaitée', options: config.prix.cours.map(c => c.formule).filter(Boolean) } : undefined} />
+    </div>
+  );
+  const abonnement = avecAbo && (
+    <div style={{ background: config.couleurFond }}>
+      <AddonsReservationVitrine siteId={siteId} abonnementActif theme={themeAddon} idReservation="vpi-reserver" idAbonnement="vpi-abonnements" />
+    </div>
+  );
+
+  const logo = (taille: number, couleur: string) => (
+    <button type="button" aria-label="Accueil" onClick={() => aller('accueil')} style={{ background: 'none', border: 'none', cursor: 'pointer', fontFamily: RALEWAY, fontSize: taille, fontWeight: 100, color: couleur, letterSpacing: '0.05em' }}>{config.initiales}</button>
+  );
+  const barre: React.CSSProperties = { display: 'block', width: 24, height: 1.5, background: config.couleurTexteNav, transition: 'transform .3s, opacity .3s' };
 
   return (
-    <div style={{ background: '#000', margin: 0, padding: 0 }}>
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Raleway:wght@100;200;300;400;600&family=Inter:wght@300;400;500;600&display=swap');*{box-sizing:border-box;margin:0;padding:0;}`}</style>
-      <Nav config={config} page={page} setPage={handlePage} />
-      <div>
-        {page === 'accueil' && (
-          <>{sectionsActives.map(s => <div key={s.id}>{renderSection(s.id)}</div>)}<Footer config={config} setPage={handlePage} /></>
+    <div ref={racine} className="vpi" style={{ position: 'relative', background: config.couleurFond, color: t, fontFamily: INTER, overflowX: 'clip', overflowWrap: 'break-word', minHeight: isPreview ? 700 : '100vh' }}>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Raleway:wght@100;200;300;400;600&family=Inter:wght@300;400;500;600&display=swap" />
+      <style>{getStyle(config)}</style>
+
+      <nav style={{ position: isPreview ? 'absolute' : 'fixed', top: 0, left: 0, right: 0, zIndex: 1000, padding: mobile ? '18px 20px' : '24px 40px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, background: voile(config.couleurNav, 'e0') }}>
+        {logo(28, config.couleurTexteNav)}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
+          <Reseaux config={config} taille={18} opacite={0.8} gap={24} />
+          <button type="button" aria-label={menu ? 'Fermer le menu' : 'Ouvrir le menu'} aria-expanded={menu} onClick={() => setMenu(!menu)} style={{ background: 'none', border: 'none', cursor: 'pointer', width: 40, height: 40, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
+            <span style={{ ...barre, transform: menu ? 'translateY(6.5px) rotate(45deg)' : 'none' }} />
+            <span style={{ ...barre, opacity: menu ? 0 : 1 }} />
+            <span style={{ ...barre, transform: menu ? 'translateY(-6.5px) rotate(-45deg)' : 'none' }} />
+          </button>
+        </div>
+      </nav>
+
+      {menu && (
+        <div role="dialog" aria-label="Menu" className="vpi-menu" style={{ position: isPreview ? 'absolute' : 'fixed', top: 0, left: 0, right: 0, bottom: isPreview ? undefined : 0, height: isPreview ? 700 : undefined, zIndex: 999, background: voile(config.couleurFond, 'f7'), display: 'flex', flexDirection: 'column', overflowY: 'auto', padding: mobile ? '96px 20px 40px' : '110px 60px 60px' }}>
+          <div style={{ marginTop: 'auto', marginBottom: 'auto' }}>
+            {liens.map(l => <button key={l.cle} type="button" className="vpi-menu-lien" onClick={l.clic} style={{ fontSize: Math.max(32, Math.min(72, largeur * 0.06)), color: page === l.cle ? ca : t }}>{l.nom}</button>)}
+          </div>
+          <div aria-hidden="true" style={{ alignSelf: 'flex-end', fontFamily: RALEWAY, fontSize: 36, fontWeight: 100, color: t, opacity: 0.3 }}>{config.initiales}</div>
+        </div>
+      )}
+
+      {page === 'accueil' && (
+        <>
+          {!active('hero') && <div style={{ height: 80 }} />}
+          {ordre.map(s => (
+            <React.Fragment key={s.id}>
+              {s.id === 'contact' && reservation}
+              {sections[s.id]}
+              {s.id === 'tarifs' && abonnement}
+            </React.Fragment>
+          ))}
+          {!active('contact') && reservation}
+          {!active('tarifs') && abonnement}
+        </>
+      )}
+      {page === 'lecons-page' && (<>{lecons}{tarifs}</>)}
+      {page === 'galerie-page' && (<><div style={{ height: 80 }} />{sections.grille}{sections.galerie}</>)}
+      {page === 'contact-page' && <SectionContact {...ctx} vendeurId={vid} choix={choix} />}
+
+      {pubActive && !!vid && (
+        <AddonPubSponsor theme={themeAddon}
+          data={{ siteId: vid, gestionnaireId: vid, pubActive, categorieSite: 'general', titreLabel: 'Nos partenaires' }} />
+      )}
+
+      <footer style={{ background: config.couleurFond, borderTop: `1px solid ${voile(t, '0f')}`, padding: mobile ? '32px 20px' : '32px 60px' }}>
+        {!!vid && (
+          <div style={{ marginBottom: 24 }}>
+            <BoutiqueInfolettre gestionnaireId={vid} couleur={ca}
+              theme={{ titre: t, doux: voile(t, '99'), bord: 'transparent', champFond: config.couleurFond, champBord: voile(t, '55'), champTexte: t, boutonTexte: config.couleurFond }} />
+          </div>
         )}
-        {page === 'lecons-page' && (<><SectionLecons config={config} /><SectionTarifs config={config} setPage={handlePage} /><Footer config={config} setPage={handlePage} /></>)}
-        {page === 'galerie-page' && (<><SectionGrille config={config} /><SectionGalerie config={config} /><Footer config={config} setPage={handlePage} /></>)}
-        {page === 'contact-page' && (<><SectionContact config={config} /><Footer config={config} setPage={handlePage} /></>)}
-      </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
+          {logo(24, t)}
+          <p style={{ fontFamily: RALEWAY, fontSize: 11, fontWeight: 300, color: voile(t, '66'), letterSpacing: '0.1em' }}>© {new Date().getFullYear()} {config.nomArtiste.toUpperCase()} — {config.piedDroits}</p>
+          <Reseaux config={config} taille={16} opacite={0.5} gap={20} />
+        </div>
+        {!cacherBadge && <p style={{ fontFamily: RALEWAY, fontSize: 11, color: voile(t, '55'), textAlign: 'center', marginTop: 20 }}>Propulsé par e-Vend Studio</p>}
+      </footer>
     </div>
   );
 }

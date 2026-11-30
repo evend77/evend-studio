@@ -22,7 +22,7 @@ import ConfigTemplatePaysager           from './ConfigTemplatePaysager';
 import ConfigTemplateAvocat             from './ConfigTemplateAvocat';
 import ConfigTemplateResto              from './ConfigTemplateResto';
 import ConfigTemplateBistro             from './ConfigTemplateBistro';
-import ConfigTemplatePiano              from '../studio/ConfigTemplatePiano';
+import ConfigTemplatePiano            from './ConfigTemplatePiano';
 import ConfigTemplateLangues          from './ConfigTemplateLangues';
 import ConfigTemplateFormationWeb       from '../studio/ConfigTemplateFormationWeb';
 import ConfigTemplateEcoleCuisine       from '../studio/ConfigTemplateEcoleCuisine';
@@ -189,7 +189,7 @@ export default function ConfigTemplate({ vendeurId, templateId, ...resetProps }:
     if (templateId === 'vitrine-bistro')
       return wrapper('Bistro & Café', '#8b6914', <ConfigTemplateBistro key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
     if (templateId === 'cours-piano')
-      return wrapper('Cours de Piano', '#e8a87c', <ConfigTemplatePiano key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
+      return <ConfigTemplatePiano key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />;
     if (templateId === 'cours-langues')
       return <ConfigTemplateLangues key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />;
     if (templateId === 'cours-web')

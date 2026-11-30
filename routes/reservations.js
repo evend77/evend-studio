@@ -70,7 +70,7 @@ function lirePrix(texte) {
 const TEMPLATES_ADDON_RESERVATION = new Set([
   'cours-danse', 'cours-peinture', 'vitrine-portfolio', 'vitrine-cv', 'vitrine-carte', 'vitrine-evenementiel',
   'vitrine-retro', 'vitrine-bureau92', 'vitrine-gameretro', 'vitrine-pro-entrepreneur',
-  'vitrine-pro-tech', 'vitrine-pro-beaute', 'vitrine-pro-mariage', 'vitrine-pro-sante', 'vitrine-paysager', 'vitrine-avocat', 'vitrine-resto', 'salon-coiffure', 'vitrine-bistro', 'vitrine-foodtruck', 'vitrine-boulangerie', 'cours-yoga', 'cours-coach', 'cours-langues',
+  'vitrine-pro-tech', 'vitrine-pro-beaute', 'vitrine-pro-mariage', 'vitrine-pro-sante', 'vitrine-paysager', 'vitrine-avocat', 'vitrine-resto', 'salon-coiffure', 'vitrine-bistro', 'vitrine-foodtruck', 'vitrine-boulangerie', 'cours-yoga', 'cours-coach', 'cours-langues', 'cours-piano',
 ]);
 
 // ── Construit le bloc de détails, n'affiche que ce qui s'applique au type de réservation ──

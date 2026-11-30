@@ -91,7 +91,7 @@ import TemplatePaysager, { lireConfigPaysager } from '../templates/TemplatePaysa
 import TemplateAvocat, { lireConfigAvocat } from '../templates/TemplateAvocat';
 import TemplateResto, { lireConfigResto } from '../templates/TemplateResto';
 import TemplateBistro, { lireConfigBistro } from '../templates/TemplateBistro';
-import TemplatePiano                  from '../templates/TemplatePiano';
+import TemplatePiano, { lireConfigPiano } from '../templates/TemplatePiano';
 import TemplateLangues, { lireConfigLangues } from '../templates/TemplateLangues';
 import TemplateFormationWeb           from '../templates/TemplateFormationWeb';
 import TemplateEcoleCuisine           from '../templates/TemplateEcoleCuisine';
@@ -2145,7 +2145,7 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
     if (templateId === 'vitrine-avocat')           return <TemplateAvocat config={lireConfigAvocat(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-resto')            return <TemplateResto config={lireConfigResto(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-bistro')           return <TemplateBistro config={lireConfigBistro(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
-    if (templateId === 'cours-piano')              return <TemplatePiano config={config} />;
+    if (templateId === 'cours-piano')              return <TemplatePiano config={lireConfigPiano(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'cours-langues')            return <TemplateLangues config={lireConfigLangues(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} demo={isDemo} {...rdvVitrine} />;
     if (templateId === 'cours-web')                return <TemplateFormationWeb config={config} />;
     if (templateId === 'cours-cuisine')            return <TemplateEcoleCuisine config={config} />;
