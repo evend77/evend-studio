@@ -32,7 +32,7 @@ import ConfigTemplateEcolePeinture      from '../studio/ConfigTemplateEcolePeint
 import ConfigTemplateEcoleDanse         from '../studio/ConfigTemplateEcoleDanse';
 import ConfigTemplateFoodTruck          from './ConfigTemplateFoodTruck';
 import ConfigTemplateBoulangerie        from './ConfigTemplateBoulangerie';
-import ConfigTemplateCoachVie          from '../studio/ConfigTemplateCoachVie';
+import ConfigTemplateCoachVie          from './ConfigTemplateCoachVie';
 import ConfigTemplatePortfolio          from './ConfigTemplatePortfolio';
 import ConfigTemplateCV                 from './ConfigTemplateCV';
 import ConfigTemplateCarte              from './ConfigTemplateCarte';

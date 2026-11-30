@@ -153,7 +153,7 @@ export default function ConfigTemplateStudioYoga({ vendeurId, onSauvegarde }: Pr
                 </div>
                 <Titre>Couleurs</Titre>
                 <Note>Le fond clair doit rester pâle, sinon le fond d’origine est utilisé.</Note>
-                {([['couleurFond', 'Fond clair'], ['couleurCreme', 'Fond crème (sections alternées)'], ['couleurTerre', 'Accent terracotta'], ['couleurSauge', 'Accent vert sauge'], ['couleurFondSombre', 'Fond sombre']] as const).map(([cle, libelle]) => (
+                {([['couleurFond', 'Fond clair'], ['couleurCreme', 'Fond crème (sections alternées)'], ['couleurTerre', 'Accent terracotta'], ['couleurSauge', 'Accent vert sauge'], ['couleurFondSombre', 'Fond sombre'], ['couleurPied', 'Bas de page (choisir une couleur foncée)']] as const).map(([cle, libelle]) => (
                   <div key={cle} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
                     <input type="color" aria-label={libelle} value={config[cle]} onChange={e => maj(cle, e.target.value)} style={{ width: 46, height: 36, border: '1.5px solid #e5e7eb', borderRadius: 8, padding: 2, cursor: 'pointer' }} />
                     <span style={{ fontSize: 14 }}>{libelle}</span>

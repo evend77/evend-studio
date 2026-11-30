@@ -101,7 +101,7 @@ import TemplateEcolePeinture          from '../templates/TemplateEcolePeinture';
 import TemplateEcoleDanse             from '../templates/TemplateEcoleDanse';
 import TemplateFoodTruck, { lireConfigFoodTruck } from '../templates/TemplateFoodTruck';
 import TemplateBoulangerie, { lireConfigBoulangerie } from '../templates/TemplateBoulangerie';
-import TemplateCoachVie               from '../templates/TemplateCoachVie';
+import TemplateCoachVie, { lireConfigCoach } from '../templates/TemplateCoachVie';
 import TemplateBoutiqueSimplisse      from '../templates/TemplateBoutiqueSimplisse';
 import TemplateBoutiqueSimplisseMode, { migrerMode } from '../templates/TemplateBoutiqueSimplisseMode';
 import TemplateBoutiquePremium        from '../templates/TemplateBoutiquePremium';
@@ -2155,7 +2155,7 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
     if (templateId === 'cours-danse')              return <TemplateEcoleDanse config={config} siteId={siteId} reservationActive={!!options.reservation_ecole} abonnementActive={!!options.abonnement_ecole} pubActive={!!options.pub_sponsor} />;
     if (templateId === 'vitrine-foodtruck')        return <TemplateFoodTruck config={lireConfigFoodTruck(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-boulangerie')      return <TemplateBoulangerie config={lireConfigBoulangerie(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
-    if (templateId === 'cours-coach')              return <TemplateCoachVie config={config} />;
+    if (templateId === 'cours-coach')              return <TemplateCoachVie config={lireConfigCoach(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'agricole')                 return <TemplateAgricole config={config} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
     if (templateId === 'vitrine-pro-sante')        return <TemplateVitrineProSante config={lireConfigProSante(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-pro-mariage')      return <TemplateVitrineProMariage config={lireConfigProMariage(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;

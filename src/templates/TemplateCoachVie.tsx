@@ -1,14 +1,16 @@
 // src/templates/TemplateCoachVie.tsx
-import { useIsMobile } from '../hooks/useIsMobile';
-// e-Vend Studio — Template Coach de Vie
+// e-Vend Studio — Template Coach de Vie (cours-coach)
 // Style : fond sable profond / or cuivré #C9A96E + vert forêt #2C3E35
-// Effets WOW : roue de transformation 4 piliers animée, spotlight souris hero,
-//              compteur vies transformées, cartes programmes flip 3D,
-//              particules étoiles ascendantes, citation morphing
-// Sections ON/OFF + réordonnables — Gratuit — Catégorie : Cours & Formation
+// Effets : roue de transformation animée, spotlight souris, cartes programmes flip 3D, étoiles montantes, titre qui change.
+// Contenu enregistré dans config.coach du site (les anciens réglages « à plat » sont encore lus).
+// Add-ons : Réservation, Abonnement, Contact → messagerie, Infolettre, Pub sponsor, « Cacher Propulsé par ».
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useContactStudio, HoneypotField } from '../hooks/useContactStudio';
+import React, { useState, useEffect } from 'react';
+import AddonContactVitrine, { ChampFormulaire } from '../addons/contact/AddonContactVitrine';
+import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
+import AddonsReservationVitrine, { PropsReservationVitrine } from '../addons/vitrine/AddonsReservationVitrine';
+import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
+import { completer, lienWeb, useCacherBadge, useLargeur, voile } from './communVitrine';
 
 export interface SectionConfig { id: string; actif: boolean; ordre: number; label: string; }
 
@@ -28,7 +30,8 @@ export interface ConfigCoachVie {
   descriptionHero: string; descriptionAPropos: string;
   citation: string; auteurCitation: string; anneesExp: string;
   couleurFond: string; couleurOr: string; couleurVert: string;
-  couleurSable: string; couleurSauge: string;
+  couleurSable: string; couleurSauge: string; couleurPied: string;
+  couleurCarte: string; couleurTexteClair: string; couleurTexteCarte: string; couleurSaisie: string;
   vendeurId?: number;
   photoHero: string; photoAPropos: string; photoSignature: string;
   stats: { valeur: string; label: string; icone: string }[];
@@ -41,9 +44,53 @@ export interface ConfigCoachVie {
   calendlyUrl: string;
   reseaux: { instagram?: string; facebook?: string; linkedin?: string; youtube?: string };
   sections: SectionConfig[];
+  // Mots qui défilent après le premier, certifications, choix du formulaire
+  motsHero: { texte: string; sub: string }[];
+  certifications: string[];
+  objectifs: string[];
+  // Textes des sections
+  etiquette: string;
+  badgeHero: string;
+  boutonAppelTexte: string;
+  boutonNavTexte: string;
+  boutonMenuTexte: string;
+  boutonProgrammesTexte: string;
+  preuveTexte: string;
+  decouvrirTexte: string;
+  methodeSurtitre: string;
+  methodeTitre: string;
+  methodeTexte: string;
+  roueMot1: string;
+  roueMot2: string;
+  progSurtitre: string;
+  progTitre: string;
+  progTexte: string;
+  progTexteMobile: string;
+  populaireTexte: string;
+  boutonProgrammeTexte: string;
+  commencerTexte: string;
+  procSurtitre: string;
+  procTitre: string;
+  boutonParcoursTexte: string;
+  coachSurtitre: string;
+  expTexte: string;
+  temSurtitre: string;
+  temTitre: string;
+  faqSurtitre: string;
+  faqTitre: string;
+  contactSurtitre: string;
+  contactTitre: string;
+  contactAccent: string;
+  contactTexte: string;
+  formulaireTitre: string;
+  messageExemple: string;
+  formulaireBouton: string;
+  formulaireNote: string;
+  succesTitre: string;
+  succesTexte: string;
+  piedMention: string;
+  piedSlogan: string;
 }
-
-function ea<T>(val: any, def: T[]): T[] { return Array.isArray(val) && val.length > 0 ? val : def; }
 
 export const CONFIG_COACH_DEFAUT: ConfigCoachVie = {
   nomCoach: 'Leclair',
@@ -60,6 +107,11 @@ export const CONFIG_COACH_DEFAUT: ConfigCoachVie = {
   couleurVert: '#2C3E35',
   couleurSable: '#E8DDD0',
   couleurSauge: '#6B7B6E',
+  couleurPied: '#1a2420',
+  couleurCarte: '#ffffff',
+  couleurTexteClair: '#ffffff',
+  couleurTexteCarte: '#555555',
+  couleurSaisie: '#1a1a1a',
   photoHero: 'https://images.pexels.com/photos/3822622/pexels-photo-3822622.jpeg?auto=compress&cs=tinysrgb&w=1600',
   photoAPropos: 'https://images.pexels.com/photos/5325104/pexels-photo-5325104.jpeg?auto=compress&cs=tinysrgb&w=900',
   photoSignature: 'https://images.pexels.com/photos/7176026/pexels-photo-7176026.jpeg?auto=compress&cs=tinysrgb&w=900',
@@ -67,7 +119,7 @@ export const CONFIG_COACH_DEFAUT: ConfigCoachVie = {
     { valeur: '340+', label: 'Vies transformées', icone: '✨' },
     { valeur: '12',   label: 'Ans d\'expérience', icone: '🌿' },
     { valeur: '94%',  label: 'Taux de satisfaction', icone: '⭐' },
-    { valeur: '6',    label: 'Programmes distincts', icone: '🎯' },
+    { valeur: '4',    label: 'Programmes distincts', icone: '🎯' },
   ],
   piliers: [
     { titre: 'Clarté', description: 'Définir votre vision et vos valeurs profondes pour savoir exactement où vous allez.', icone: '🔍', couleur: '#C9A96E' },
@@ -116,258 +168,260 @@ export const CONFIG_COACH_DEFAUT: ConfigCoachVie = {
     { id: 'faq',         actif: true,  ordre: 8,  label: 'FAQ' },
     { id: 'contact',     actif: true,  ordre: 9,  label: 'Contact' },
   ],
+  motsHero: [
+    { texte: 'Osez', sub: 'Votre potentiel.' },
+    { texte: 'Créez', sub: 'Votre avenir.' },
+  ],
+  certifications: ['Coach certifiée ICF', 'PNL Praticienne', 'Mindfulness MBSR', 'Formation Neurosciences'],
+  objectifs: ['Reconversion professionnelle', 'Confiance & estime de soi', 'Équilibre vie personnelle/pro', 'Lancer mon projet', 'Relations & communication', 'Autre'],
+
+  // Textes des sections
+  etiquette: 'Coach de Vie',
+  badgeHero: 'Coach Certifiée ICF',
+  boutonAppelTexte: '☕ Appel découverte — Gratuit',
+  boutonNavTexte: '☕ Appel gratuit',
+  boutonMenuTexte: 'Appel découverte gratuit',
+  boutonProgrammesTexte: 'Voir les programmes →',
+  preuveTexte: '340+ clients transformés',
+  decouvrirTexte: 'Découvrir',
+  methodeSurtitre: 'Ma Méthode',
+  methodeTitre: 'Les 4 Piliers de la Transformation',
+  methodeTexte: 'Une approche complète et intégrée pour une transformation qui dure.',
+  roueMot1: 'MA',
+  roueMot2: 'MÉTHODE',
+  progSurtitre: 'Investissez en vous',
+  progTitre: 'Programmes d\'Accompagnement',
+  progTexte: 'Survolez une carte pour découvrir ce qui vous attend.',
+  progTexteMobile: 'Touchez une carte pour découvrir les détails.',
+  populaireTexte: '★ POPULAIRE',
+  boutonProgrammeTexte: 'Commencer ce programme',
+  commencerTexte: 'Commencer',
+  procSurtitre: 'Comment ça fonctionne',
+  procTitre: 'Votre Parcours en 4 Étapes',
+  boutonParcoursTexte: 'Commencer mon parcours →',
+  coachSurtitre: 'Votre Coach',
+  expTexte: 'ans d\'exp.',
+  temSurtitre: 'Ils ont changé de vie',
+  temTitre: 'Leurs Transformations',
+  faqSurtitre: 'Questions fréquentes',
+  faqTitre: 'Vous vous demandez...',
+  contactSurtitre: 'Première étape',
+  contactTitre: 'Réservez votre',
+  contactAccent: 'Appel Découverte',
+  contactTexte: '45 minutes. Sans engagement. Pour explorer ensemble si nous sommes le bon match pour votre transformation.',
+  formulaireTitre: 'Votre appel découverte gratuit',
+  messageExemple: 'Décrivez brièvement votre situation actuelle...',
+  formulaireBouton: '☕ Réserver mon appel gratuit',
+  formulaireNote: 'Aucun engagement · Réponse sous 24h',
+  succesTitre: 'Message envoyé!',
+  succesTexte: 'Je vous reviens dans les 24 heures pour planifier votre appel découverte gratuit.',
+  piedMention: 'Coach de Vie Certifiée ICF',
+  piedSlogan: '🌿 Transformez votre vie, un pas à la fois',
 };
 
-// ─── STYLES GLOBAUX ─────────────────────────────────────────────────────────
+// ─── LECTURE DES RÉGLAGES ─────────────────────────────────────────────────────
+
+const chaine = (v: any) => (typeof v === 'string' ? v : '');
+const objets = (l: any[]) => l.filter(x => x && typeof x === 'object');
+const chaines = (l: any): string[] => (Array.isArray(l) ? l.filter(x => typeof x === 'string') : []);
+const couleurOu = (v: any, def: string) => (/^#[0-9a-fA-F]{6}$/.test(chaine(v)) ? v : def);
+
+export function completerCoach(c: any): ConfigCoachVie {
+  const d = CONFIG_COACH_DEFAUT;
+  const r = completer(d, c);
+  const gardees = objets(r.sections).filter(s => d.sections.some(k => k.id === s.id));
+  return {
+    ...r,
+    couleurOr: couleurOu(r.couleurOr, d.couleurOr),
+    couleurVert: couleurOu(r.couleurVert, d.couleurVert),
+    couleurFond: couleurOu(r.couleurFond, d.couleurFond),
+    couleurSable: couleurOu(r.couleurSable, d.couleurSable),
+    couleurSauge: couleurOu(r.couleurSauge, d.couleurSauge),
+    couleurPied: couleurOu(r.couleurPied, d.couleurPied),
+    couleurCarte: couleurOu(r.couleurCarte, d.couleurCarte),
+    couleurTexteClair: couleurOu(r.couleurTexteClair, d.couleurTexteClair),
+    couleurTexteCarte: couleurOu(r.couleurTexteCarte, d.couleurTexteCarte),
+    couleurSaisie: couleurOu(r.couleurSaisie, d.couleurSaisie),
+    sections: [
+      ...gardees.map((s: any) => ({ id: s.id, actif: s.actif !== false, ordre: Number(s.ordre) || 0, label: d.sections.find(k => k.id === s.id)!.label })),
+      ...d.sections.filter(k => !gardees.some((s: any) => s.id === k.id)),
+    ],
+    stats: objets(r.stats).map(s => ({ valeur: chaine(s.valeur), label: chaine(s.label), icone: chaine(s.icone) })),
+    piliers: objets(r.piliers).map(p => ({ titre: chaine(p.titre), description: chaine(p.description), icone: chaine(p.icone), couleur: couleurOu(p.couleur, d.couleurOr) })),
+    programmes: objets(r.programmes).map((p, i) => ({
+      id: chaine(p.id) || `prog${i}`, nom: chaine(p.nom), emoji: chaine(p.emoji), description: chaine(p.description), duree: chaine(p.duree),
+      format: chaine(p.format), prix: chaine(p.prix), inclus: chaines(p.inclus), couleur: couleurOu(p.couleur, d.couleurOr), populaire: p.populaire === true, photo: chaine(p.photo),
+    })),
+    temoignages: objets(r.temoignages).map(t => ({ texte: chaine(t.texte), auteur: chaine(t.auteur), titre: chaine(t.titre), photo: chaine(t.photo), note: Math.max(1, Math.min(5, Math.round(Number(t.note) || 5))), transformation: chaine(t.transformation) })),
+    faq: objets(r.faq).map(f => ({ question: chaine(f.question), reponse: chaine(f.reponse) })),
+    processus: objets(r.processus).map(p => ({ etape: chaine(p.etape), titre: chaine(p.titre), description: chaine(p.description) })),
+    motsHero: objets(r.motsHero).map(m => ({ texte: chaine(m.texte), sub: chaine(m.sub) })),
+    certifications: chaines(r.certifications),
+    objectifs: chaines(r.objectifs),
+  };
+}
+
+// config.coach, sinon les anciens réglages enregistrés directement à la racine
+export function lireConfigCoach(config: any) {
+  if (config?.coach) return config.coach;
+  return typeof config?.nomCoach === 'string' ? config : undefined;
+}
+
+// ─── HELPERS ──────────────────────────────────────────────────────────────────
+
+const PLAYFAIR = "'Playfair Display', Georgia, serif";
+const LATO = "'Lato', system-ui, sans-serif";
+const fondImage = (url: string) => (url ? `url("${url.replace(/["\\\n\r]/g, encodeURIComponent)}")` : undefined);
 
 function getStyle(c: ConfigCoachVie) {
+  const co = c.couleurOr;
+  const cv = c.couleurVert;
+  // :where() = priorité nulle, pour ne pas écraser le style des add-ons
   return `
-    @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Lato:wght@300;400;600;700&display=swap');
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
-    body { background: ${c.couleurFond}; }
-    .coach-btn-or {
-      display: inline-flex; align-items: center; gap: 8px;
-      padding: 14px 32px; border-radius: 50px;
-      background: ${c.couleurOr}; color: #fff; border: none;
-      font-family: 'Lato', sans-serif; font-size: 15px; font-weight: 700;
-      cursor: pointer; letter-spacing: 0.04em;
-      transition: all 0.3s; box-shadow: 0 4px 20px ${c.couleurOr}40;
-    }
-    .coach-btn-or:hover { transform: translateY(-2px); box-shadow: 0 8px 30px ${c.couleurOr}60; background: #b8904d; }
-    .coach-btn-vide {
-      display: inline-flex; align-items: center; gap: 8px;
-      padding: 13px 30px; border-radius: 50px;
-      background: transparent; color: ${c.couleurVert}; border: 2px solid ${c.couleurVert};
-      font-family: 'Lato', sans-serif; font-size: 15px; font-weight: 600;
-      cursor: pointer; letter-spacing: 0.04em; transition: all 0.3s;
-    }
-    .coach-btn-vide:hover { background: ${c.couleurVert}; color: #fff; transform: translateY(-2px); }
-    @keyframes coach-float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-12px)} }
-    @keyframes coach-spin-slow { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
-    @keyframes coach-counter { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
-    @keyframes coach-star-rise { 0%{opacity:0;transform:translateY(0) scale(0)} 20%{opacity:1;transform:translateY(-30px) scale(1)} 100%{opacity:0;transform:translateY(-120px) scale(0.3)} }
-    @keyframes coach-reveal { from{opacity:0;transform:translateY(30px)} to{opacity:1;transform:translateY(0)} }
-    @keyframes coach-morph { 0%,100%{opacity:1} 45%{opacity:0} 55%{opacity:0} }
-    @keyframes coach-pulse-ring { 0%{transform:scale(1);opacity:0.6} 100%{transform:scale(1.6);opacity:0} }
-    @keyframes coach-shimmer { 0%{background-position:-200% center} 100%{background-position:200% center} }
-    .coach-card-hover { transition: all 0.35s; }
-    .coach-card-hover:hover { transform: translateY(-6px); box-shadow: 0 20px 50px rgba(0,0,0,0.12) !important; }
+    :where(.vco) *, :where(.vco) { box-sizing: border-box; margin: 0; padding: 0; }
+    .vco [id^="vco-"] { scroll-margin-top: 72px; }
+    .vco-btn-or { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:14px 32px; border-radius:50px; background:${co}; color:${c.couleurTexteClair}; border:none; font-family:${LATO}; font-size:15px; font-weight:700; cursor:pointer; letter-spacing:0.04em; transition:all 0.3s; box-shadow:0 4px 20px ${voile(co, '40')}; text-decoration:none; text-align:center; }
+    .vco-btn-or:hover { transform:translateY(-2px); box-shadow:0 8px 30px ${voile(co, '60')}; filter:brightness(.92); }
+    .vco-btn-vide { display:inline-flex; align-items:center; gap:8px; padding:13px 30px; border-radius:50px; background:transparent; color:${c.couleurTexteClair}; border:2px solid ${voile(c.couleurTexteClair, '80')}; font-family:${LATO}; font-size:15px; font-weight:600; cursor:pointer; letter-spacing:0.04em; transition:all 0.3s; }
+    .vco-btn-vide:hover { background:${voile(c.couleurTexteClair, '1a')}; border-color:${c.couleurTexteClair}; transform:translateY(-2px); }
+    .vco-lien:hover { color:${co} !important; }
+    .vco-reseau:hover { border-color:${co} !important; }
+    @keyframes vco-flotte { 0%,100%{transform:translate(-50%,0)} 50%{transform:translate(-50%,-12px)} }
+    @keyframes vco-tourne { from{transform:translateY(-50%) rotate(0deg)} to{transform:translateY(-50%) rotate(360deg)} }
+    @keyframes vco-etoile { 0%{opacity:0;transform:translateY(0) scale(0)} 20%{opacity:1;transform:translateY(-30px) scale(1)} 100%{opacity:0;transform:translateY(-120px) scale(0.3)} }
+    @keyframes vco-apparait { from{opacity:0;transform:translateY(30px)} to{opacity:1;transform:translateY(0)} }
+    @keyframes vco-anneau { 0%{transform:scale(1);opacity:0.6} 100%{transform:scale(1.4);opacity:0} }
+    .vco-flip { perspective:1000px; cursor:pointer; }
+    .vco-flip-in { display:grid; height:100%; transform-style:preserve-3d; transition:transform .6s cubic-bezier(0.4,0,0.2,1); }
+    .vco-face { grid-area:1 / 1; backface-visibility:hidden; -webkit-backface-visibility:hidden; border-radius:20px; position:relative; min-width:0; }
+    .vco-dos { transform:rotateY(180deg); }
+    .vco-flip.vco-tournee .vco-flip-in { transform:rotateY(180deg); }
+    @media (hover:hover) { .vco-flip:hover .vco-flip-in { transform:rotateY(180deg); } }
+    .vco .vco-formulaire .evend-addon-contact .ea-inp { background:${c.couleurCarte}; border:2px solid ${c.couleurSable}; border-radius:10px; color:${c.couleurSaisie}; }
+    .vco .vco-formulaire .evend-addon-contact .ea-inp:focus { border-color:${co}; }
+    .vco .vco-formulaire .evend-addon-contact { border-radius:24px; overflow:hidden; box-shadow:0 20px 60px rgba(0,0,0,0.08); }
+    .vco .vco-formulaire .evend-addon-contact > div { border:none !important; }
+    .vco .vco-formulaire .evend-addon-contact .ea-btn { border-radius:50px; font-size:16px; }
+    @media (prefers-reduced-motion: reduce) { .vco * { animation:none !important; } .vco-flip-in { transition:none; } }
   `;
 }
 
-// ─── NAV ────────────────────────────────────────────────────────────────────
+type Page = 'accueil' | 'piliers' | 'programmes' | 'apropos' | 'contact';
+interface Ctx { config: ConfigCoachVie; mobile: boolean; petit: boolean; largeur: number; }
 
-function Nav({ config, setPage }: { config: ConfigCoachVie; setPage: (p: string) => void }) {
-  const { isMobile } = useIsMobile();
-  const [scroll, setScroll] = useState(false);
-  const [menu, setMenu] = useState(false);
-  const co = config.couleurOr;
-  const cv = config.couleurVert;
+const marge = (mobile: boolean): React.CSSProperties => ({ padding: mobile ? '72px 20px 64px' : '100px 48px' });
+const surtitreStyle = (co: string): React.CSSProperties => ({ fontFamily: LATO, fontSize: 11, fontWeight: 700, color: co, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 12 });
+const titreStyle = (mobile: boolean, couleur: string): React.CSSProperties => ({ fontFamily: PLAYFAIR, fontSize: mobile ? 30 : 48, fontWeight: 700, color: couleur, lineHeight: 1.2 });
 
-  useEffect(() => {
-    const fn = () => setScroll(window.scrollY > 50);
-    window.addEventListener('scroll', fn);
-    return () => window.removeEventListener('scroll', fn);
-  }, []);
-
-  const liens = [
-    { label: 'Accueil', id: 'accueil' },
-    { label: 'Piliers', id: 'piliers' },
-    { label: 'Programmes', id: 'programmes' },
-    { label: 'À propos', id: 'apropos' },
-    { label: 'Contact', id: 'contact' },
-  ];
-
-  return (
-    <nav style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 1000, background: scroll ? 'rgba(247,243,238,0.96)' : `rgba(44,63,53,0.85)`, backdropFilter: 'blur(12px)', borderBottom: scroll ? '1px solid rgba(201,169,110,0.2)' : '1px solid rgba(201,169,110,0.15)', transition: 'all 0.4s', padding: isMobile ? '14px 20px' : '16px 48px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-      <div onClick={() => setPage('accueil')} style={{ cursor: 'pointer' }}>
-        <div style={{ fontFamily: "'Playfair Display', serif", fontSize: isMobile ? 18 : 22, fontWeight: 700, color: scroll ? cv : '#fff', letterSpacing: '0.02em' }}>
-          {config.prenom} <span style={{ color: co }}>{config.nomCoach}</span>
-        </div>
-        <div style={{ fontFamily: "'Lato', sans-serif", fontSize: 9, color: scroll ? config.couleurSauge : 'rgba(255,255,255,0.6)', letterSpacing: '0.2em', textTransform: 'uppercase', marginTop: 1 }}>Coach de Vie</div>
-      </div>
-
-      {isMobile ? (
-        <>
-          <button onClick={() => setMenu(!menu)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 22, color: scroll ? cv : '#fff' }}>
-            {menu ? '✕' : '☰'}
-          </button>
-          {menu && (
-            <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'rgba(247,243,238,0.98)', backdropFilter: 'blur(12px)', padding: '20px', display: 'flex', flexDirection: 'column', gap: 4, borderBottom: `2px solid ${co}` }}>
-              {liens.map(l => (
-                <button key={l.id} onClick={() => { setPage(l.id); setMenu(false); }} style={{ background: 'none', border: 'none', padding: '12px 16px', textAlign: 'left', fontFamily: "'Lato', sans-serif", fontSize: 15, color: cv, cursor: 'pointer', borderRadius: 8, fontWeight: 600 }}>
-                  {l.label}
-                </button>
-              ))}
-              <button onClick={() => { setPage('contact'); setMenu(false); }} className="coach-btn-or" style={{ marginTop: 8 }}>
-                Appel découverte gratuit
-              </button>
-            </div>
-          )}
-        </>
-      ) : (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 36 }}>
-          {liens.map(l => (
-            <button key={l.id} onClick={() => setPage(l.id)} style={{ background: 'none', border: 'none', fontFamily: "'Lato', sans-serif", fontSize: 14, color: scroll ? cv : '#fff', cursor: 'pointer', fontWeight: 600, letterSpacing: '0.04em', transition: 'color 0.2s', padding: '4px 0', borderBottom: '2px solid transparent' }}
-              onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.color = co; }}
-              onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.color = scroll ? cv : '#fff'; }}>
-              {l.label}
-            </button>
-          ))}
-          <button onClick={() => setPage('contact')} className="coach-btn-or" style={{ padding: '10px 22px', fontSize: 13 }}>
-            ☕ Appel gratuit
-          </button>
-        </div>
-      )}
-    </nav>
-  );
+// Un lien d'appel : un vrai lien (Calendly) ou un bouton
+interface Appel { href: string; clic: () => void; }
+function BoutonAppel({ appel, children, style }: { appel: Appel; children: React.ReactNode; style?: React.CSSProperties }) {
+  return appel.href
+    ? <a className="vco-btn-or" href={appel.href} target="_blank" rel="noopener noreferrer" style={style}>{children}</a>
+    : <button type="button" className="vco-btn-or" onClick={appel.clic} style={style}>{children}</button>;
 }
 
-// ─── SECTION HERO ───────────────────────────────────────────────────────────
+// ─── SECTION HERO ─────────────────────────────────────────────────────────────
 
-function SectionHero({ config, setPage }: { config: ConfigCoachVie; setPage: (p: string) => void }) {
-  const { isMobile } = useIsMobile();
-  const canvasRef = useRef<HTMLDivElement>(null);
-  const [stars, setStars] = useState<{ id: number; x: number; y: number; delay: number }[]>([]);
-  const [spotlight, setSpotlight] = useState({ x: 50, y: 50 });
-  const [citIdx, setCitIdx] = useState(0);
+function SectionHero({ config, mobile, largeur, isPreview, appel, versProgrammes }: Ctx & { isPreview?: boolean; appel: Appel; versProgrammes?: () => void }) {
+  const [etoiles, setEtoiles] = useState<{ id: number; x: number; y: number }[]>([]);
+  const [halo, setHalo] = useState({ x: 50, y: 50 });
+  const [index, setIndex] = useState(0);
   const co = config.couleurOr;
   const cv = config.couleurVert;
+  const mots = [{ texte: config.tagline, sub: config.sousTagline }, ...config.motsHero.filter(m => m.texte || m.sub)];
+  const mot = mots[index % mots.length];
 
-  const citations = [
-    { texte: config.tagline, sub: config.sousTagline },
-    { texte: 'Osez', sub: 'Votre potentiel.' },
-    { texte: 'Créez', sub: 'Votre avenir.' },
-  ];
-
-  // Rotation citation
   useEffect(() => {
-    const t = setInterval(() => setCitIdx(i => (i + 1) % citations.length), 3500);
-    return () => clearInterval(t);
+    const t = window.setInterval(() => setIndex(i => i + 1), 3500);
+    return () => window.clearInterval(t);
   }, []);
 
-  // Étoiles montantes
   useEffect(() => {
-    const add = () => {
-      const id = Date.now();
-      setStars(s => [...s.slice(-12), { id, x: Math.random() * 100, y: 80 + Math.random() * 20, delay: 0 }]);
-      setTimeout(() => setStars(s => s.filter(st => st.id !== id)), 3000);
-    };
-    const t = setInterval(add, 600);
-    return () => clearInterval(t);
+    let n = 0;
+    const retraits: number[] = [];
+    const t = window.setInterval(() => {
+      const id = ++n;
+      setEtoiles(s => [...s.slice(-12), { id, x: Math.random() * 100, y: 80 + Math.random() * 20 }]);
+      retraits.push(window.setTimeout(() => setEtoiles(s => s.filter(e => e.id !== id)), 3000));
+    }, 600);
+    return () => { window.clearInterval(t); retraits.forEach(window.clearTimeout); };
   }, []);
 
-  const handleMouseMove = useCallback((e: React.MouseEvent) => {
-    if (isMobile) return;
-    const rect = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
-    setSpotlight({ x: ((e.clientX - rect.left) / rect.width) * 100, y: ((e.clientY - rect.top) / rect.height) * 100 });
-  }, [isMobile]);
+  // le grand titre doit tenir dans l'écran, même avec un long mot
+  const long = Math.max(1, ...mots.flatMap(m => `${m.texte} ${m.sub}`.split(/\s+/)).map(m => m.length));
+  const taille = Math.max(28, Math.min(mobile ? 52 : 80, Math.floor((Math.min(largeur, 700) - (mobile ? 48 : 0)) / (long * 0.58))));
+  const photos = [config.photoHero, config.photoAPropos, config.photoSignature].filter(Boolean);
 
   return (
-    <section onMouseMove={handleMouseMove} style={{ minHeight: '100vh', position: 'relative', display: 'flex', alignItems: 'center', overflow: 'hidden', background: cv }}>
-      {/* Photo de fond */}
-      <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${config.photoHero})`, backgroundSize: 'cover', backgroundPosition: 'center', opacity: 0.25 }} />
-
-      {/* Spotlight */}
-      {!isMobile && (
-        <div style={{ position: 'absolute', inset: 0, background: `radial-gradient(circle 400px at ${spotlight.x}% ${spotlight.y}%, rgba(201,169,110,0.15) 0%, transparent 70%)`, pointerEvents: 'none', transition: 'background 0.1s' }} />
-      )}
-
-      {/* Dégradé */}
-      <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(135deg, ${cv}ee 0%, ${cv}99 50%, ${cv}cc 100%)` }} />
-
-      {/* Étoiles */}
-      {stars.map(s => (
-        <div key={s.id} style={{ position: 'absolute', left: `${s.x}%`, top: `${s.y}%`, fontSize: 12, animation: 'coach-star-rise 3s ease-out forwards', pointerEvents: 'none', zIndex: 1 }}>✨</div>
-      ))}
-
-      {/* Roue décorative */}
-      {!isMobile && (
-        <div style={{ position: 'absolute', right: -80, top: '50%', transform: 'translateY(-50%)', width: 500, height: 500, opacity: 0.06, animation: 'coach-spin-slow 30s linear infinite' }}>
+    <section onMouseMove={e => { if (mobile) return; const r = e.currentTarget.getBoundingClientRect(); setHalo({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 }); }}
+      style={{ minHeight: isPreview ? 700 : '100vh', position: 'relative', display: 'flex', alignItems: 'center', overflow: 'hidden', background: cv }}>
+      <div style={{ position: 'absolute', inset: 0, backgroundImage: fondImage(config.photoHero), backgroundSize: 'cover', backgroundPosition: 'center', opacity: 0.25 }} />
+      {!mobile && <div style={{ position: 'absolute', inset: 0, background: `radial-gradient(circle 400px at ${halo.x}% ${halo.y}%, ${voile(co, '26')} 0%, transparent 70%)`, pointerEvents: 'none' }} />}
+      <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(135deg, ${voile(cv, 'ee')} 0%, ${voile(cv, '99')} 50%, ${voile(cv, 'cc')} 100%)` }} />
+      {etoiles.map(s => <div key={s.id} aria-hidden="true" style={{ position: 'absolute', left: `${s.x}%`, top: `${s.y}%`, fontSize: 12, animation: 'vco-etoile 3s ease-out forwards', pointerEvents: 'none', zIndex: 1 }}>✨</div>)}
+      {!mobile && (
+        <div aria-hidden="true" style={{ position: 'absolute', right: -80, top: '50%', transform: 'translateY(-50%)', width: 500, height: 500, opacity: 0.06, animation: 'vco-tourne 30s linear infinite' }}>
           <svg viewBox="0 0 200 200" style={{ width: '100%', height: '100%' }}>
             <circle cx="100" cy="100" r="90" stroke={co} strokeWidth="1" fill="none" />
             <circle cx="100" cy="100" r="60" stroke={co} strokeWidth="0.5" fill="none" />
             <circle cx="100" cy="100" r="30" stroke={co} strokeWidth="0.5" fill="none" />
-            {[0, 45, 90, 135, 180, 225, 270, 315].map(a => (
-              <line key={a} x1="100" y1="100" x2={100 + 90 * Math.cos((a * Math.PI) / 180)} y2={100 + 90 * Math.sin((a * Math.PI) / 180)} stroke={co} strokeWidth="0.5" />
-            ))}
+            {[0, 45, 90, 135, 180, 225, 270, 315].map(a => <line key={a} x1="100" y1="100" x2={100 + 90 * Math.cos((a * Math.PI) / 180)} y2={100 + 90 * Math.sin((a * Math.PI) / 180)} stroke={co} strokeWidth="0.5" />)}
           </svg>
         </div>
       )}
 
-      <div style={{ position: 'relative', zIndex: 2, maxWidth: 1200, margin: '0 auto', padding: isMobile ? '100px 24px 60px' : '140px 48px 80px', width: '100%' }}>
+      <div style={{ position: 'relative', zIndex: 2, maxWidth: 1200, margin: '0 auto', padding: mobile ? '100px 24px 90px' : '140px 48px 100px', width: '100%' }}>
         <div style={{ maxWidth: 700 }}>
-          {/* Badge */}
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: `${co}22`, border: `1px solid ${co}44`, borderRadius: 50, padding: '6px 18px', marginBottom: 28 }}>
-            <span style={{ fontSize: 11 }}>🌿</span>
-            <span style={{ fontFamily: "'Lato', sans-serif", fontSize: 12, color: co, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Coach Certifiée ICF</span>
-          </div>
-
-          {/* Titre morphing */}
-          <div style={{ marginBottom: 8, height: isMobile ? 80 : 100, overflow: 'hidden' }}>
-            <h1 style={{ fontFamily: "'Playfair Display', serif", fontSize: isMobile ? 52 : 80, fontWeight: 700, color: '#fff', lineHeight: 1.05, letterSpacing: '-0.02em' }}>
-              {citations[citIdx].texte}
-            </h1>
-          </div>
-          <h1 style={{ fontFamily: "'Playfair Display', serif", fontSize: isMobile ? 52 : 80, fontWeight: 400, color: co, fontStyle: 'italic', lineHeight: 1.05, marginBottom: 28, letterSpacing: '-0.02em' }}>
-            {citations[citIdx].sub}
+          {config.badgeHero && (
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: voile(co, '22'), border: `1px solid ${voile(co, '44')}`, borderRadius: 50, padding: '6px 18px', marginBottom: 28 }}>
+              <span aria-hidden="true" style={{ fontSize: 11 }}>🌿</span>
+              <span style={{ fontFamily: LATO, fontSize: 12, color: co, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>{config.badgeHero}</span>
+            </div>
+          )}
+          <h1 style={{ fontFamily: PLAYFAIR, fontSize: taille, lineHeight: 1.1, letterSpacing: '-0.02em', marginBottom: 28 }}>
+            <span style={{ display: 'block', color: config.couleurTexteClair, fontWeight: 700, minHeight: taille * 1.35 }}>{mot.texte}</span>
+            <span style={{ display: 'block', color: co, fontWeight: 400, fontStyle: 'italic' }}>{mot.sub}</span>
           </h1>
-
-          <p style={{ fontFamily: "'Lato', sans-serif", fontSize: isMobile ? 16 : 19, color: 'rgba(255,255,255,0.75)', lineHeight: 1.8, maxWidth: 560, marginBottom: 40 }}>
-            {config.descriptionHero}
-          </p>
-
+          <p style={{ fontFamily: LATO, fontSize: mobile ? 16 : 19, color: voile(config.couleurTexteClair, 'bf'), lineHeight: 1.8, maxWidth: 560, marginBottom: 40 }}>{config.descriptionHero}</p>
           <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-            <button onClick={() => setPage('contact')} className="coach-btn-or" style={{ fontSize: isMobile ? 14 : 16 }}>
-              ☕ Appel découverte — Gratuit
-            </button>
-            <button onClick={() => setPage('programmes')} className="coach-btn-vide" style={{ color: '#fff', borderColor: 'rgba(255,255,255,0.5)', fontSize: isMobile ? 14 : 16 }}
-              onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = 'rgba(255,255,255,0.1)'; (e.currentTarget as HTMLButtonElement).style.borderColor = '#fff'; }}
-              onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = 'transparent'; (e.currentTarget as HTMLButtonElement).style.borderColor = 'rgba(255,255,255,0.5)'; }}>
-              Voir les programmes →
-            </button>
+            <BoutonAppel appel={appel} style={{ fontSize: mobile ? 14 : 16 }}>{config.boutonAppelTexte}</BoutonAppel>
+            {versProgrammes && <button type="button" className="vco-btn-vide" onClick={versProgrammes} style={{ fontSize: mobile ? 14 : 16 }}>{config.boutonProgrammesTexte}</button>}
           </div>
-
-          {/* Preuve sociale */}
           <div style={{ marginTop: 48, display: 'flex', alignItems: 'center', gap: 14 }}>
             <div style={{ display: 'flex' }}>
-              {[config.photoHero, config.photoAPropos, config.photoSignature].map((p, i) => (
-                <div key={i} style={{ width: 36, height: 36, borderRadius: '50%', border: `2px solid ${co}`, backgroundImage: `url(${p})`, backgroundSize: 'cover', backgroundPosition: 'center', marginLeft: i ? -10 : 0 }} />
-              ))}
+              {photos.map((p, i) => <div key={i} style={{ width: 36, height: 36, borderRadius: '50%', border: `2px solid ${co}`, backgroundImage: fondImage(p), backgroundSize: 'cover', backgroundPosition: 'center', marginLeft: i ? -10 : 0 }} />)}
             </div>
-            <div>
-              <div style={{ fontFamily: "'Lato', sans-serif", fontSize: 13, color: '#fff', fontWeight: 700 }}>{'★'.repeat(5)}</div>
-              <div style={{ fontFamily: "'Lato', sans-serif", fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>340+ clients transformés</div>
-            </div>
+            {config.preuveTexte && (
+              <div>
+                <div style={{ fontFamily: LATO, fontSize: 13, color: config.couleurTexteClair, fontWeight: 700 }}>★★★★★</div>
+                <div style={{ fontFamily: LATO, fontSize: 11, color: voile(config.couleurTexteClair, '99') }}>{config.preuveTexte}</div>
+              </div>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Scroll indicator */}
-      <div style={{ position: 'absolute', bottom: 30, left: '50%', transform: 'translateX(-50%)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, animation: 'coach-float 2s ease-in-out infinite' }}>
-        <div style={{ fontFamily: "'Lato', sans-serif", fontSize: 10, color: `${co}80`, letterSpacing: '0.15em', textTransform: 'uppercase' }}>Découvrir</div>
+      <div aria-hidden="true" style={{ position: 'absolute', bottom: 30, left: '50%', transform: 'translateX(-50%)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, animation: 'vco-flotte 2s ease-in-out infinite' }}>
+        <div style={{ fontFamily: LATO, fontSize: 10, color: voile(co, '80'), letterSpacing: '0.15em', textTransform: 'uppercase' }}>{config.decouvrirTexte}</div>
         <div style={{ width: 1, height: 30, background: `linear-gradient(to bottom, ${co}, transparent)` }} />
       </div>
     </section>
   );
 }
 
-// ─── SECTION STATS ──────────────────────────────────────────────────────────
+// ─── SECTION STATS ────────────────────────────────────────────────────────────
 
-function SectionStats({ config }: { config: ConfigCoachVie }) {
-  const { isMobile } = useIsMobile();
-  const co = config.couleurOr;
-  const cv = config.couleurVert;
-
+function SectionStats({ config, mobile }: Ctx) {
+  const n = config.stats.length;
   return (
-    <section style={{ background: co, padding: isMobile ? '48px 24px' : '60px 48px' }}>
-      <div style={{ maxWidth: 1200, margin: '0 auto', display: 'grid', gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(4,1fr)', gap: isMobile ? 24 : 0 }}>
+    <section style={{ background: config.couleurOr, padding: mobile ? '48px 16px' : '60px 48px' }}>
+      <div style={{ maxWidth: 1200, margin: '0 auto', display: 'grid', gridTemplateColumns: `repeat(${Math.min(n, mobile ? 2 : 4)}, minmax(0, 1fr))`, rowGap: 24, columnGap: mobile ? 12 : 0 }}>
         {config.stats.map((s, i) => (
-          <div key={i} style={{ textAlign: 'center', padding: isMobile ? '16px 0' : '0 32px', borderRight: !isMobile && i < config.stats.length - 1 ? '1px solid rgba(255,255,255,0.3)' : 'none' }}>
-            <div style={{ fontSize: isMobile ? 28 : 20, marginBottom: 6 }}>{s.icone}</div>
-            <div style={{ fontFamily: "'Playfair Display', serif", fontSize: isMobile ? 32 : 42, fontWeight: 700, color: '#fff', lineHeight: 1 }}>{s.valeur}</div>
-            <div style={{ fontFamily: "'Lato', sans-serif", fontSize: 12, color: 'rgba(255,255,255,0.75)', marginTop: 6, fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase' }}>{s.label}</div>
+          <div key={i} style={{ textAlign: 'center', padding: mobile ? '16px 0' : '0 24px', borderRight: !mobile && i % 4 !== 3 && i < n - 1 ? `1px solid ${voile(config.couleurTexteClair, '4d')}` : 'none' }}>
+            <div style={{ fontSize: mobile ? 28 : 20, marginBottom: 6 }}>{s.icone}</div>
+            <div style={{ fontFamily: PLAYFAIR, fontSize: mobile ? 32 : 42, fontWeight: 700, color: config.couleurTexteClair, lineHeight: 1 }}>{s.valeur}</div>
+            <div style={{ fontFamily: LATO, fontSize: mobile ? 11 : 12, color: voile(config.couleurTexteClair, 'bf'), marginTop: 6, fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase' }}>{s.label}</div>
           </div>
         ))}
       </div>
@@ -375,96 +429,74 @@ function SectionStats({ config }: { config: ConfigCoachVie }) {
   );
 }
 
-// ─── SECTION PILIERS (Roue animée) ──────────────────────────────────────────
+// ─── SECTION PILIERS (roue animée) ────────────────────────────────────────────
 
-function SectionPiliers({ config }: { config: ConfigCoachVie }) {
-  const { isMobile } = useIsMobile();
-  const [actif, setActif] = useState(0);
+function SectionPiliers({ config, mobile }: Ctx) {
+  const [choisi, setChoisi] = useState(0);
   const co = config.couleurOr;
   const cv = config.couleurVert;
-  const cf = config.couleurFond;
-
-  // Auto-rotation
-  useEffect(() => {
-    const t = setInterval(() => setActif(i => (i + 1) % config.piliers.length), 2800);
-    return () => clearInterval(t);
-  }, [config.piliers.length]);
-
+  const n = config.piliers.length;
+  const actif = n ? choisi % n : 0;
   const pilier = config.piliers[actif];
 
-  return (
-    <section style={{ background: cf, padding: isMobile ? '64px 24px' : '100px 48px' }}>
-      <div style={{ maxWidth: 1200, margin: '0 auto' }}>
-        {/* En-tête */}
-        <div style={{ textAlign: 'center', marginBottom: isMobile ? 48 : 64 }}>
-          <div style={{ fontFamily: "'Lato', sans-serif", fontSize: 11, fontWeight: 700, color: co, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 12 }}>Ma Méthode</div>
-          <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: isMobile ? 32 : 48, fontWeight: 700, color: cv, marginBottom: 16 }}>Les 4 Piliers de la Transformation</h2>
-          <p style={{ fontFamily: "'Lato', sans-serif", fontSize: 17, color: config.couleurSauge, maxWidth: 560, margin: '0 auto', lineHeight: 1.7 }}>
-            Une approche complète et intégrée pour une transformation qui dure.
-          </p>
-        </div>
+  useEffect(() => {
+    if (n < 2) return;
+    const t = window.setInterval(() => setChoisi(i => (i + 1) % n), 2800);
+    return () => window.clearInterval(t);
+  }, [n]);
 
-        {isMobile ? (
-          /* Mobile : cartes verticales */
+  if (!pilier) return null;
+  return (
+    <section style={{ ...marge(mobile), background: config.couleurFond }}>
+      <div style={{ maxWidth: 1200, margin: '0 auto' }}>
+        <div style={{ textAlign: 'center', marginBottom: mobile ? 48 : 64 }}>
+          <div style={surtitreStyle(co)}>{config.methodeSurtitre}</div>
+          <h2 style={{ ...titreStyle(mobile, cv), marginBottom: 16 }}>{config.methodeTitre}</h2>
+          <p style={{ fontFamily: LATO, fontSize: 17, color: config.couleurSauge, maxWidth: 560, margin: '0 auto', lineHeight: 1.7 }}>{config.methodeTexte}</p>
+        </div>
+        {mobile ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {config.piliers.map((p, i) => (
-              <div key={i} onClick={() => setActif(i)} style={{ background: actif === i ? cv : '#fff', borderRadius: 16, padding: '20px 24px', border: `2px solid ${actif === i ? cv : config.couleurSable}`, cursor: 'pointer', transition: 'all 0.3s', display: 'flex', alignItems: 'center', gap: 16 }}>
-                <div style={{ width: 48, height: 48, borderRadius: '50%', background: actif === i ? co : config.couleurSable, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, flexShrink: 0 }}>{p.icone}</div>
-                <div>
-                  <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 18, fontWeight: 700, color: actif === i ? '#fff' : cv, marginBottom: 4 }}>{p.titre}</div>
-                  {actif === i && <p style={{ fontFamily: "'Lato', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.8)', lineHeight: 1.6 }}>{p.description}</p>}
-                </div>
-              </div>
+              <button key={i} type="button" aria-expanded={actif === i} onClick={() => setChoisi(i)} style={{ textAlign: 'left', background: actif === i ? p.couleur : config.couleurCarte, borderRadius: 16, padding: '20px', border: `2px solid ${actif === i ? p.couleur : config.couleurSable}`, cursor: 'pointer', transition: 'all 0.3s', display: 'flex', alignItems: 'center', gap: 16 }}>
+                <span style={{ width: 48, height: 48, borderRadius: '50%', background: actif === i ? config.couleurCarte : voile(p.couleur, '33'), display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, flexShrink: 0 }}>{p.icone}</span>
+                <span style={{ minWidth: 0 }}>
+                  <span style={{ display: 'block', fontFamily: PLAYFAIR, fontSize: 18, fontWeight: 700, color: actif === i ? config.couleurTexteClair : cv, marginBottom: 4 }}>{p.titre}</span>
+                  {actif === i && <span style={{ display: 'block', fontFamily: LATO, fontSize: 13, color: config.couleurTexteClair, lineHeight: 1.6 }}>{p.description}</span>}
+                </span>
+              </button>
             ))}
           </div>
         ) : (
-          /* Desktop : roue SVG centrale + détail */
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 80, alignItems: 'center' }}>
-            {/* Roue interactive */}
-            <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <svg viewBox="0 0 300 300" style={{ width: 360, height: 360 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 60, alignItems: 'center' }}>
+            <div style={{ display: 'flex', justifyContent: 'center' }}>
+              <svg viewBox="0 0 300 300" style={{ width: '100%', maxWidth: 360, height: 'auto', overflow: 'visible' }}>
                 {config.piliers.map((p, i) => {
-                  const angle = (i * 360) / config.piliers.length;
-                  const rad = (angle * Math.PI) / 180;
-                  const r = 110;
-                  const cx = 150 + r * Math.sin(rad);
-                  const cy = 150 - r * Math.cos(rad);
-                  const isActif = actif === i;
+                  const rad = (((i * 360) / n) * Math.PI) / 180;
+                  const x = 150 + 110 * Math.sin(rad);
+                  const y = 150 - 110 * Math.cos(rad);
+                  const ici = actif === i;
                   return (
-                    <g key={i} onClick={() => setActif(i)} style={{ cursor: 'pointer' }}>
-                      {/* Ligne vers centre */}
-                      <line x1="150" y1="150" x2={cx} y2={cy} stroke={isActif ? co : config.couleurSable} strokeWidth={isActif ? 2 : 1} strokeDasharray={isActif ? 'none' : '4 4'} style={{ transition: 'all 0.3s' }} />
-                      {/* Cercle pilier */}
-                      <circle cx={cx} cy={cy} r={isActif ? 36 : 30} fill={isActif ? cv : '#fff'} stroke={isActif ? co : config.couleurSable} strokeWidth={isActif ? 3 : 1.5} style={{ transition: 'all 0.3s' }} />
-                      {/* Anneau pulsant pour actif */}
-                      {isActif && <circle cx={cx} cy={cy} r={42} fill="none" stroke={co} strokeWidth="1.5" opacity="0.4" style={{ animation: 'coach-pulse-ring 1.5s ease-out infinite' }} />}
-                      <text x={cx} y={cy + 6} textAnchor="middle" fontSize="18" style={{ userSelect: 'none' }}>{p.icone}</text>
+                    <g key={i} role="button" tabIndex={0} aria-label={p.titre} onClick={() => setChoisi(i)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setChoisi(i); } }} style={{ cursor: 'pointer' }}>
+                      <line x1="150" y1="150" x2={x} y2={y} stroke={ici ? p.couleur : config.couleurSable} strokeWidth={ici ? 2 : 1} strokeDasharray={ici ? 'none' : '4 4'} style={{ transition: 'all 0.3s' }} />
+                      <circle cx={x} cy={y} r={ici ? 36 : 30} fill={ici ? p.couleur : config.couleurCarte} stroke={p.couleur} strokeWidth={ici ? 3 : 1.5} style={{ transition: 'all 0.3s' }} />
+                      {ici && <circle cx={x} cy={y} r={42} fill="none" stroke={p.couleur} strokeWidth="1.5" opacity="0.4" style={{ animation: 'vco-anneau 1.5s ease-out infinite', transformOrigin: `${x}px ${y}px` }} />}
+                      <text x={x} y={y + 6} textAnchor="middle" fontSize="18" style={{ userSelect: 'none' }}>{p.icone}</text>
                     </g>
                   );
                 })}
-                {/* Centre */}
                 <circle cx="150" cy="150" r="45" fill={co} />
-                <text x="150" y="144" textAnchor="middle" fontSize="11" fontFamily="Lato, sans-serif" fontWeight="700" fill="#fff" letterSpacing="1">MA</text>
-                <text x="150" y="158" textAnchor="middle" fontSize="11" fontFamily="Lato, sans-serif" fontWeight="700" fill="#fff" letterSpacing="1">MÉTHODE</text>
-                {/* Cercle guide */}
-                <circle cx="150" cy="150" r="110" fill="none" stroke={config.couleurSable} strokeWidth="1" strokeDasharray="3 6" />
+                <text x="150" y="144" textAnchor="middle" fontSize="11" fontFamily="Lato, sans-serif" fontWeight="700" fill={config.couleurTexteClair} letterSpacing="1">{config.roueMot1}</text>
+                <text x="150" y="158" textAnchor="middle" fontSize="11" fontFamily="Lato, sans-serif" fontWeight="700" fill={config.couleurTexteClair} letterSpacing="1">{config.roueMot2}</text>
+                <circle cx="150" cy="150" r="110" fill="none" stroke={config.couleurSable} strokeWidth="1" strokeDasharray="3 6" style={{ pointerEvents: 'none' }} />
               </svg>
             </div>
-
-            {/* Détail du pilier actif */}
-            <div key={actif} style={{ animation: 'coach-reveal 0.4s ease-out' }}>
+            <div key={actif} style={{ animation: 'vco-apparait 0.4s ease-out', minWidth: 0 }}>
               <div style={{ fontSize: 52, marginBottom: 16 }}>{pilier.icone}</div>
-              <div style={{ fontFamily: "'Lato', sans-serif", fontSize: 11, fontWeight: 700, color: co, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 8 }}>
-                Pilier {actif + 1} / {config.piliers.length}
-              </div>
-              <h3 style={{ fontFamily: "'Playfair Display', serif", fontSize: 42, fontWeight: 700, color: cv, marginBottom: 20, lineHeight: 1.1 }}>{pilier.titre}</h3>
-              <p style={{ fontFamily: "'Lato', sans-serif", fontSize: 18, color: config.couleurSauge, lineHeight: 1.8, marginBottom: 28 }}>{pilier.description}</p>
-
-              {/* Indicateurs */}
+              <div style={surtitreStyle(pilier.couleur)}>Pilier {actif + 1} / {n}</div>
+              <h3 style={{ fontFamily: PLAYFAIR, fontSize: 42, fontWeight: 700, color: cv, marginBottom: 20, lineHeight: 1.1 }}>{pilier.titre}</h3>
+              <p style={{ fontFamily: LATO, fontSize: 18, color: config.couleurSauge, lineHeight: 1.8, marginBottom: 28 }}>{pilier.description}</p>
               <div style={{ display: 'flex', gap: 8 }}>
-                {config.piliers.map((_, i) => (
-                  <button key={i} onClick={() => setActif(i)} style={{ width: i === actif ? 32 : 8, height: 8, borderRadius: 4, background: i === actif ? co : config.couleurSable, border: 'none', cursor: 'pointer', transition: 'all 0.3s' }} />
-                ))}
+                {config.piliers.map((p, i) => <button key={i} type="button" aria-label={`Pilier ${i + 1}`} onClick={() => setChoisi(i)} style={{ width: i === actif ? 32 : 8, height: 8, borderRadius: 4, background: i === actif ? p.couleur : config.couleurSable, border: 'none', cursor: 'pointer', transition: 'all 0.3s' }} />)}
               </div>
             </div>
           </div>
@@ -474,111 +506,89 @@ function SectionPiliers({ config }: { config: ConfigCoachVie }) {
   );
 }
 
-// ─── SECTION PROGRAMMES ─────────────────────────────────────────────────────
+// ─── SECTION PROGRAMMES ───────────────────────────────────────────────────────
 
-function SectionProgrammes({ config, setPage }: { config: ConfigCoachVie; setPage: (p: string) => void }) {
-  const { isMobile } = useIsMobile();
-  const [flipped, setFlipped] = useState<string | null>(null);
+function SectionProgrammes({ config, mobile, commencer }: Ctx & { commencer: () => void }) {
+  const [ouvert, setOuvert] = useState<string | null>(null);
   const co = config.couleurOr;
   const cv = config.couleurVert;
+  const coche = (items: string[], couleurTexte: string) => items.map((x, j) => (
+    <div key={j} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 6 }}>
+      <span aria-hidden="true" style={{ color: co, fontWeight: 700, fontSize: 13 }}>✓</span>
+      <span style={{ fontFamily: LATO, fontSize: 13, color: couleurTexte, lineHeight: 1.4 }}>{x}</span>
+    </div>
+  ));
 
+  if (!config.programmes.length) return null;
   return (
-    <section style={{ background: cv, padding: isMobile ? '64px 24px' : '100px 48px' }}>
+    <section style={{ ...marge(mobile), background: cv }}>
       <div style={{ maxWidth: 1200, margin: '0 auto' }}>
-        <div style={{ textAlign: 'center', marginBottom: isMobile ? 48 : 64 }}>
-          <div style={{ fontFamily: "'Lato', sans-serif", fontSize: 11, fontWeight: 700, color: co, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 12 }}>Investissez en vous</div>
-          <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: isMobile ? 32 : 48, fontWeight: 700, color: '#fff', marginBottom: 16 }}>Programmes d'Accompagnement</h2>
-          <p style={{ fontFamily: "'Lato', sans-serif", fontSize: 17, color: 'rgba(255,255,255,0.65)', maxWidth: 520, margin: '0 auto', lineHeight: 1.7 }}>
-            {isMobile ? 'Survolez une carte pour découvrir les détails.' : 'Survolez une carte pour découvrir ce qui vous attend.'}
-          </p>
+        <div style={{ textAlign: 'center', marginBottom: mobile ? 48 : 64 }}>
+          <div style={surtitreStyle(co)}>{config.progSurtitre}</div>
+          <h2 style={{ ...titreStyle(mobile, config.couleurTexteClair), marginBottom: 16 }}>{config.progTitre}</h2>
+          <p style={{ fontFamily: LATO, fontSize: 17, color: voile(config.couleurTexteClair, 'a6'), maxWidth: 520, margin: '0 auto', lineHeight: 1.7 }}>{mobile ? config.progTexteMobile : config.progTexte}</p>
         </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(2,1fr)', gap: 24 }}>
-          {config.programmes.map((prog) => {
-            const isFlipped = flipped === prog.id;
-            return (
-              <div key={prog.id} style={{ perspective: 1000, height: isMobile ? 'auto' : 360 }}
-                onMouseEnter={() => !isMobile && setFlipped(prog.id)}
-                onMouseLeave={() => !isMobile && setFlipped(null)}
-                onClick={() => isMobile && setFlipped(isFlipped ? null : prog.id)}>
-                {isMobile ? (
-                  /* Mobile : accordéon */
-                  <div style={{ background: 'rgba(255,255,255,0.07)', border: `1px solid rgba(255,255,255,${isFlipped ? 0.25 : 0.1})`, borderRadius: 16, overflow: 'hidden', transition: 'all 0.3s' }}>
-                    <div style={{ padding: '20px 24px', display: 'flex', alignItems: 'center', gap: 16, cursor: 'pointer' }}>
-                      <div style={{ fontSize: 32, flexShrink: 0 }}>{prog.emoji}</div>
-                      <div style={{ flex: 1 }}>
-                        <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 18, fontWeight: 700, color: '#fff' }}>{prog.nom}</div>
-                        <div style={{ fontFamily: "'Lato', sans-serif", fontSize: 13, color: co, fontWeight: 700 }}>{prog.prix}</div>
-                      </div>
-                      {prog.populaire && <div style={{ background: co, color: '#fff', fontSize: 9, fontWeight: 800, padding: '3px 8px', borderRadius: 4, letterSpacing: '0.1em' }}>★ POPULAIRE</div>}
-                      <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: 18, transition: 'transform 0.3s', transform: isFlipped ? 'rotate(90deg)' : 'none' }}>›</div>
-                    </div>
-                    {isFlipped && (
-                      <div style={{ padding: '0 24px 20px' }}>
-                        <p style={{ fontFamily: "'Lato', sans-serif", fontSize: 14, color: 'rgba(255,255,255,0.7)', lineHeight: 1.6, marginBottom: 16 }}>{prog.description}</p>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 16 }}>
-                          <div style={{ background: 'rgba(255,255,255,0.06)', borderRadius: 8, padding: '10px 14px' }}>
-                            <div style={{ fontSize: 10, color: co, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: 2 }}>Durée</div>
-                            <div style={{ fontFamily: "'Lato', sans-serif", fontSize: 13, color: '#fff', fontWeight: 600 }}>{prog.duree}</div>
-                          </div>
-                          <div style={{ background: 'rgba(255,255,255,0.06)', borderRadius: 8, padding: '10px 14px' }}>
-                            <div style={{ fontSize: 10, color: co, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: 2 }}>Format</div>
-                            <div style={{ fontFamily: "'Lato', sans-serif", fontSize: 13, color: '#fff', fontWeight: 600 }}>{prog.format}</div>
-                          </div>
+        <div style={{ display: 'grid', gridTemplateColumns: mobile ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))', gap: 24 }}>
+          {config.programmes.map((p, i) => {
+            const cle = `${p.id}-${i}`;
+            const tourne = ouvert === cle;
+            if (mobile) return (
+              <div key={cle} style={{ background: voile(config.couleurTexteClair, '12'), border: `1px solid ${voile(config.couleurTexteClair, tourne ? '40' : '1a')}`, borderRadius: 16, overflow: 'hidden' }}>
+                <button type="button" aria-expanded={tourne} onClick={() => setOuvert(tourne ? null : cle)} style={{ width: '100%', background: 'none', border: 'none', textAlign: 'left', padding: '20px', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 14, cursor: 'pointer' }}>
+                  <span style={{ fontSize: 32, flexShrink: 0 }}>{p.emoji}</span>
+                  <span style={{ flex: 1, minWidth: 120 }}>
+                    <span style={{ display: 'block', fontFamily: PLAYFAIR, fontSize: 18, fontWeight: 700, color: config.couleurTexteClair }}>{p.nom}</span>
+                    <span style={{ display: 'block', fontFamily: LATO, fontSize: 13, color: co, fontWeight: 700 }}>{p.prix}</span>
+                  </span>
+                  {p.populaire && <span style={{ background: co, color: config.couleurTexteClair, fontSize: 9, fontWeight: 800, padding: '3px 8px', borderRadius: 4, letterSpacing: '0.1em' }}>{config.populaireTexte}</span>}
+                  <span aria-hidden="true" style={{ color: voile(config.couleurTexteClair, '80'), fontSize: 18, transition: 'transform 0.3s', transform: tourne ? 'rotate(90deg)' : 'none' }}>›</span>
+                </button>
+                {tourne && (
+                  <div style={{ padding: '0 20px 20px' }}>
+                    <p style={{ fontFamily: LATO, fontSize: 14, color: voile(config.couleurTexteClair, 'b3'), lineHeight: 1.6, marginBottom: 16 }}>{p.description}</p>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, marginBottom: 16 }}>
+                      {([['Durée', p.duree], ['Format', p.format]] as const).map(([l, v]) => (
+                        <div key={l} style={{ background: voile(config.couleurTexteClair, '0f'), borderRadius: 8, padding: '10px 12px' }}>
+                          <div style={{ fontSize: 10, color: co, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: 2 }}>{l}</div>
+                          <div style={{ fontFamily: LATO, fontSize: 13, color: config.couleurTexteClair, fontWeight: 600 }}>{v}</div>
                         </div>
-                        {prog.inclus.map((item, j) => (
-                          <div key={j} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 6 }}>
-                            <span style={{ color: co, fontSize: 13, marginTop: 1 }}>✓</span>
-                            <span style={{ fontFamily: "'Lato', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.75)' }}>{item}</span>
-                          </div>
-                        ))}
-                        <button onClick={() => setPage('contact')} className="coach-btn-or" style={{ width: '100%', justifyContent: 'center', marginTop: 16 }}>
-                          Commencer — {prog.prix}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  /* Desktop : flip 3D */
-                  <div style={{ width: '100%', height: '100%', position: 'relative', transformStyle: 'preserve-3d', transition: 'transform 0.6s cubic-bezier(0.4,0,0.2,1)', transform: isFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)' }}>
-                    {/* Face avant */}
-                    <div style={{ position: 'absolute', inset: 0, backfaceVisibility: 'hidden', borderRadius: 20, overflow: 'hidden', border: `1px solid rgba(255,255,255,0.12)` }}>
-                      <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${prog.photo})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />
-                      <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(to top, ${cv} 40%, transparent 100%)` }} />
-                      {prog.populaire && (
-                        <div style={{ position: 'absolute', top: 16, right: 16, background: co, color: '#fff', fontSize: 10, fontWeight: 800, padding: '4px 12px', borderRadius: 50, letterSpacing: '0.1em' }}>★ POPULAIRE</div>
-                      )}
-                      <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: '24px 28px' }}>
-                        <div style={{ fontSize: 36, marginBottom: 8 }}>{prog.emoji}</div>
-                        <h3 style={{ fontFamily: "'Playfair Display', serif", fontSize: 24, fontWeight: 700, color: '#fff', marginBottom: 6 }}>{prog.nom}</h3>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <span style={{ fontFamily: "'Lato', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.65)' }}>{prog.duree} · {prog.format}</span>
-                          <span style={{ fontFamily: "'Playfair Display', serif", fontSize: 22, fontWeight: 700, color: co }}>{prog.prix}</span>
-                        </div>
-                      </div>
+                      ))}
                     </div>
-                    {/* Face arrière */}
-                    <div style={{ position: 'absolute', inset: 0, backfaceVisibility: 'hidden', transform: 'rotateY(180deg)', borderRadius: 20, background: '#fff', padding: '28px', border: `2px solid ${prog.couleur}30`, display: 'flex', flexDirection: 'column' }}>
-                      <h3 style={{ fontFamily: "'Playfair Display', serif", fontSize: 22, fontWeight: 700, color: cv, marginBottom: 10 }}>{prog.emoji} {prog.nom}</h3>
-                      <p style={{ fontFamily: "'Lato', sans-serif", fontSize: 14, color: config.couleurSauge, lineHeight: 1.6, marginBottom: 16, flex: 1 }}>{prog.description}</p>
-                      <div style={{ marginBottom: 16 }}>
-                        {prog.inclus.map((item, j) => (
-                          <div key={j} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 7 }}>
-                            <span style={{ color: co, fontWeight: 700, fontSize: 14 }}>✓</span>
-                            <span style={{ fontFamily: "'Lato', sans-serif", fontSize: 13, color: '#555', lineHeight: 1.4 }}>{item}</span>
-                          </div>
-                        ))}
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-                        <span style={{ fontFamily: "'Playfair Display', serif", fontSize: 28, fontWeight: 700, color: co }}>{prog.prix}</span>
-                        <span style={{ fontFamily: "'Lato', sans-serif", fontSize: 12, color: config.couleurSauge }}>{prog.duree}</span>
-                      </div>
-                      <button onClick={() => setPage('contact')} className="coach-btn-or" style={{ width: '100%', justifyContent: 'center' }}>
-                        Commencer ce programme
-                      </button>
-                    </div>
+                    {coche(p.inclus, voile(config.couleurTexteClair, 'bf'))}
+                    <button type="button" className="vco-btn-or" onClick={commencer} style={{ width: '100%', marginTop: 16, padding: '14px 16px' }}>{config.commencerTexte} — {p.prix}</button>
                   </div>
                 )}
+              </div>
+            );
+            return (
+              <div key={cle} className={`vco-flip${tourne ? ' vco-tournee' : ''}`} role="group" tabIndex={0} aria-label={p.nom} style={{ minHeight: 360 }}
+                onClick={() => setOuvert(tourne ? null : cle)} onMouseLeave={() => setOuvert(null)}
+                onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setOuvert(tourne ? null : cle); } }}>
+                <div className="vco-flip-in">
+                  <div className="vco-face" style={{ overflow: 'hidden', border: `1px solid ${voile(config.couleurTexteClair, '1f')}`, minHeight: 360 }}>
+                    <div style={{ position: 'absolute', inset: 0, backgroundImage: fondImage(p.photo), backgroundSize: 'cover', backgroundPosition: 'center' }} />
+                    <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(to top, ${cv} 40%, transparent 100%)` }} />
+                    {p.populaire && <div style={{ position: 'absolute', top: 16, right: 16, background: co, color: config.couleurTexteClair, fontSize: 10, fontWeight: 800, padding: '4px 12px', borderRadius: 50, letterSpacing: '0.1em' }}>{config.populaireTexte}</div>}
+                    <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: '24px 28px' }}>
+                      <div style={{ fontSize: 36, marginBottom: 8 }}>{p.emoji}</div>
+                      <h3 style={{ fontFamily: PLAYFAIR, fontSize: 24, fontWeight: 700, color: config.couleurTexteClair, marginBottom: 6 }}>{p.nom}</h3>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                        <span style={{ fontFamily: LATO, fontSize: 13, color: voile(config.couleurTexteClair, 'a6') }}>{[p.duree, p.format].filter(Boolean).join(' · ')}</span>
+                        <span style={{ fontFamily: PLAYFAIR, fontSize: 22, fontWeight: 700, color: co, whiteSpace: 'nowrap' }}>{p.prix}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="vco-face vco-dos" style={{ background: config.couleurCarte, padding: 28, border: `2px solid ${voile(p.couleur, '30')}`, display: 'flex', flexDirection: 'column' }}>
+                    <h3 style={{ fontFamily: PLAYFAIR, fontSize: 22, fontWeight: 700, color: cv, marginBottom: 10 }}>{p.emoji} {p.nom}</h3>
+                    <p style={{ fontFamily: LATO, fontSize: 14, color: config.couleurSauge, lineHeight: 1.6, marginBottom: 16, flex: 1 }}>{p.description}</p>
+                    <div style={{ marginBottom: 16 }}>{coche(p.inclus, config.couleurTexteCarte)}</div>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>
+                      <span style={{ fontFamily: PLAYFAIR, fontSize: 28, fontWeight: 700, color: co }}>{p.prix}</span>
+                      <span style={{ fontFamily: LATO, fontSize: 12, color: config.couleurSauge }}>{p.duree}</span>
+                    </div>
+                    <button type="button" className="vco-btn-or" onClick={e => { e.stopPropagation(); commencer(); }} style={{ width: '100%' }}>{config.boutonProgrammeTexte}</button>
+                  </div>
+                </div>
               </div>
             );
           })}
@@ -588,100 +598,70 @@ function SectionProgrammes({ config, setPage }: { config: ConfigCoachVie; setPag
   );
 }
 
-// ─── SECTION PROCESSUS ──────────────────────────────────────────────────────
+// ─── SECTION PROCESSUS ────────────────────────────────────────────────────────
 
-function SectionProcessus({ config, setPage }: { config: ConfigCoachVie; setPage: (p: string) => void }) {
-  const { isMobile } = useIsMobile();
+function SectionProcessus({ config, mobile, commencer }: Ctx & { commencer: () => void }) {
   const co = config.couleurOr;
   const cv = config.couleurVert;
-  const cf = config.couleurFond;
-
+  const n = config.processus.length;
+  if (!n) return null;
   return (
-    <section style={{ background: config.couleurSable, padding: isMobile ? '64px 24px' : '100px 48px' }}>
+    <section style={{ ...marge(mobile), background: config.couleurSable }}>
       <div style={{ maxWidth: 1100, margin: '0 auto' }}>
-        <div style={{ textAlign: 'center', marginBottom: isMobile ? 48 : 64 }}>
-          <div style={{ fontFamily: "'Lato', sans-serif", fontSize: 11, fontWeight: 700, color: co, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 12 }}>Comment ça fonctionne</div>
-          <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: isMobile ? 32 : 48, fontWeight: 700, color: cv }}>Votre Parcours en 4 Étapes</h2>
+        <div style={{ textAlign: 'center', marginBottom: mobile ? 48 : 64 }}>
+          <div style={surtitreStyle(co)}>{config.procSurtitre}</div>
+          <h2 style={titreStyle(mobile, cv)}>{config.procTitre}</h2>
         </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(4,1fr)', gap: isMobile ? 20 : 32, position: 'relative' }}>
-          {/* Ligne connectrice desktop */}
-          {!isMobile && (
-            <div style={{ position: 'absolute', top: 36, left: '12.5%', right: '12.5%', height: 2, background: `linear-gradient(to right, ${co}, ${cv})`, zIndex: 0 }} />
-          )}
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${mobile ? 1 : Math.min(n, 4)}, minmax(0, 1fr))`, gap: mobile ? 28 : 32, position: 'relative' }}>
+          {!mobile && n > 1 && n <= 4 && <div style={{ position: 'absolute', top: 36, left: `${50 / n}%`, right: `${50 / n}%`, height: 2, background: `linear-gradient(to right, ${co}, ${cv})`, zIndex: 0 }} />}
           {config.processus.map((p, i) => (
             <div key={i} style={{ position: 'relative', zIndex: 1, textAlign: 'center' }}>
-              {/* Numéro */}
-              <div style={{ width: 72, height: 72, borderRadius: '50%', background: i % 2 === 0 ? co : cv, margin: '0 auto 20px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'Playfair Display', serif", fontSize: 24, fontWeight: 700, color: '#fff', boxShadow: `0 8px 24px ${i % 2 === 0 ? co : cv}40` }}>
-                {p.etape}
-              </div>
-              <h3 style={{ fontFamily: "'Playfair Display', serif", fontSize: isMobile ? 20 : 18, fontWeight: 700, color: cv, marginBottom: 10 }}>{p.titre}</h3>
-              <p style={{ fontFamily: "'Lato', sans-serif", fontSize: 13, color: config.couleurSauge, lineHeight: 1.7 }}>{p.description}</p>
+              <div style={{ width: 72, height: 72, borderRadius: '50%', background: i % 2 === 0 ? co : cv, margin: '0 auto 20px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: PLAYFAIR, fontSize: 24, fontWeight: 700, color: config.couleurTexteClair, boxShadow: `0 8px 24px ${voile(i % 2 === 0 ? co : cv, '40')}` }}>{p.etape}</div>
+              <h3 style={{ fontFamily: PLAYFAIR, fontSize: mobile ? 20 : 18, fontWeight: 700, color: cv, marginBottom: 10 }}>{p.titre}</h3>
+              <p style={{ fontFamily: LATO, fontSize: 13, color: config.couleurSauge, lineHeight: 1.7 }}>{p.description}</p>
             </div>
           ))}
         </div>
-
-        <div style={{ textAlign: 'center', marginTop: isMobile ? 40 : 56 }}>
-          <button onClick={() => setPage('contact')} className="coach-btn-or">
-            Commencer mon parcours →
-          </button>
+        <div style={{ textAlign: 'center', marginTop: mobile ? 40 : 56 }}>
+          <button type="button" className="vco-btn-or" onClick={commencer}>{config.boutonParcoursTexte}</button>
         </div>
       </div>
     </section>
   );
 }
 
-// ─── SECTION À PROPOS ───────────────────────────────────────────────────────
+// ─── SECTION À PROPOS ─────────────────────────────────────────────────────────
 
-function SectionAPropos({ config }: { config: ConfigCoachVie }) {
-  const { isMobile } = useIsMobile();
+function SectionAPropos({ config, mobile }: Ctx) {
   const co = config.couleurOr;
   const cv = config.couleurVert;
-
+  const photo: React.CSSProperties = { position: 'absolute', backgroundSize: 'cover', backgroundPosition: 'center', backgroundColor: config.couleurSable };
   return (
-    <section style={{ background: config.couleurFond, padding: isMobile ? '64px 24px' : '100px 48px' }}>
-      <div style={{ maxWidth: 1200, margin: '0 auto', display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: isMobile ? 40 : 80, alignItems: 'center' }}>
-        {/* Photos */}
-        <div style={{ position: 'relative', height: isMobile ? 320 : 500 }}>
-          <div style={{ position: 'absolute', top: 0, left: 0, width: '78%', height: '85%', borderRadius: 20, backgroundImage: `url(${config.photoAPropos})`, backgroundSize: 'cover', backgroundPosition: 'center', boxShadow: '0 20px 60px rgba(0,0,0,0.12)' }} />
-          <div style={{ position: 'absolute', bottom: 0, right: 0, width: '55%', height: '55%', borderRadius: 16, backgroundImage: `url(${config.photoSignature})`, backgroundSize: 'cover', backgroundPosition: 'center', border: `4px solid ${config.couleurFond}`, boxShadow: '0 12px 40px rgba(0,0,0,0.12)' }} />
-          {/* Badge expérience */}
-          <div style={{ position: 'absolute', top: '40%', right: '-8px', background: co, borderRadius: 16, padding: '16px 20px', textAlign: 'center', boxShadow: `0 8px 24px ${co}40` }}>
-            <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 32, fontWeight: 700, color: '#fff', lineHeight: 1 }}>{config.anneesExp}</div>
-            <div style={{ fontFamily: "'Lato', sans-serif", fontSize: 10, color: 'rgba(255,255,255,0.85)', letterSpacing: '0.1em', textTransform: 'uppercase', marginTop: 4 }}>ans d'exp.</div>
-          </div>
+    <section style={{ ...marge(mobile), background: config.couleurFond }}>
+      <div style={{ maxWidth: 1200, margin: '0 auto', display: 'grid', gridTemplateColumns: mobile ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))', gap: mobile ? 40 : 80, alignItems: 'center' }}>
+        <div style={{ position: 'relative', height: mobile ? 320 : 500 }}>
+          <div style={{ ...photo, top: 0, left: 0, width: '78%', height: '85%', borderRadius: 20, backgroundImage: fondImage(config.photoAPropos), boxShadow: '0 20px 60px rgba(0,0,0,0.12)' }} />
+          <div style={{ ...photo, bottom: 0, right: 0, width: '55%', height: '55%', borderRadius: 16, backgroundImage: fondImage(config.photoSignature), border: `4px solid ${config.couleurFond}`, boxShadow: '0 12px 40px rgba(0,0,0,0.12)' }} />
+          {config.anneesExp && (
+            <div style={{ position: 'absolute', top: '40%', right: mobile ? 0 : -8, background: co, borderRadius: 16, padding: '16px 20px', textAlign: 'center', boxShadow: `0 8px 24px ${voile(co, '40')}` }}>
+              <div style={{ fontFamily: PLAYFAIR, fontSize: 32, fontWeight: 700, color: config.couleurTexteClair, lineHeight: 1 }}>{config.anneesExp}</div>
+              <div style={{ fontFamily: LATO, fontSize: 10, color: voile(config.couleurTexteClair, 'd9'), letterSpacing: '0.1em', textTransform: 'uppercase', marginTop: 4 }}>{config.expTexte}</div>
+            </div>
+          )}
         </div>
-
-        {/* Texte */}
-        <div>
-          <div style={{ fontFamily: "'Lato', sans-serif", fontSize: 11, fontWeight: 700, color: co, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 12 }}>Votre Coach</div>
-          <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: isMobile ? 32 : 44, fontWeight: 700, color: cv, marginBottom: 8, lineHeight: 1.1 }}>
-            {config.prenom}
-          </h2>
-          <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: isMobile ? 32 : 44, fontWeight: 400, fontStyle: 'italic', color: co, marginBottom: 24, lineHeight: 1.1 }}>
-            {config.nomCoach}
-          </h2>
-          <p style={{ fontFamily: "'Lato', sans-serif", fontSize: 16, color: config.couleurSauge, lineHeight: 1.9, marginBottom: 28 }}>
-            {config.descriptionAPropos}
-          </p>
-
-          {/* Citation */}
-          <div style={{ borderLeft: `3px solid ${co}`, paddingLeft: 20, marginBottom: 28 }}>
-            <p style={{ fontFamily: "'Playfair Display', serif", fontSize: 16, fontStyle: 'italic', color: cv, lineHeight: 1.7 }}>
-              "{config.citation}"
-            </p>
-            <p style={{ fontFamily: "'Lato', sans-serif", fontSize: 12, color: co, fontWeight: 700, marginTop: 8, letterSpacing: '0.08em' }}>
-              — {config.auteurCitation}
-            </p>
-          </div>
-
-          {/* Certifications */}
+        <div style={{ minWidth: 0 }}>
+          <div style={surtitreStyle(co)}>{config.coachSurtitre}</div>
+          <h2 style={{ ...titreStyle(mobile, cv), fontSize: mobile ? 32 : 44, marginBottom: 8 }}>{config.prenom}</h2>
+          <h2 style={{ fontFamily: PLAYFAIR, fontSize: mobile ? 32 : 44, fontWeight: 400, fontStyle: 'italic', color: co, marginBottom: 24, lineHeight: 1.1 }}>{config.nomCoach}</h2>
+          <p style={{ fontFamily: LATO, fontSize: 16, color: config.couleurSauge, lineHeight: 1.9, marginBottom: 28, whiteSpace: 'pre-line' }}>{config.descriptionAPropos}</p>
+          {config.citation && (
+            <div style={{ borderLeft: `3px solid ${co}`, paddingLeft: 20, marginBottom: 28 }}>
+              <p style={{ fontFamily: PLAYFAIR, fontSize: 16, fontStyle: 'italic', color: cv, lineHeight: 1.7 }}>"{config.citation}"</p>
+              <p style={{ fontFamily: LATO, fontSize: 12, color: co, fontWeight: 700, marginTop: 8, letterSpacing: '0.08em' }}>— {config.auteurCitation}</p>
+            </div>
+          )}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            {['Coach certifiée ICF', 'PNL Praticienne', 'Mindfulness MBSR', 'Formation Neurosciences'].map((cert, i) => (
-              <div key={i} style={{ background: config.couleurSable, borderRadius: 50, padding: '6px 14px', fontFamily: "'Lato', sans-serif", fontSize: 12, color: cv, fontWeight: 600 }}>
-                ✓ {cert}
-              </div>
-            ))}
+            {config.certifications.map((x, i) => <div key={i} style={{ background: config.couleurSable, borderRadius: 50, padding: '6px 14px', fontFamily: LATO, fontSize: 12, color: cv, fontWeight: 600 }}>✓ {x}</div>)}
           </div>
         </div>
       </div>
@@ -689,329 +669,356 @@ function SectionAPropos({ config }: { config: ConfigCoachVie }) {
   );
 }
 
-// ─── SECTION TÉMOIGNAGES ────────────────────────────────────────────────────
+// ─── SECTION TÉMOIGNAGES ──────────────────────────────────────────────────────
 
-function SectionTemoignages({ config }: { config: ConfigCoachVie }) {
-  const { isMobile } = useIsMobile();
-  const [idx, setIdx] = useState(0);
+function SectionTemoignages({ config, mobile }: Ctx) {
+  const [choisi, setChoisi] = useState(0);
   const co = config.couleurOr;
-  const cv = config.couleurVert;
-
+  const n = config.temoignages.length;
+  if (!n) return null;
+  const idx = choisi % n;
   const t = config.temoignages[idx];
-
+  const fleche: React.CSSProperties = { width: 40, height: 40, borderRadius: '50%', background: voile(config.couleurTexteClair, '14'), border: `1px solid ${voile(config.couleurTexteClair, '26')}`, color: config.couleurTexteClair, cursor: 'pointer', fontSize: 18, flexShrink: 0 };
   return (
-    <section style={{ background: cv, padding: isMobile ? '64px 24px' : '100px 48px', overflow: 'hidden' }}>
+    <section style={{ ...marge(mobile), background: config.couleurVert, overflow: 'hidden' }}>
       <div style={{ maxWidth: 1100, margin: '0 auto' }}>
-        <div style={{ textAlign: 'center', marginBottom: isMobile ? 40 : 56 }}>
-          <div style={{ fontFamily: "'Lato', sans-serif", fontSize: 11, fontWeight: 700, color: co, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 12 }}>Ils ont changé de vie</div>
-          <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: isMobile ? 32 : 48, fontWeight: 700, color: '#fff' }}>Leurs Transformations</h2>
+        <div style={{ textAlign: 'center', marginBottom: mobile ? 40 : 56 }}>
+          <div style={surtitreStyle(co)}>{config.temSurtitre}</div>
+          <h2 style={titreStyle(mobile, config.couleurTexteClair)}>{config.temTitre}</h2>
         </div>
-
-        {/* Témoignage principal */}
-        <div key={idx} style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 24, padding: isMobile ? '32px 24px' : '52px 64px', marginBottom: 28, animation: 'coach-reveal 0.5s ease-out' }}>
-          <div style={{ fontSize: isMobile ? 36 : 52, color: co, fontFamily: "'Playfair Display', serif", lineHeight: 1, marginBottom: 20 }}>"</div>
-          <p style={{ fontFamily: "'Playfair Display', serif", fontSize: isMobile ? 18 : 24, fontStyle: 'italic', color: '#fff', lineHeight: 1.7, marginBottom: 28 }}>
-            {t.texte}
-          </p>
+        <div key={idx} style={{ background: voile(config.couleurTexteClair, '0f'), border: `1px solid ${voile(config.couleurTexteClair, '1f')}`, borderRadius: 24, padding: mobile ? '32px 22px' : '52px 64px', marginBottom: 28, animation: 'vco-apparait 0.5s ease-out' }}>
+          <div aria-hidden="true" style={{ fontSize: mobile ? 36 : 52, color: co, fontFamily: PLAYFAIR, lineHeight: 1, marginBottom: 20 }}>"</div>
+          <p style={{ fontFamily: PLAYFAIR, fontSize: mobile ? 18 : 24, fontStyle: 'italic', color: config.couleurTexteClair, lineHeight: 1.7, marginBottom: 28 }}>{t.texte}</p>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-            <div style={{ width: 52, height: 52, borderRadius: '50%', backgroundImage: `url(${t.photo})`, backgroundSize: 'cover', backgroundPosition: 'center', border: `2px solid ${co}`, flexShrink: 0 }} />
+            {t.photo && <div style={{ width: 52, height: 52, borderRadius: '50%', backgroundImage: fondImage(t.photo), backgroundSize: 'cover', backgroundPosition: 'center', border: `2px solid ${co}`, flexShrink: 0 }} />}
             <div>
-              <div style={{ fontFamily: "'Lato', sans-serif", fontSize: 15, fontWeight: 700, color: '#fff' }}>{t.auteur}</div>
-              <div style={{ fontFamily: "'Lato', sans-serif", fontSize: 12, color: 'rgba(255,255,255,0.55)' }}>{t.titre}</div>
+              <div style={{ fontFamily: LATO, fontSize: 15, fontWeight: 700, color: config.couleurTexteClair }}>{t.auteur}</div>
+              <div style={{ fontFamily: LATO, fontSize: 12, color: voile(config.couleurTexteClair, '8c') }}>{t.titre}</div>
             </div>
-            <div style={{ marginLeft: 'auto', background: `${co}22`, border: `1px solid ${co}44`, borderRadius: 50, padding: '5px 14px' }}>
-              <span style={{ fontFamily: "'Lato', sans-serif", fontSize: 11, color: co, fontWeight: 700 }}>✨ {t.transformation}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Navigation */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 20 }}>
-          <button onClick={() => setIdx(i => (i - 1 + config.temoignages.length) % config.temoignages.length)} style={{ width: 40, height: 40, borderRadius: '50%', background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.15)', color: '#fff', cursor: 'pointer', fontSize: 18 }}>‹</button>
-          {config.temoignages.map((_, i) => (
-            <button key={i} onClick={() => setIdx(i)} style={{ width: i === idx ? 28 : 8, height: 8, borderRadius: 4, background: i === idx ? co : 'rgba(255,255,255,0.2)', border: 'none', cursor: 'pointer', transition: 'all 0.3s' }} />
-          ))}
-          <button onClick={() => setIdx(i => (i + 1) % config.temoignages.length)} style={{ width: 40, height: 40, borderRadius: '50%', background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.15)', color: '#fff', cursor: 'pointer', fontSize: 18 }}>›</button>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ─── SECTION FAQ ────────────────────────────────────────────────────────────
-
-function SectionFAQ({ config }: { config: ConfigCoachVie }) {
-  const { isMobile } = useIsMobile();
-  const [ouvert, setOuvert] = useState<number | null>(null);
-  const co = config.couleurOr;
-  const cv = config.couleurVert;
-
-  return (
-    <section style={{ background: config.couleurFond, padding: isMobile ? '64px 24px' : '100px 48px' }}>
-      <div style={{ maxWidth: 780, margin: '0 auto' }}>
-        <div style={{ textAlign: 'center', marginBottom: isMobile ? 40 : 56 }}>
-          <div style={{ fontFamily: "'Lato', sans-serif", fontSize: 11, fontWeight: 700, color: co, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 12 }}>Questions fréquentes</div>
-          <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: isMobile ? 32 : 48, fontWeight: 700, color: cv }}>Vous vous demandez...</h2>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {config.faq.map((f, i) => (
-            <div key={i} onClick={() => setOuvert(ouvert === i ? null : i)} style={{ background: '#fff', borderRadius: 14, border: `2px solid ${ouvert === i ? co : config.couleurSable}`, overflow: 'hidden', cursor: 'pointer', transition: 'border-color 0.3s', boxShadow: ouvert === i ? `0 8px 24px ${co}18` : 'none' }}>
-              <div style={{ padding: isMobile ? '16px 18px' : '20px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-                <h3 style={{ fontFamily: "'Lato', sans-serif", fontSize: isMobile ? 14 : 16, fontWeight: 700, color: cv, lineHeight: 1.4, flex: 1 }}>{f.question}</h3>
-                <div style={{ width: 28, height: 28, borderRadius: '50%', background: ouvert === i ? co : config.couleurSable, display: 'flex', alignItems: 'center', justifyContent: 'center', color: ouvert === i ? '#fff' : cv, fontSize: 16, fontWeight: 700, flexShrink: 0, transition: 'all 0.3s', transform: ouvert === i ? 'rotate(45deg)' : 'none' }}>+</div>
+            {t.transformation && (
+              <div style={{ marginLeft: 'auto', background: voile(co, '22'), border: `1px solid ${voile(co, '44')}`, borderRadius: 50, padding: '5px 14px' }}>
+                <span style={{ fontFamily: LATO, fontSize: 11, color: co, fontWeight: 700 }}>✨ {t.transformation}</span>
               </div>
-              {ouvert === i && (
-                <div style={{ padding: isMobile ? '0 18px 16px' : '0 24px 20px', borderTop: `1px solid ${config.couleurSable}` }}>
-                  <p style={{ fontFamily: "'Lato', sans-serif", fontSize: 15, color: config.couleurSauge, lineHeight: 1.8, paddingTop: 16 }}>{f.reponse}</p>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ─── SECTION CONTACT ────────────────────────────────────────────────────────
-
-function SectionContact({ config }: { config: ConfigCoachVie }) {
-  const { isMobile } = useIsMobile();
-  const { envoyer, etat, erreur } = useContactStudio();
-  const [form, setForm] = useState({ nom: '', email: '', telephone: '', objectif: '', message: '', honeypot: '' });
-  const co = config.couleurOr;
-  const cv = config.couleurVert;
-
-  const setF = (k: keyof typeof form, v: string) => setForm(prev => ({ ...prev, [k]: v }));
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (form.honeypot) return; // bot détecté côté client
-    await envoyer({
-      nom:         form.nom,
-      email:       form.email,
-      message:     form.message,
-      vendeurId:   config.vendeurId || 0,
-      templateId:  'cours-coach',
-      sujet:       'Demande d\'appel découverte',
-      telephone:   form.telephone,
-      copieMoi:    true,
-      champsExtra: form.objectif ? [{ label: 'Objectif', valeur: form.objectif }] : [],
-    });
-  };
-
-  const inp = (label: string, key: keyof typeof form, ph: string, type = 'text') => (
-    <div style={{ marginBottom: 18 }}>
-      <label style={{ display: 'block', fontFamily: "'Lato', sans-serif", fontSize: 12, fontWeight: 700, color: cv, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 7 }}>{label}</label>
-      <input type={type} value={form[key]} onChange={e => setF(key, e.target.value)} placeholder={ph} required
-        style={{ width: '100%', padding: '13px 16px', border: `2px solid ${config.couleurSable}`, borderRadius: 10, fontFamily: "'Lato', sans-serif", fontSize: 15, color: '#1a1a1a', background: '#fff', outline: 'none', transition: 'border-color 0.2s', boxSizing: 'border-box' }}
-        onFocus={e => e.target.style.borderColor = co}
-        onBlur={e => e.target.style.borderColor = config.couleurSable} />
-    </div>
-  );
-
-  return (
-    <section style={{ background: config.couleurSable, padding: isMobile ? '64px 24px' : '100px 48px' }}>
-      <div style={{ maxWidth: 1100, margin: '0 auto', display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: isMobile ? 40 : 64, alignItems: 'start' }}>
-        {/* Gauche */}
-        <div>
-          <div style={{ fontFamily: "'Lato', sans-serif", fontSize: 11, fontWeight: 700, color: co, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 12 }}>Première étape</div>
-          <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: isMobile ? 32 : 44, fontWeight: 700, color: cv, lineHeight: 1.15, marginBottom: 20 }}>
-            Réservez votre<br />
-            <span style={{ fontStyle: 'italic', color: co }}>Appel Découverte</span>
-          </h2>
-          <p style={{ fontFamily: "'Lato', sans-serif", fontSize: 16, color: config.couleurSauge, lineHeight: 1.8, marginBottom: 32 }}>
-            45 minutes. Sans engagement. Pour explorer ensemble si nous sommes le bon match pour votre transformation.
-          </p>
-
-          {/* Infos */}
-          {[
-            { ico: '📞', val: config.telephone },
-            { ico: '✉️', val: config.email },
-            { ico: '📍', val: `${config.adresse}, ${config.ville}` },
-          ].map((item, i) => (
-            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 14 }}>
-              <div style={{ width: 40, height: 40, borderRadius: '50%', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, flexShrink: 0, boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>{item.ico}</div>
-              <span style={{ fontFamily: "'Lato', sans-serif", fontSize: 15, color: cv }}>{item.val}</span>
-            </div>
-          ))}
-
-          {/* Réseaux */}
-          <div style={{ display: 'flex', gap: 10, marginTop: 24, flexWrap: 'wrap' }}>
-            {Object.entries({ instagram: '📸', facebook: '📘', linkedin: '💼', youtube: '▶️' }).map(([k, ico]) =>
-              config.reseaux?.[k as keyof typeof config.reseaux] ? (
-                <a key={k} href={config.reseaux[k as keyof typeof config.reseaux]} target="_blank" rel="noreferrer" style={{ width: 40, height: 40, borderRadius: '50%', background: '#fff', border: `2px solid ${config.couleurSable}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, textDecoration: 'none', transition: 'border-color 0.2s', boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}
-                  onMouseEnter={e => (e.currentTarget as HTMLAnchorElement).style.borderColor = co}
-                  onMouseLeave={e => (e.currentTarget as HTMLAnchorElement).style.borderColor = config.couleurSable}>
-                  {ico}
-                </a>
-              ) : null
             )}
           </div>
         </div>
+        {n > 1 && (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: mobile ? 10 : 20 }}>
+            <button type="button" aria-label="Témoignage précédent" onClick={() => setChoisi((idx - 1 + n) % n)} style={fleche}>‹</button>
+            {config.temoignages.map((_, i) => <button key={i} type="button" aria-label={`Témoignage ${i + 1}`} onClick={() => setChoisi(i)} style={{ width: i === idx ? 28 : 8, height: 8, borderRadius: 4, background: i === idx ? co : voile(config.couleurTexteClair, '33'), border: 'none', cursor: 'pointer', transition: 'all 0.3s' }} />)}
+            <button type="button" aria-label="Témoignage suivant" onClick={() => setChoisi((idx + 1) % n)} style={fleche}>›</button>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
 
-        {/* Formulaire */}
-        <div style={{ background: '#fff', borderRadius: 24, padding: isMobile ? '28px 24px' : '40px 40px', boxShadow: '0 20px 60px rgba(0,0,0,0.08)' }}>
-          {etat === 'ok' ? (
-            <div style={{ textAlign: 'center', padding: '40px 0' }}>
-              <div style={{ fontSize: 56, marginBottom: 16 }}>🌟</div>
-              <h3 style={{ fontFamily: "'Playfair Display', serif", fontSize: 26, fontWeight: 700, color: cv, marginBottom: 12 }}>Message envoyé!</h3>
-              <p style={{ fontFamily: "'Lato', sans-serif", fontSize: 15, color: config.couleurSauge, lineHeight: 1.7 }}>Je vous reviens dans les 24 heures pour planifier votre appel découverte gratuit.</p>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} style={{ position: 'relative' }}>
-              <HoneypotField value={form.honeypot} onChange={v => setF('honeypot', v)} />
-              <h3 style={{ fontFamily: "'Playfair Display', serif", fontSize: 22, fontWeight: 700, color: cv, marginBottom: 24 }}>Votre appel découverte gratuit</h3>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' }}>
-                <div style={{ gridColumn: '1' }}>{inp('Prénom & Nom', 'nom', 'Marie Tremblay')}</div>
-                <div style={{ gridColumn: '2' }}>{inp('Courriel', 'email', 'marie@exemple.com', 'email')}</div>
-              </div>
-              {inp('Téléphone', 'telephone', '(514) 555-0000', 'tel')}
-              <div style={{ marginBottom: 18 }}>
-                <label style={{ display: 'block', fontFamily: "'Lato', sans-serif", fontSize: 12, fontWeight: 700, color: cv, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 7 }}>Votre principal objectif</label>
-                <select value={form.objectif} onChange={e => setF('objectif', e.target.value)} required
-                  style={{ width: '100%', padding: '13px 16px', border: `2px solid ${config.couleurSable}`, borderRadius: 10, fontFamily: "'Lato', sans-serif", fontSize: 15, color: '#1a1a1a', background: '#fff', outline: 'none', boxSizing: 'border-box' }}>
-                  <option value="">Choisir...</option>
-                  <option>Reconversion professionnelle</option>
-                  <option>Confiance & estime de soi</option>
-                  <option>Équilibre vie personnelle/pro</option>
-                  <option>Lancer mon projet</option>
-                  <option>Relations & communication</option>
-                  <option>Autre</option>
-                </select>
-              </div>
-              <div style={{ marginBottom: 24 }}>
-                <label style={{ display: 'block', fontFamily: "'Lato', sans-serif", fontSize: 12, fontWeight: 700, color: cv, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 7 }}>En quelques mots, où en êtes-vous?</label>
-                <textarea value={form.message} onChange={e => setF('message', e.target.value)} rows={3} placeholder="Décrivez brièvement votre situation actuelle..." required
-                  style={{ width: '100%', padding: '13px 16px', border: `2px solid ${config.couleurSable}`, borderRadius: 10, fontFamily: "'Lato', sans-serif", fontSize: 15, color: '#1a1a1a', background: '#fff', outline: 'none', resize: 'vertical', boxSizing: 'border-box' }}
-                  onFocus={e => e.target.style.borderColor = co}
-                  onBlur={e => e.target.style.borderColor = config.couleurSable} />
-              </div>
-              {erreur && (
-                <div style={{ background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: 8, padding: '10px 14px', marginBottom: 14, fontFamily: "'Lato', sans-serif", fontSize: 13, color: '#dc2626' }}>
-                  ⚠️ {erreur}
+// ─── SECTION FAQ ──────────────────────────────────────────────────────────────
+
+function SectionFAQ({ config, mobile }: Ctx) {
+  const [ouvert, setOuvert] = useState<number | null>(null);
+  const co = config.couleurOr;
+  const cv = config.couleurVert;
+  if (!config.faq.length) return null;
+  return (
+    <section style={{ ...marge(mobile), background: config.couleurFond }}>
+      <div style={{ maxWidth: 780, margin: '0 auto' }}>
+        <div style={{ textAlign: 'center', marginBottom: mobile ? 40 : 56 }}>
+          <div style={surtitreStyle(co)}>{config.faqSurtitre}</div>
+          <h2 style={titreStyle(mobile, cv)}>{config.faqTitre}</h2>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {config.faq.map((f, i) => (
+            <div key={i} style={{ background: config.couleurCarte, borderRadius: 14, border: `2px solid ${ouvert === i ? co : config.couleurSable}`, overflow: 'hidden', transition: 'border-color 0.3s', boxShadow: ouvert === i ? `0 8px 24px ${voile(co, '18')}` : 'none' }}>
+              <button type="button" aria-expanded={ouvert === i} onClick={() => setOuvert(ouvert === i ? null : i)} style={{ width: '100%', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', padding: mobile ? '16px 18px' : '20px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                <span style={{ fontFamily: LATO, fontSize: mobile ? 14 : 16, fontWeight: 700, color: cv, lineHeight: 1.4, flex: 1 }}>{f.question}</span>
+                <span aria-hidden="true" style={{ width: 28, height: 28, borderRadius: '50%', background: ouvert === i ? co : config.couleurSable, display: 'flex', alignItems: 'center', justifyContent: 'center', color: ouvert === i ? config.couleurTexteClair : cv, fontSize: 16, fontWeight: 700, flexShrink: 0, transition: 'all 0.3s', transform: ouvert === i ? 'rotate(45deg)' : 'none' }}>+</span>
+              </button>
+              {ouvert === i && (
+                <div style={{ padding: mobile ? '0 18px 16px' : '0 24px 20px', borderTop: `1px solid ${config.couleurSable}` }}>
+                  <p style={{ fontFamily: LATO, fontSize: 15, color: config.couleurSauge, lineHeight: 1.8, paddingTop: 16 }}>{f.reponse}</p>
                 </div>
               )}
-              <button type="submit" disabled={etat === 'loading'} className="coach-btn-or" style={{ width: '100%', justifyContent: 'center', fontSize: 16, opacity: etat === 'loading' ? 0.7 : 1 }}>
-                {etat === 'loading' ? '⏳ Envoi en cours...' : '☕ Réserver mon appel gratuit'}
-              </button>
-              <p style={{ fontFamily: "'Lato', sans-serif", fontSize: 11, color: config.couleurSauge, textAlign: 'center', marginTop: 12 }}>Aucun engagement · Réponse sous 24h</p>
-            </form>
-          )}
+            </div>
+          ))}
         </div>
       </div>
     </section>
   );
 }
 
-// ─── FOOTER ─────────────────────────────────────────────────────────────────
+// ─── RÉSEAUX SOCIAUX ──────────────────────────────────────────────────────────
+// vide = masqué, « # » = icône sans lien
 
-function Footer({ config, setPage }: { config: ConfigCoachVie; setPage: (p: string) => void }) {
-  const { isMobile } = useIsMobile();
+function Reseaux({ config }: { config: ConfigCoachVie }) {
+  const liste = ([['instagram', '📸', 'Instagram'], ['facebook', '📘', 'Facebook'], ['linkedin', '💼', 'LinkedIn'], ['youtube', '▶️', 'YouTube']] as const)
+    .map(([cle, icone, nom]) => ({ cle, icone, nom, valeur: (config.reseaux?.[cle] || '').trim() }))
+    .filter(x => x.valeur === '#' || lienWeb(x.valeur));
+  if (!liste.length) return null;
+  const style: React.CSSProperties = { width: 40, height: 40, borderRadius: '50%', background: config.couleurCarte, border: `2px solid ${config.couleurSable}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, textDecoration: 'none', boxShadow: '0 2px 8px rgba(0,0,0,0.06)' };
+  return (
+    <div style={{ display: 'flex', gap: 10, marginTop: 24, flexWrap: 'wrap' }}>
+      {liste.map(x => (x.valeur === '#'
+        ? <span key={x.cle} title={x.nom} style={style}>{x.icone}</span>
+        : <a key={x.cle} className="vco-reseau" href={lienWeb(x.valeur)} target="_blank" rel="noopener noreferrer" aria-label={x.nom} style={style}>{x.icone}</a>))}
+    </div>
+  );
+}
+
+// ─── SECTION CONTACT → messagerie du gestionnaire ─────────────────────────────
+
+function SectionContact({ config, mobile, petit, vendeurId }: Ctx & { vendeurId: number }) {
   const co = config.couleurOr;
   const cv = config.couleurVert;
-
+  const adresse = [config.adresse, config.ville].map(x => x.trim()).filter(Boolean).join(', ');
+  const coordonnees = [
+    { icone: '📞', valeur: config.telephone, href: `tel:${config.telephone.replace(/[^0-9+]/g, '')}` },
+    { icone: '✉️', valeur: config.email, href: `mailto:${config.email}` },
+    { icone: '📍', valeur: adresse, href: '' },
+  ].filter(x => x.valeur);
+  const champs: ChampFormulaire[] = [
+    { id: 'nom', type: 'text', label: 'Prénom & Nom', placeholder: 'Marie Tremblay', requis: true },
+    { id: 'email', type: 'email', label: 'Courriel', placeholder: 'marie@exemple.com', requis: true },
+    { id: 'telephone', type: 'tel', label: 'Téléphone', placeholder: '(514) 555-0000', requis: true, largeurPleine: true },
+    ...(config.objectifs.length ? [{ id: 'objectif', type: 'select' as const, label: 'Votre principal objectif', options: config.objectifs, requis: true, largeurPleine: true }] : []),
+    { id: 'message', type: 'textarea', label: 'En quelques mots, où en êtes-vous?', placeholder: config.messageExemple, requis: true, largeurPleine: true },
+  ];
   return (
-    <footer style={{ background: '#1a2420', padding: isMobile ? '48px 24px 24px' : '64px 48px 32px' }}>
-      <div style={{ maxWidth: 1200, margin: '0 auto' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '2fr 1fr 1fr', gap: isMobile ? 32 : 48, marginBottom: 40 }}>
-          <div>
-            <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 22, fontWeight: 700, color: '#fff', marginBottom: 4 }}>
-              {config.prenom} <span style={{ color: co }}>{config.nomCoach}</span>
+    <section id="vco-contact" style={{ ...marge(mobile), background: config.couleurSable }}>
+      <div style={{ maxWidth: 1100, margin: '0 auto', display: 'grid', gridTemplateColumns: mobile ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))', gap: mobile ? 40 : 64, alignItems: 'start' }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={surtitreStyle(co)}>{config.contactSurtitre}</div>
+          <h2 style={{ ...titreStyle(mobile, cv), fontSize: mobile ? 30 : 44, marginBottom: 20 }}>{config.contactTitre}<br /><span style={{ fontStyle: 'italic', color: co }}>{config.contactAccent}</span></h2>
+          <p style={{ fontFamily: LATO, fontSize: 16, color: config.couleurSauge, lineHeight: 1.8, marginBottom: 32 }}>{config.contactTexte}</p>
+          {coordonnees.map((x, i) => (
+            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 14 }}>
+              <div aria-hidden="true" style={{ width: 40, height: 40, borderRadius: '50%', background: config.couleurCarte, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, flexShrink: 0, boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>{x.icone}</div>
+              {x.href
+                ? <a className="vco-lien" href={x.href} style={{ fontFamily: LATO, fontSize: 15, color: cv, textDecoration: 'none', minWidth: 0, overflowWrap: 'anywhere' }}>{x.valeur}</a>
+                : <span style={{ fontFamily: LATO, fontSize: 15, color: cv, minWidth: 0 }}>{x.valeur}</span>}
             </div>
-            <div style={{ fontFamily: "'Lato', sans-serif", fontSize: 10, color: 'rgba(255,255,255,0.35)', letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 16 }}>Coach de Vie Certifiée ICF</div>
-            <p style={{ fontFamily: "'Lato', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.45)', lineHeight: 1.8, maxWidth: 300 }}>{config.ville} · {config.email}</p>
-          </div>
-          <div>
-            <p style={{ fontFamily: "'Lato', sans-serif", fontSize: 9, fontWeight: 700, color: co, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 16 }}>Navigation</p>
-            {[['accueil', 'Accueil'], ['piliers', 'Ma Méthode'], ['programmes', 'Programmes'], ['apropos', 'À propos'], ['contact', 'Contact']].map(([id, label]) => (
-              <p key={id} onClick={() => setPage(id)} style={{ fontFamily: "'Lato', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.35)', marginBottom: 8, cursor: 'pointer', transition: 'color 0.2s' }}
-                onMouseEnter={e => (e.currentTarget as HTMLParagraphElement).style.color = co}
-                onMouseLeave={e => (e.currentTarget as HTMLParagraphElement).style.color = 'rgba(255,255,255,0.35)'}>
-                {label}
-              </p>
-            ))}
-          </div>
-          <div>
-            <p style={{ fontFamily: "'Lato', sans-serif", fontSize: 9, fontWeight: 700, color: co, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 16 }}>Programmes</p>
-            {config.programmes.map(p => (
-              <p key={p.id} style={{ fontFamily: "'Lato', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.35)', marginBottom: 8 }}>{p.emoji} {p.nom}</p>
-            ))}
-          </div>
+          ))}
+          {adresse && (
+            <div style={{ height: 220, borderRadius: 16, overflow: 'hidden', marginTop: 20, background: config.couleurCarte }}>
+              <iframe src={`https://maps.google.com/maps?q=${encodeURIComponent(adresse)}&t=&z=15&ie=UTF8&iwloc=&output=embed`} title="Localisation" width="100%" height="100%" style={{ border: 0, display: 'block' }} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen />
+            </div>
+          )}
+          <Reseaux config={config} />
         </div>
+        <div className="vco-formulaire" style={{ minWidth: 0 }}>
+          <AddonContactVitrine
+            isMobile={petit}
+            theme={{ primary: co, primaryText: config.couleurTexteClair, bg: config.couleurCarte, secondary: config.couleurCarte, text: cv, textDim: config.couleurSauge, border: config.couleurSable, fontTitre: PLAYFAIR, fontTexte: LATO }}
+            data={{
+              titre: config.formulaireTitre,
+              champs,
+              boutonTexte: config.formulaireBouton,
+              messageSuccesTitre: config.succesTitre,
+              messageSuccesTexte: config.succesTexte,
+              messageSuccesEmoji: '🌟',
+              endpoint: '/api/vitrines-contact',
+              vendeurId,
+              templateId: 'cours-coach',
+              composerMessage: f => ({ sujet: "Demande d'appel découverte", message: [f.objectif && `Objectif : ${f.objectif}.`, f.message].filter(Boolean).join('\n') }),
+            }}
+          />
+          {config.formulaireNote && <p style={{ fontFamily: LATO, fontSize: 11, color: config.couleurSauge, textAlign: 'center', marginTop: 12 }}>{config.formulaireNote}</p>}
+        </div>
+      </div>
+    </section>
+  );
+}
 
-        <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 24, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-          <p style={{ fontFamily: "'Playfair Display', serif", fontSize: 13, color: 'rgba(255,255,255,0.2)', fontStyle: 'italic' }}>🌿 Transformez votre vie, un pas à la fois</p>
-          <p style={{ fontFamily: "'Lato', sans-serif", fontSize: 11, color: 'rgba(255,255,255,0.2)' }}>© {new Date().getFullYear()} {config.prenom} {config.nomCoach}</p>
+// ─── COMPOSANT PRINCIPAL ──────────────────────────────────────────────────────
+
+export interface TemplateCoachVieProps extends PropsReservationVitrine {
+  config?: any;
+  vendeurId?: number | string;
+  pubActive?: boolean;
+  isPreview?: boolean;
+}
+
+export default function TemplateCoachVie({ config: configProp, vendeurId, pubActive, isPreview, siteId, reservationActive, abonnementActif }: TemplateCoachVieProps) {
+  const config = completerCoach(configProp);
+  const vid = Number(vendeurId || 0);
+  const co = config.couleurOr;
+  const cv = config.couleurVert;
+  const [page, setPage] = useState<Page>('accueil');
+  const [menu, setMenu] = useState(false);
+  const [defile, setDefile] = useState(false);
+  const { racine, largeur } = useLargeur();
+  const mobile = largeur < 768;
+  const petit = largeur < 600;
+  const cacherBadge = useCacherBadge(vid);
+
+  useEffect(() => {
+    const fn = () => setDefile(window.scrollY > 50);
+    fn();
+    window.addEventListener('scroll', fn);
+    return () => window.removeEventListener('scroll', fn);
+  }, []);
+
+  const avecResa = !!reservationActive && !!siteId;
+  const avecAbo = !!abonnementActif && !!siteId;
+  const active = (id: string) => config.sections.some(s => s.id === id && s.actif);
+
+  const aller = (p: Page) => {
+    setMenu(false); setPage(p);
+    if (isPreview) racine.current?.scrollIntoView({ block: 'start' });
+    else window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const defilerVers = (id: string) => setTimeout(() => racine.current?.querySelector(`#${id}`)?.scrollIntoView({ behavior: 'smooth' }), 60);
+  const versAccueil = (id: string) => { setMenu(false); setPage('accueil'); defilerVers(id); };
+  const commencer = () => aller('contact');
+
+  // « Appel découverte » : réservation si l'add-on est actif, sinon Calendly, sinon le formulaire
+  const calendly = lienWeb(config.calendlyUrl);
+  const appel: Appel = avecResa ? { href: '', clic: () => versAccueil('vco-reserver') }
+    : calendly ? { href: calendly, clic: () => setMenu(false) }
+    : { href: '', clic: commencer };
+
+  const liens: { nom: string; clic: () => void }[] = [
+    { nom: 'Accueil', clic: () => aller('accueil') },
+    ...(config.piliers.length ? [{ nom: 'Piliers', clic: () => aller('piliers') }] : []),
+    ...(config.programmes.length ? [{ nom: 'Programmes', clic: () => aller('programmes') }] : []),
+    { nom: 'À propos', clic: () => aller('apropos') },
+    { nom: 'Contact', clic: () => aller('contact') },
+    ...(avecResa ? [{ nom: 'Réserver', clic: () => versAccueil('vco-reserver') }] : []),
+    ...(avecAbo ? [{ nom: 'Abonnements', clic: () => versAccueil('vco-abonnements') }] : []),
+  ];
+  const avecMenu = largeur < 960 + (avecResa ? 100 : 0) + (avecAbo ? 140 : 0);
+  const clair = defile || menu;
+  const encreNav = clair ? cv : config.couleurTexteClair;
+
+  const ctx: Ctx = { config, mobile, petit, largeur };
+  const themeAddon = { primary: co, bg: config.couleurFond, cardBg: config.couleurCarte, border: config.couleurSable, text: cv, textDim: config.couleurSauge, fontTitre: PLAYFAIR, fontTexte: LATO };
+
+  const sections: Record<string, React.ReactNode> = {
+    hero: <SectionHero {...ctx} isPreview={isPreview} appel={appel} versProgrammes={config.programmes.length ? () => aller('programmes') : undefined} />,
+    stats: config.stats.length ? <SectionStats {...ctx} /> : null,
+    piliers: <SectionPiliers {...ctx} />,
+    programmes: <SectionProgrammes {...ctx} commencer={commencer} />,
+    processus: <SectionProcessus {...ctx} commencer={commencer} />,
+    apropos: <SectionAPropos {...ctx} />,
+    temoignages: <SectionTemoignages {...ctx} />,
+    faq: <SectionFAQ {...ctx} />,
+    contact: <SectionContact {...ctx} vendeurId={vid} />,
+  };
+  const ordre = [...config.sections].filter(s => s.actif).sort((a, b) => a.ordre - b.ordre);
+
+  const reservation = avecResa && (
+    <div style={{ background: config.couleurFond }}>
+      <AddonsReservationVitrine siteId={siteId} reservationActive theme={themeAddon} idReservation="vco-reserver" idAbonnement="vco-abonnements"
+        choix={config.programmes.length ? { label: 'Programme souhaité', options: config.programmes.map(p => p.nom) } : undefined} />
+    </div>
+  );
+  const abonnement = avecAbo && (
+    <div style={{ background: config.couleurFond }}>
+      <AddonsReservationVitrine siteId={siteId} abonnementActif theme={themeAddon} idReservation="vco-reserver" idAbonnement="vco-abonnements" />
+    </div>
+  );
+
+  const titrePied: React.CSSProperties = { fontFamily: LATO, fontSize: 9, fontWeight: 700, color: co, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 16 };
+  const lienPied: React.CSSProperties = { display: 'block', fontFamily: LATO, fontSize: 13, color: voile(config.couleurTexteClair, '59'), marginBottom: 8, cursor: 'pointer', background: 'none', border: 'none', textAlign: 'left', transition: 'color 0.2s' };
+  const pied = (
+    <footer style={{ background: config.couleurPied, padding: mobile ? '48px 24px 24px' : '64px 48px 32px', overflowWrap: 'anywhere' }}>
+      <div style={{ maxWidth: 1200, margin: '0 auto' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: mobile ? 'minmax(0, 1fr)' : 'minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr)', gap: mobile ? 32 : 48, marginBottom: 40 }}>
+          <div>
+            <div style={{ fontFamily: PLAYFAIR, fontSize: 22, fontWeight: 700, color: config.couleurTexteClair, marginBottom: 4 }}>{config.prenom} <span style={{ color: co }}>{config.nomCoach}</span></div>
+            <div style={{ fontFamily: LATO, fontSize: 10, color: voile(config.couleurTexteClair, '59'), letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 16 }}>{config.piedMention}</div>
+            <p style={{ fontFamily: LATO, fontSize: 13, color: voile(config.couleurTexteClair, '73'), lineHeight: 1.8 }}>
+              {config.ville}{config.ville && config.email ? ' · ' : ''}
+              {config.email && <a className="vco-lien" href={`mailto:${config.email}`} style={{ color: 'inherit', textDecoration: 'none' }}>{config.email}</a>}
+            </p>
+          </div>
+          <div>
+            <p style={titrePied}>Navigation</p>
+            {([['accueil', 'Accueil'], ['piliers', 'Ma Méthode'], ['programmes', 'Programmes'], ['apropos', 'À propos'], ['contact', 'Contact']] as const)
+              .filter(([id]) => (id !== 'piliers' || config.piliers.length > 0) && (id !== 'programmes' || config.programmes.length > 0))
+              .map(([id, nom]) => <button key={id} type="button" className="vco-lien" onClick={() => aller(id)} style={lienPied}>{nom}</button>)}
+          </div>
+          {config.programmes.length > 0 && (
+            <div>
+              <p style={titrePied}>Programmes</p>
+              {config.programmes.map((p, i) => <button key={`${p.id}-${i}`} type="button" className="vco-lien" onClick={() => aller('programmes')} style={lienPied}>{p.emoji} {p.nom}</button>)}
+            </div>
+          )}
+        </div>
+        <div style={{ borderTop: `1px solid ${voile(config.couleurTexteClair, '0f')}`, paddingTop: 24, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+          <p style={{ fontFamily: PLAYFAIR, fontSize: 13, color: voile(config.couleurTexteClair, '33'), fontStyle: 'italic' }}>{config.piedSlogan}</p>
+          <p style={{ fontFamily: LATO, fontSize: 11, color: voile(config.couleurTexteClair, '33') }}>© {new Date().getFullYear()} {config.prenom} {config.nomCoach}</p>
+          {!cacherBadge && <p style={{ fontFamily: LATO, fontSize: 11, color: voile(config.couleurTexteClair, '33') }}>Propulsé par <strong>e-Vend Studio</strong></p>}
         </div>
       </div>
     </footer>
   );
-}
 
-// ─── COMPOSANT PRINCIPAL ─────────────────────────────────────────────────────
-
-export interface TemplateCoachVieProps {
-  config?: Partial<ConfigCoachVie>;
-  isPreview?: boolean;
-}
-
-export default function TemplateCoachVie({ config: partiel, isPreview }: TemplateCoachVieProps) {
-  const config: ConfigCoachVie = {
-    ...CONFIG_COACH_DEFAUT, ...partiel,
-    couleurOr:    partiel?.couleurOr    || CONFIG_COACH_DEFAUT.couleurOr,
-    couleurVert:  partiel?.couleurVert  || CONFIG_COACH_DEFAUT.couleurVert,
-    couleurFond:  partiel?.couleurFond  || CONFIG_COACH_DEFAUT.couleurFond,
-    couleurSable: partiel?.couleurSable || CONFIG_COACH_DEFAUT.couleurSable,
-    couleurSauge: partiel?.couleurSauge || CONFIG_COACH_DEFAUT.couleurSauge,
-  };
-
-  const VALID_IDS = ['hero', 'stats', 'piliers', 'programmes', 'processus', 'apropos', 'temoignages', 'faq', 'contact'];
-  const rawSections = ea(partiel?.sections, CONFIG_COACH_DEFAUT.sections);
-  config.sections     = rawSections.every(s => VALID_IDS.includes(s.id)) ? rawSections : CONFIG_COACH_DEFAUT.sections;
-  config.stats        = ea(partiel?.stats,         CONFIG_COACH_DEFAUT.stats);
-  config.piliers      = ea(partiel?.piliers,        CONFIG_COACH_DEFAUT.piliers);
-  config.programmes   = ea(partiel?.programmes,     CONFIG_COACH_DEFAUT.programmes);
-  config.temoignages  = ea(partiel?.temoignages,    CONFIG_COACH_DEFAUT.temoignages);
-  config.faq          = ea(partiel?.faq,            CONFIG_COACH_DEFAUT.faq);
-  config.processus    = ea(partiel?.processus,      CONFIG_COACH_DEFAUT.processus);
-  config.reseaux      = partiel?.reseaux            || CONFIG_COACH_DEFAUT.reseaux;
-
-  const [page, setPage] = useState('accueil');
-  useEffect(() => { window.scrollTo(0, 0); }, []);
-  const handlePage = (p: string) => { setPage(p); window.scrollTo({ top: 0, behavior: 'smooth' }); };
-
-  const sectionsActives = [...config.sections].filter(s => s.actif).sort((a, b) => a.ordre - b.ordre);
-
-  const renderSection = (id: string) => {
-    switch (id) {
-      case 'hero':        return <SectionHero        config={config} setPage={handlePage} />;
-      case 'stats':       return <SectionStats       config={config} />;
-      case 'piliers':     return <SectionPiliers     config={config} />;
-      case 'programmes':  return <SectionProgrammes  config={config} setPage={handlePage} />;
-      case 'processus':   return <SectionProcessus   config={config} setPage={handlePage} />;
-      case 'apropos':     return <SectionAPropos     config={config} />;
-      case 'temoignages': return <SectionTemoignages config={config} />;
-      case 'faq':         return <SectionFAQ         config={config} />;
-      case 'contact':     return <SectionContact     config={config} />;
-      default:            return null;
-    }
-  };
+  const nom = (
+    <button type="button" aria-label="Accueil" onClick={() => aller('accueil')} style={{ background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', minWidth: 0 }}>
+      <span style={{ display: 'block', fontFamily: PLAYFAIR, fontSize: mobile ? 18 : 22, fontWeight: 700, color: encreNav, letterSpacing: '0.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{config.prenom} <span style={{ color: co }}>{config.nomCoach}</span></span>
+      <span style={{ display: 'block', fontFamily: LATO, fontSize: 9, color: clair ? config.couleurSauge : voile(config.couleurTexteClair, '99'), letterSpacing: '0.2em', textTransform: 'uppercase', marginTop: 1 }}>{config.etiquette}</span>
+    </button>
+  );
 
   return (
-    <div style={{ background: config.couleurFond }}>
+    <div ref={racine} className="vco" style={{ position: 'relative', background: config.couleurFond, fontFamily: LATO, overflowX: 'clip', overflowWrap: 'break-word' }}>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Lato:wght@300;400;600;700&display=swap" />
       <style>{getStyle(config)}</style>
-      <Nav config={config} setPage={handlePage} />
-      <div style={{ paddingTop: 0 }}>
-        {page === 'accueil' && (
-          <>{sectionsActives.map(s => <div key={s.id}>{renderSection(s.id)}</div>)}<Footer config={config} setPage={handlePage} /></>
+
+      <nav style={{ position: isPreview ? 'absolute' : 'fixed', top: 0, left: 0, right: 0, zIndex: 1000, background: clair ? voile(config.couleurFond, 'f7') : voile(cv, 'd9'), backdropFilter: 'blur(12px)', borderBottom: `1px solid ${voile(co, '30')}`, transition: 'background 0.4s', padding: mobile ? '12px 16px' : '14px 32px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
+        {nom}
+        {avecMenu ? (
+          <>
+            <button type="button" aria-label={menu ? 'Fermer le menu' : 'Ouvrir le menu'} aria-expanded={menu} onClick={() => setMenu(!menu)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 22, width: 44, height: 44, flexShrink: 0, color: encreNav }}>{menu ? '✕' : '☰'}</button>
+            {menu && (
+              <div role="dialog" aria-label="Menu" style={{ position: 'absolute', top: '100%', left: 0, right: 0, maxHeight: isPreview ? undefined : 'calc(100vh - 70px)', overflowY: 'auto', background: voile(config.couleurFond, 'fa'), padding: 20, display: 'flex', flexDirection: 'column', gap: 4, borderBottom: `2px solid ${co}` }}>
+                {liens.map(l => <button key={l.nom} type="button" onClick={l.clic} style={{ background: 'none', border: 'none', padding: '12px 16px', textAlign: 'left', fontFamily: LATO, fontSize: 15, color: cv, cursor: 'pointer', borderRadius: 8, fontWeight: 600, flexShrink: 0 }}>{l.nom}</button>)}
+                <BoutonAppel appel={appel} style={{ marginTop: 8, flexShrink: 0 }}>{config.boutonMenuTexte}</BoutonAppel>
+              </div>
+            )}
+          </>
+        ) : (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 28, flexShrink: 0 }}>
+            {liens.map(l => <button key={l.nom} type="button" className="vco-lien" onClick={l.clic} style={{ background: 'none', border: 'none', fontFamily: LATO, fontSize: 14, color: encreNav, cursor: 'pointer', fontWeight: 600, letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>{l.nom}</button>)}
+            <BoutonAppel appel={appel} style={{ padding: '10px 22px', fontSize: 13, whiteSpace: 'nowrap' }}>{config.boutonNavTexte}</BoutonAppel>
+          </div>
         )}
-        {page === 'piliers'      && (<><SectionPiliers     config={config} /><Footer config={config} setPage={handlePage} /></>)}
-        {page === 'programmes'   && (<><SectionProgrammes  config={config} setPage={handlePage} /><Footer config={config} setPage={handlePage} /></>)}
-        {page === 'apropos'      && (<><SectionAPropos     config={config} /><Footer config={config} setPage={handlePage} /></>)}
-        {page === 'contact'      && (<><SectionContact     config={config} /><Footer config={config} setPage={handlePage} /></>)}
-      </div>
+      </nav>
+
+      {page === 'accueil' && (
+        <>
+          {!active('hero') && <div style={{ height: 66, background: cv }} />}
+          {ordre.map(s => (
+            <React.Fragment key={s.id}>
+              {s.id === 'contact' && reservation}
+              {sections[s.id]}
+              {s.id === 'programmes' && abonnement}
+            </React.Fragment>
+          ))}
+          {!active('contact') && reservation}
+          {!active('programmes') && abonnement}
+        </>
+      )}
+      {page === 'piliers' && sections.piliers}
+      {page === 'programmes' && sections.programmes}
+      {page === 'apropos' && sections.apropos}
+      {page === 'contact' && sections.contact}
+
+      {pubActive && !!vid && (
+        <AddonPubSponsor theme={themeAddon}
+          data={{ siteId: vid, gestionnaireId: vid, pubActive, categorieSite: 'general', titreLabel: 'Nos partenaires' }} />
+      )}
+      {!!vid && (
+        <div style={{ padding: mobile ? '0 20px' : '0 48px' }}>
+          <div style={{ maxWidth: 1200, margin: '0 auto' }}>
+            <BoutiqueInfolettre gestionnaireId={vid} couleur={co}
+              theme={{ titre: cv, doux: config.couleurSauge, bord: config.couleurSable, champFond: config.couleurCarte, champBord: voile(co, '88'), champTexte: config.couleurSaisie, boutonTexte: config.couleurTexteClair }} />
+          </div>
+        </div>
+      )}
+      {pied}
     </div>
   );
 }

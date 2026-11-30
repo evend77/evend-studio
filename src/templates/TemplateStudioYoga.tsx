@@ -83,6 +83,7 @@ export interface ConfigStudioYoga {
   couleurCreme: string;      // #f0ebe0 crème foncé
   couleurTexte: string;      // #2d2926
   couleurFondSombre: string; // #1c1f1a nuit
+  couleurPied: string;
 
   // Photos
   photoHero: string;
@@ -190,6 +191,7 @@ export const CONFIG_YOGA_DEFAUT: ConfigStudioYoga = {
   couleurCreme: '#f0ebe0',
   couleurTexte: '#2d2926',
   couleurFondSombre: '#1c1f1a',
+  couleurPied: '#111512',
 
   photoHero: 'https://images.pexels.com/photos/4056535/pexels-photo-4056535.jpeg?auto=compress&cs=tinysrgb&w=1600',
   photoAPropos1: 'https://images.pexels.com/photos/3822668/pexels-photo-3822668.jpeg?auto=compress&cs=tinysrgb&w=900',
@@ -1284,7 +1286,7 @@ export default function TemplateStudioYoga({ config: configProp, vendeurId, pubA
   const textePied: React.CSSProperties = { display: 'block', fontSize: 13, color: 'rgba(255,255,255,.45)', marginBottom: 7, textDecoration: 'none' };
   const boutonPied: React.CSSProperties = { ...textePied, background: 'none', border: 'none', cursor: 'pointer', fontFamily: NUNITO, textAlign: 'left' };
   const pied = (
-    <footer style={{ background: '#111512', color: '#fff', borderTop: `1px solid ${voile(ct, '20')}`, padding: isMobile ? '48px 20px 24px' : '60px 48px 24px', overflowWrap: 'anywhere' }}>
+    <footer style={{ background: /^#[0-9a-fA-F]{6}$/.test(config.couleurPied) ? config.couleurPied : CONFIG_YOGA_DEFAUT.couleurPied, color: '#fff', borderTop: `1px solid ${voile(ct, '20')}`, padding: isMobile ? '48px 20px 24px' : '60px 48px 24px', overflowWrap: 'anywhere' }}>
       <div style={{ ...dedans, display: 'grid', gridTemplateColumns: petit ? 'minmax(0, 1fr)' : isMobile ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 2fr) repeat(3, minmax(0, 1fr))', gap: isMobile ? 30 : 48, marginBottom: 48 }}>
         <div style={{ minWidth: 0 }}>
           <p style={{ fontFamily: CORMORANT, fontStyle: 'italic', fontSize: 10, color: ct, letterSpacing: '0.3em', marginBottom: 4 }}>{config.etiquette}</p>
