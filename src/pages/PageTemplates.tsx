@@ -660,8 +660,8 @@ export const TEMPLATES: Template[] = [
     id: 'vitrine-foodtruck',
     nom: 'Food Truck',
     groupe: 'resto',
-    description: 'Site food truck dynamique. Camion SVG animé avec flammes et fumée, map GPS du jour, badge Ouvert/Fermé automatique, menu flip 3D, horaires configurables.',
-    fonctionnalites: ['Camion SVG animé + flammes', 'Emplacement GPS du jour', 'Badge Ouvert/Fermé auto', 'Menu flip 3D'],
+    description: 'Site food truck dynamique. Camion SVG animé avec flammes et fumée, carte de l’emplacement du jour, badge Ouvert/Fermé automatique, menu flip 3D, horaires configurables.',
+    fonctionnalites: ['Camion SVG animé + flammes', 'Carte de l’emplacement du jour', 'Badge Ouvert/Fermé auto', 'Menu flip 3D'],
     disponible: true, nouveau: true, couleur: '#ff6b00',
   },
   {
