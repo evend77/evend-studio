@@ -13,7 +13,7 @@ import ConfigTemplateAgricole           from '../studio/ConfigTemplateAgricole';
 import ConfigTemplateVitrineProSante    from '../studio/ConfigTemplateVitrineProSante';
 import ConfigTemplateVitrineProMariage  from '../studio/ConfigTemplateVitrineProMariage';
 import ConfigTemplateVitrineProBeaute   from '../studio/ConfigTemplateVitrineProBeaute';
-import ConfigTemplateVitrineProTech     from '../studio/ConfigTemplateVitrineProTech';
+import ConfigTemplateVitrineProTech     from './ConfigTemplateVitrineProTech';
 import ConfigTemplateVitrineProEntrepreneur from './ConfigTemplateVitrineProEntrepreneur';
 import MesEncheresSite                 from './MesEncheresSite';
 import MesAnnoncesSite                 from './MesAnnoncesSite';
@@ -177,7 +177,7 @@ export default function ConfigTemplate({ vendeurId, templateId, ...resetProps }:
     if (templateId === 'vitrine-pro-beaute')
       return <ConfigTemplateVitrineProBeaute key={templateId} vendeurId={vendeurId.toString()} templateId={templateId} onSauvegarde={onSauvegarde} />;
     if (templateId === 'vitrine-pro-tech')
-      return <ConfigTemplateVitrineProTech key={templateId} vendeurId={vendeurId.toString()} templateId={templateId} onSauvegarde={onSauvegarde} />;
+      return wrapper('Pro Tech / SaaS', '#c026d3', <ConfigTemplateVitrineProTech key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
     if (templateId === 'salon-coiffure')
       return wrapper('Salon de Coiffure', '#e8820a', <ConfigTemplateSalon key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
     if (templateId === 'vitrine-paysager')

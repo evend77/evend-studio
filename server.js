@@ -342,11 +342,14 @@ app.get('/api/studio/public/:slug', async (req, res) => {
 
 // PUT — Sauvegarder la config du site
 app.put('/api/studio/sites/:gestionnaireId/config', authenticateToken, async (req, res) => {
-  const { config, sous_type, template_id, slug, domaine_custom, publie } = req.body;
+  const { config: configRecue, sous_type, template_id, slug, domaine_custom, publie } = req.body;
 
   if (req.user.role !== 'admin' && req.user.id !== parseInt(req.params.gestionnaireId)) {
     return res.status(403).json({ message: 'Accès non autorisé.' });
   }
+
+  // 🧼 Contenu des vitrines nettoyé avant l'enregistrement (utils/sanitize.js)
+  const config = require('./services/nettoyage_config_vitrine').nettoyerConfigVitrine(configRecue);
 
   // 🔒 Blocage réservé aux comptes JAMAIS vérifiés (première inscription) —
   // un changement d'email sur un compte déjà actif ne bloque PAS la publication
