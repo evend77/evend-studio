@@ -4,6 +4,8 @@
 // Photos : /api/studio/photos/:gestionnaireId (25 par site), réduites avant l'envoi.
 
 import { useEffect, useRef, useState } from 'react';
+import OngletFormulaireContact from './OngletFormulaireContact';
+import { FormulairePersoContext, completerFormulaire, lireFormulaire } from '../../addons/contact/formulairePersoVitrine';
 
 const API = '/api';
 const COTE_MAX = 2000;
@@ -195,14 +197,18 @@ interface PropsCadre<C extends object> {
   apercu: (config: C) => React.ReactNode;
 }
 
-export default function CadreEditeurVitrine<C extends object>({ vendeurId, cle, nom, defaut, completer, lire, onSauvegarde, onglets, panneau, apercu }: PropsCadre<C>) {
+export default function CadreEditeurVitrine<C extends object>({ vendeurId, cle, nom, defaut, completer, lire, onSauvegarde, onglets: ongletsTemplate, panneau, apercu }: PropsCadre<C>) {
   const [config, setConfig] = useState<C>(defaut);
+  // Onglet « Formulaire » commun à toutes les vitrines (sauf Rétro : son « Livre d'or » reste tel quel)
+  const [formulaire, setFormulaire] = useState<any>(null);
+  const [formulaireModifie, setFormulaireModifie] = useState(false);
+  const onglets = cle === 'vitrineRetro' ? ongletsTemplate : [...ongletsTemplate, { id: '_formulaire', nom: '✉️ Formulaire' }];
   const [chargement, setChargement] = useState<'en-cours' | 'ok' | 'erreur'>('en-cours');
   const [essai, setEssai] = useState(0);
   const [etat, setEtat] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [modifie, setModifie] = useState(false);
   const [message, setMessage] = useState('');
-  const [onglet, setOnglet] = useState(onglets[0].id);
+  const [onglet, setOnglet] = useState(ongletsTemplate[0].id);
   const [largeur, setLargeur] = useState(typeof window !== 'undefined' ? window.innerWidth : 1200);
   const [voirApercu, setVoirApercu] = useState(false);
   const [telephone, setTelephone] = useState(false);
@@ -230,6 +236,8 @@ export default function CadreEditeurVitrine<C extends object>({ vendeurId, cle, 
       .then(site => {
         if (annule) return;
         setConfig(completer(lire ? lire(site?.config) : site?.config?.[cle]));
+        setFormulaire(lireFormulaire(site?.config) ?? null);
+        setFormulaireModifie(false);
         setChargement('ok');
       })
       .catch(() => { if (!annule) setChargement('erreur'); });
@@ -267,7 +275,7 @@ export default function CadreEditeurVitrine<C extends object>({ vendeurId, cle, 
     const envoyee = version.current;
     setEtat('saving');
     try {
-      await onSauvegarde({ [cle]: config });
+      await onSauvegarde({ [cle]: config, ...(formulaireModifie ? { formulaireVitrine: formulaire } : {}) });
       if (version.current === envoyee) { setModifie(false); setEtat('saved'); }
       else setEtat('idle');
     } catch {
@@ -321,13 +329,15 @@ export default function CadreEditeurVitrine<C extends object>({ vendeurId, cle, 
                 ))}
               </div>
             )}
-            <div style={{ flex: 1, overflowY: 'auto', padding: '4px 18px 40px' }}>{panneau(onglet, config, maj, outils)}</div>
+            <div style={{ flex: 1, overflowY: 'auto', padding: '4px 18px 40px' }}>{onglet === '_formulaire'
+              ? <OngletFormulaireContact cle={cle} valeur={completerFormulaire(formulaire)} onChange={v => { version.current += 1; setFormulaire(v); setFormulaireModifie(true); setModifie(true); setEtat('idle'); }} />
+              : panneau(onglet, config, maj, outils)}</div>
           </div>
         )}
         {(!petit || voirApercu) && (
           <div style={{ flex: 1, minWidth: 0, overflow: 'auto', background: '#e2e2e2', padding: petit ? 0 : 18 }}>
             <div style={{ maxWidth: telephone && !petit ? 390 : undefined, margin: '0 auto', overflow: 'hidden', borderRadius: petit ? 0 : 10, boxShadow: '0 8px 30px rgba(0,0,0,.18)' }}>
-              {apercu(config)}
+              <FormulairePersoContext.Provider value={formulaire}>{apercu(config)}</FormulairePersoContext.Provider>
             </div>
           </div>
         )}

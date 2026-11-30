@@ -459,6 +459,14 @@ function formaterDeadlineFr(iso: string): string {
   }
 }
 
+// Ajouter ici chaque vitrine refaite : son menu « Formulaire de contact » est remplacé par l'onglet de sa config
+const VITRINES_FORMULAIRE_EN_ONGLET = [
+  'vitrine-portfolio', 'vitrine-cv', 'vitrine-carte', 'vitrine-evenementiel', 'vitrine-retro', 'vitrine-bureau92', 'vitrine-gameretro',
+  'vitrine-pro-entrepreneur', 'vitrine-pro-tech', 'vitrine-pro-beaute', 'vitrine-pro-mariage', 'vitrine-pro-sante', 'vitrine-paysager',
+  'vitrine-avocat', 'vitrine-resto', 'vitrine-bistro', 'vitrine-foodtruck', 'vitrine-boulangerie', 'salon-coiffure',
+  'cours-yoga', 'cours-coach', 'cours-langues', 'cours-piano',
+];
+
 function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = false }: AppGestionnaireProps) {
   const getToken = () => localStorage.getItem('token');
 
@@ -1721,6 +1729,11 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
       .filter(m => !anciens.includes(m.id))
       .map(m => m.sousMenu ? { ...m, sousMenu: m.sousMenu.filter(x => !anciensSousMenus.includes(x.id)) } : m);
     menuItems.splice(1, 0, menuVitrine);   // juste sous « Tableau de bord »
+  }
+
+  // Vitrines refaites : le formulaire se règle dans l'onglet « Formulaire » de la config du template
+  if (VITRINES_FORMULAIRE_EN_ONGLET.includes(templateActif)) {
+    menuItems = menuItems.map(m => m.sousMenu ? { ...m, sousMenu: m.sousMenu.filter(x => x.id !== itemFormulaireContact.id) } : m);
   }
 
   // ... le reste du fichier (menuStyle, mainContentStyle, topBarFixedStyle, footerFixedStyle, renderPage, topBarContent, return)

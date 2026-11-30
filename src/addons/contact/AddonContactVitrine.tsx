@@ -2,7 +2,8 @@
 // e-Vend Studio — Formulaire de contact des sites VITRINE (système parallèle à AddonContact.tsx, qui reste aux autres catégories).
 // Envoie vers /api/vitrines-contact : aucun courriel, le message arrive dans la MESSAGERIE du tableau de bord.
 
-import { useState } from 'react';
+import { useContext, useState } from 'react';
+import { FormulairePersoContext, appliquerFormulaire } from './formulairePersoVitrine';
 
 // ─── CONTRAT DE THÈME ─────────────────────────────────────────────────────────
 export interface AddonTheme {
@@ -65,7 +66,9 @@ interface Props {
   isMobile?: boolean;
 }
 
-export default function AddonContactVitrine({ theme, data, isMobile = false }: Props) {
+export default function AddonContactVitrine({ theme: themeTemplate, data: dataTemplate, isMobile = false }: Props) {
+  // Réglages de l'onglet « Formulaire » du gestionnaire, s'il y en a
+  const { theme, data, css: cssPerso } = appliquerFormulaire(useContext(FormulairePersoContext), themeTemplate, dataTemplate);
   const [form, setForm]     = useState<Record<string, string>>(() =>
     Object.fromEntries(data.champs.filter(c => c.defaut !== undefined).map(c => [c.id, c.defaut as string])));
   const [envoye, setEnvoye] = useState(false);
@@ -128,7 +131,7 @@ export default function AddonContactVitrine({ theme, data, isMobile = false }: P
   };
 
   return (
-    <div className="evend-addon-contact" style={{ background: theme.bg }}>
+    <div className={`evend-addon-contact${cssPerso ? ' ea-perso' : ''}`} style={{ background: theme.bg }}>
       <style>{`
         .evend-addon-contact .ea-inp {
           width: 100%; box-sizing: border-box;
@@ -161,6 +164,7 @@ export default function AddonContactVitrine({ theme, data, isMobile = false }: P
         @media (max-width: 640px) { .evend-addon-contact .ea-inp { font-size: 16px; } }
         .evend-addon-contact select.ea-inp { cursor: pointer; }
         .evend-addon-contact select.ea-inp option { background: #fff; color: #1a1a1a; }
+        ${cssPerso}
       `}</style>
 
       <div style={{
@@ -235,7 +239,7 @@ export default function AddonContactVitrine({ theme, data, isMobile = false }: P
                       value={form[champ.id] || ''}
                       onChange={e => handleChange(champ.id, e.target.value)}
                     >
-                      <option value="">Choisir...</option>
+                      <option value="">{champ.placeholder || 'Choisir...'}</option>
                       {champ.options?.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                     </select>
                   ) : (

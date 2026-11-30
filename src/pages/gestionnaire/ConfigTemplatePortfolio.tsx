@@ -5,6 +5,8 @@
 // réduites dans le navigateur avant l'envoi.
 
 import { useEffect, useRef, useState } from 'react';
+import OngletFormulaireContact from './OngletFormulaireContact';
+import { FormulairePersoContext, completerFormulaire, lireFormulaire } from '../../addons/contact/formulairePersoVitrine';
 import TemplatePortfolio, { CONFIG_PORTFOLIO_DEFAUT, POLICES_PORTFOLIO, completerPortfolio } from '../../templates/TemplatePortfolio';
 import type { ConfigPortfolio, Oeuvre, PolicePortfolio, SectionPortfolio } from '../../templates/TemplatePortfolio';
 
@@ -185,7 +187,10 @@ export default function ConfigTemplatePortfolio({ vendeurId, onSauvegarde }: Pro
   const [etat, setEtat] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [modifie, setModifie] = useState(false);
   const [message, setMessage] = useState('');
-  const [onglet, setOnglet] = useState<Onglet>('identite');
+  const [onglet, setOnglet] = useState<Onglet | '_formulaire'>('identite');
+  // Onglet « Formulaire » commun aux vitrines
+  const [formulaire, setFormulaire] = useState<any>(null);
+  const [formulaireModifie, setFormulaireModifie] = useState(false);
   const [largeur, setLargeur] = useState(typeof window !== 'undefined' ? window.innerWidth : 1200);
   const [apercu, setApercu] = useState(false);
   const [telephone, setTelephone] = useState(false);
@@ -215,6 +220,8 @@ export default function ConfigTemplatePortfolio({ vendeurId, onSauvegarde }: Pro
       .then(site => {
         if (annule) return;
         setConfig(completerPortfolio(site?.config?.portfolio));
+        setFormulaire(lireFormulaire(site?.config) ?? null);
+        setFormulaireModifie(false);
         setChargement('ok');
       })
       .catch(() => { if (!annule) setChargement('erreur'); });
@@ -248,7 +255,7 @@ export default function ConfigTemplatePortfolio({ vendeurId, onSauvegarde }: Pro
     const envoyee = version.current;
     setEtat('saving');
     try {
-      await onSauvegarde({ portfolio: config });
+      await onSauvegarde({ portfolio: config, ...(formulaireModifie ? { formulaireVitrine: formulaire } : {}) });
       if (version.current === envoyee) { setModifie(false); setEtat('saved'); }
       else setEtat('idle'); // modifié pendant l'envoi : il reste à enregistrer
     } catch {
@@ -298,13 +305,13 @@ export default function ConfigTemplatePortfolio({ vendeurId, onSauvegarde }: Pro
     <div style={{ width: petit ? '100%' : 390, flexShrink: 0, background: '#fff', color: '#1a1a1a', borderRight: petit ? 'none' : '1px solid #ebebeb', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       {petit ? (
         <div style={{ padding: 10, borderBottom: '1px solid #ebebeb' }}>
-          <select aria-label="Section à modifier" value={onglet} onChange={e => setOnglet(e.target.value as Onglet)} style={{ ...styleChamp, fontWeight: 700 }}>
-            {ONGLETS.map(o => <option key={o.id} value={o.id}>{o.nom}</option>)}
+          <select aria-label="Section à modifier" value={onglet} onChange={e => setOnglet(e.target.value as Onglet | '_formulaire')} style={{ ...styleChamp, fontWeight: 700 }}>
+            {[...ONGLETS, { id: '_formulaire' as const, nom: '✉️ Formulaire' }].map(o => <option key={o.id} value={o.id}>{o.nom}</option>)}
           </select>
         </div>
       ) : (
         <div style={{ display: 'flex', flexWrap: 'wrap', borderBottom: '1px solid #ebebeb' }}>
-          {ONGLETS.map(o => (
+          {[...ONGLETS, { id: '_formulaire' as const, nom: '✉️ Formulaire' }].map(o => (
             <button key={o.id} type="button" onClick={() => setOnglet(o.id)}
               style={{ flex: '1 0 33%', padding: '11px 4px', border: 'none', background: 'transparent', borderBottom: `2px solid ${onglet === o.id ? '#c9a96e' : 'transparent'}`, color: onglet === o.id ? '#9a7b45' : '#777', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
               {o.nom}
@@ -314,6 +321,7 @@ export default function ConfigTemplatePortfolio({ vendeurId, onSauvegarde }: Pro
       )}
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '4px 18px 40px' }}>
+        {onglet === '_formulaire' && <OngletFormulaireContact cle="portfolio" valeur={completerFormulaire(formulaire)} onChange={v => { version.current += 1; setFormulaire(v); setFormulaireModifie(true); setModifie(true); setEtat('idle'); }} />}
         {onglet === 'identite' && (
           <>
             <Titre>Qui vous êtes</Titre>
@@ -438,7 +446,9 @@ export default function ConfigTemplatePortfolio({ vendeurId, onSauvegarde }: Pro
   const vueApercu = (
     <div style={{ flex: 1, minWidth: 0, overflow: 'auto', background: '#e7e7e7', padding: petit ? 0 : 18 }}>
       <div style={{ maxWidth: telephone && !petit ? 390 : undefined, margin: '0 auto', overflow: 'hidden', borderRadius: petit ? 0 : 10, boxShadow: '0 8px 30px rgba(0,0,0,.18)' }}>
-        <TemplatePortfolio config={config} vendeurId={Number(vendeurId)} isPreview />
+        <FormulairePersoContext.Provider value={formulaire}>
+          <TemplatePortfolio config={config} vendeurId={Number(vendeurId)} isPreview />
+        </FormulairePersoContext.Provider>
       </div>
     </div>
   );
