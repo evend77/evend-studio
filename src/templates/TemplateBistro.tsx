@@ -1,21 +1,21 @@
 // src/templates/TemplateBistro.tsx
-import { useContactStudio, HoneypotField } from '../hooks/useContactStudio';
-// e-Vend Studio — Template Bistro & Café
-// Style : fond noir #0d0d0d / brun chaud #8b6914 / blanc ivoire
-// Typo : Space Grotesk (ultra bold) + Inter
-// Sections ON/OFF + réordonnables — Gratuit — Catégorie : resto
+// e-Vend Studio — Template Bistro & Café (vitrine-bistro)
+// Style : fond noir #0d0d0d / brun chaud #8b6914 / blanc ivoire — Typo : Space Grotesk + Inter
+// Sections ON/OFF + réordonnables.
+// Contenu enregistré dans config.bistro du site (les anciens réglages « à plat » sont encore lus).
+// Add-ons branchés ici : Réservation, Abonnement, Contact / demande de table → messagerie,
+// Infolettre, Pub sponsor, « Cacher Propulsé par ».
 
 import React, { useState, useEffect, useRef } from 'react';
-import { useIsMobile } from '../hooks/useIsMobile';
+import AddonContactVitrine, { ChampFormulaire } from '../addons/contact/AddonContactVitrine';
+import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
+import AddonsReservationVitrine, { PropsReservationVitrine } from '../addons/vitrine/AddonsReservationVitrine';
+import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
+import { completer, lienWeb, texteSur, useCacherBadge, useLargeur, voile } from './communVitrine';
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
 
-export interface SectionConfig {
-  id: string;
-  actif: boolean;
-  ordre: number;
-  label: string;
-}
+export interface SectionConfig { id: string; actif: boolean; ordre: number; label: string; }
 
 export interface ItemMenuBistro {
   nom: string;
@@ -25,63 +25,26 @@ export interface ItemMenuBistro {
   categorie: string; // 'cafes', 'patisseries', 'lattes', 'boissons'
 }
 
-export interface CaracteristiqueBistro {
-  icone: string; // emoji SVG
-  texte: string;
-}
+export interface CaracteristiqueBistro { icone: string; texte: string; }
 
 export interface ConfigBistro {
-  // Identité
-  nomBistro: string;
-  sloganHero: string;     // Géant en arrière-plan
-  sloganSub: string;      // Petite phrase sous le héro
-  descriptionCourte: string;
-  descriptionLongue: string;
-
-  // Photos
-  photoHero: string;
-  photosGalerie: string[];   // 4 photos galerie home
-  photoAPropos1: string;
-  photoAPropos2: string;
-  photoSpecial1: string;     // photo gauche section "spécialité"
-  photoSpecial2: string;     // photo droite section "spécialité"
-  photoReservation: string;
-
-  // Couleurs
-  couleurFond: string;         // #0d0d0d
-  couleurNav: string;          // #1a1410 brun nav
-  couleurAccent: string;       // #8b6914 brun doré
-  couleurTexte: string;        // #ffffff
-  couleurTexteClair: string;   // rgba(255,255,255,0.6)
-
-  // Menu
+  nomBistro: string; sloganHero: string; sloganSub: string; descriptionCourte: string; descriptionLongue: string;
+  photoHero: string; photosGalerie: string[]; photoAPropos1: string; photoAPropos2: string;
+  photoSpecial1: string; photoSpecial2: string; photoReservation: string;
+  couleurFond: string; couleurNav: string; couleurAccent: string; couleurTexte: string; couleurTexteClair: string;
   items: ItemMenuBistro[];
-
-  // Caractéristiques "Pourquoi nous"
   caracteristiques: CaracteristiqueBistro[];
-
-  // Tagline section spécialité
-  titreSpecial: string;
-  descSpecial: string;
-
-  // À propos
-  titreAPropos: string;
-  descAPropos: string;
-
-  // Contact
-  adresse: string;
-  ville: string;
-  telephone: string;
-  email: string;
-  horaires: string[];
-  coordGoogleMaps: string;
+  titreSpecial: string; descSpecial: string; titreAPropos: string; descAPropos: string;
+  adresse: string; ville: string; telephone: string; email: string; horaires: string[];
   reseaux: { facebook?: string; twitter?: string; youtube?: string; instagram?: string };
-
-  // Footer
   descFooter: string;
-
-  // Sections
   sections: SectionConfig[];
+  carteActive: boolean;
+  boutonMenuTexte: string; boutonTableTexte: string;
+  galerieSurtitre: string; boutonAProposTexte: string; histoireSurtitre: string; boutonSavoirTexte: string; specialSurtitre: string;
+  menuSurtitre: string; menuTitre: string; pourquoiTitre: string;
+  reservationSurtitre: string; reservationTitre: string; reservationTexte: string; reservationBouton: string;
+  contactSurtitre: string; contactTitre: string; formulaireTitre: string; formulaireBouton: string; reponseTexte: string;
   vendeurId?: number;
 }
 
@@ -139,7 +102,6 @@ export const CONFIG_BISTRO_DEFAUT: ConfigBistro = {
   telephone: '(514) 555-0142',
   email: 'bonjour@cafearome.ca',
   horaires: ['Lun – Ven : 10h – 21h', 'Samedi : 9h – 22h', 'Dimanche : 10h – 22h'],
-  coordGoogleMaps: 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2796.7!2d-73.5698!3d45.4994!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2zNDXCsDI5JzU3LjkiTiA3M8KwMzQnMTEuMyJX!5e0!3m2!1sfr!2sca!4v1',
   reseaux: { facebook: '#', twitter: '#', youtube: '#', instagram: '#' },
 
   descFooter: 'Entrez dans un espace chaleureux et accueillant qui inspire la détente et la connexion à chaque visite.',
@@ -154,698 +116,507 @@ export const CONFIG_BISTRO_DEFAUT: ConfigBistro = {
     { id: 'reservation', actif: true,  ordre: 7, label: 'Réservation'          },
     { id: 'contact',     actif: true,  ordre: 8, label: 'Contact & Carte'      },
   ],
+
+  carteActive: true,
+  // Accueil
+  boutonMenuTexte: 'Explorer le menu',
+  boutonTableTexte: 'Réserver une table',
+  // Galerie et À propos
+  galerieSurtitre: 'À propos de',
+  boutonAProposTexte: 'À propos de nous',
+  histoireSurtitre: 'Notre histoire',
+  boutonSavoirTexte: 'En savoir plus',
+  specialSurtitre: 'Spécialité',
+  // Menu et points forts
+  menuSurtitre: 'Ce que nous servons',
+  menuTitre: 'NOTRE\nMENU',
+  pourquoiTitre: 'DES EXPÉRIENCES CAFÉ UNIQUES',
+  // Réservation
+  reservationSurtitre: 'Réservation',
+  reservationTitre: 'RÉSERVER UNE TABLE',
+  reservationTexte: 'SÉLECTIONNEZ VOS DÉTAILS ET NOUS TROUVERONS LES MEILLEURES PLACES POUR VOUS',
+  reservationBouton: 'RÉSERVER MAINTENANT',
+  // Contact
+  contactSurtitre: 'Contactez-nous',
+  contactTitre: 'VISITEZ\nNOTRE CAFÉ',
+  formulaireTitre: 'Envoyez-nous un message',
+  formulaireBouton: 'ENVOYER LE MESSAGE',
+  reponseTexte: 'Nous vous répondrons sous 24h.',
 };
+
+// ─── LECTURE DES RÉGLAGES ─────────────────────────────────────────────────────
+
+const texte = (v: any) => (typeof v === 'string' ? v : '');
+const objets = (l: any[]) => l.filter(x => x && typeof x === 'object');
+
+export function completerBistro(c: any): ConfigBistro {
+  const r = completer(CONFIG_BISTRO_DEFAUT, c);
+  const connues = CONFIG_BISTRO_DEFAUT.sections;
+  const gardees = objets(r.sections).filter(s => connues.some(k => k.id === s.id));
+  const sections = [
+    ...gardees.map((s: any) => ({ id: s.id, actif: s.actif !== false, ordre: Number(s.ordre) || 0, label: connues.find(k => k.id === s.id)!.label })),
+    ...connues.filter(k => !gardees.some((s: any) => s.id === k.id)),
+  ];
+  return {
+    ...r,
+    sections,
+    items: objets(r.items).map(i => ({ nom: texte(i.nom), description: texte(i.description), prix: texte(i.prix), photo: texte(i.photo), categorie: texte(i.categorie) })),
+    caracteristiques: objets(r.caracteristiques).map(x => ({ icone: texte(x.icone), texte: texte(x.texte) })),
+    horaires: r.horaires.filter((x: any) => typeof x === 'string'),
+    photosGalerie: r.photosGalerie.filter((x: any) => typeof x === 'string'),
+  };
+}
+
+// config.bistro, sinon les anciens réglages enregistrés directement à la racine
+export function lireConfigBistro(config: any) {
+  if (config?.bistro) return config.bistro;
+  return typeof config?.nomBistro === 'string' ? config : undefined;
+}
+
+export const CATEGORIES_BISTRO: Record<string, string> = { cafes: 'CAFÉS', patisseries: 'PÂTISSERIES', lattes: 'LATTES', boissons: 'BOISSONS' };
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 
-function useReveal(threshold = 0.1) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [vis, setVis] = useState(false);
+const GROTESK = "'Space Grotesk', system-ui, sans-serif";
+const INTER = "'Inter', system-ui, sans-serif";
+const INVITES = ['1 invité', '2 invités', '3 invités', '4 invités', '5 invités', '6 invités', '7 invités', '8 invités', '10+ invités'];
+const HEURES = ['8h00', '8h30', '9h00', '9h30', '10h00', '10h30', '11h00', '11h30', '12h00', '12h30', '13h00', '14h00', '15h00', '16h00', '17h00', '18h00', '19h00', '20h00', '21h00'];
+const fondImage = (url: string) => (url ? `url("${url.replace(/["\\\n\r]/g, encodeURIComponent)}")` : undefined);
+const cacherSiCassee = (e: React.SyntheticEvent<HTMLImageElement>) => { e.currentTarget.style.visibility = 'hidden'; };
+const encre = (fond: string) => (texteSur(fond) === '#fff' ? '#ffffff' : '#111111');
+
+function useScrollReveal(racine: React.RefObject<HTMLDivElement | null>) {
   useEffect(() => {
-    if (!ref.current) return;
-    const obs = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setVis(true); obs.disconnect(); } }, { threshold });
-    obs.observe(ref.current);
+    const el = racine.current;
+    if (!el) return;
+    const caches = Array.from(el.querySelectorAll('.vbi-rev:not(.vbi-vu)'));
+    if (typeof IntersectionObserver === 'undefined') { caches.forEach(x => x.classList.add('vbi-vu')); return; }
+    const obs = new IntersectionObserver(
+      entrees => entrees.forEach(e => { if (e.isIntersecting) { e.target.classList.add('vbi-vu'); obs.unobserve(e.target); } }),
+      { threshold: 0.05 }
+    );
+    caches.forEach(x => obs.observe(x));
     return () => obs.disconnect();
-  }, [threshold]);
-  return { ref, vis };
+  });
 }
 
-function ea<T>(val: any, def: T[]): T[] {
-  return Array.isArray(val) && val.length > 0 ? val : def;
-}
-
-// ─── NAV ──────────────────────────────────────────────────────────────────────
-
-function Nav({ config, page, setPage }: { config: ConfigBistro; page: string; setPage: (p: string) => void }) {
-  const ca = config.couleurAccent;
-  const cn = config.couleurNav;
-
-  const liens = [
-    ['accueil', 'ACCUEIL'],
-    ['apropos-page', 'À PROPOS'],
-    ['menu-page', 'MENU'],
-    ['reservation-page', 'RÉSERVATION'],
-    ['contact-page', 'CONTACT'],
-  ];
-
-  return (
-    <>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap');
-        .nav-bistro-link {
-          font-family:'Space Grotesk',sans-serif; font-size:12px; font-weight:600;
-          letter-spacing:0.12em; cursor:pointer; background:none; border:none;
-          padding:0 20px; color:rgba(255,255,255,0.75); transition:color .2s;
-          position:relative; height:100%; display:flex; align-items:center;
-        }
-        .nav-bistro-link.active,.nav-bistro-link:hover { color:#fff; }
-        .nav-bistro-link.active { background:${ca}; }
-        @keyframes heroSlide { from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)} }
-        .bistro-fu { animation:heroSlide .9s cubic-bezier(.22,1,.36,1) both; }
-        .bistro-fu2 { animation:heroSlide .9s .15s cubic-bezier(.22,1,.36,1) both; }
-        .bistro-fu3 { animation:heroSlide .9s .28s cubic-bezier(.22,1,.36,1) both; }
-        .rv { opacity:0;transform:translateY(32px);transition:opacity .7s ease,transform .7s ease; }
-        .rv.vis { opacity:1;transform:translateY(0); }
-        .rv-l { opacity:0;transform:translateX(-36px);transition:opacity .7s ease,transform .7s ease; }
-        .rv-l.vis { opacity:1;transform:translateX(0); }
-        .rv-r { opacity:0;transform:translateX(36px);transition:opacity .7s ease,transform .7s ease; }
-        .rv-r.vis { opacity:1;transform:translateX(0); }
-        .item-menu-bistro { transition:transform .3s,box-shadow .3s; cursor:default; }
-        .item-menu-bistro:hover { transform:translateY(-4px); box-shadow:0 12px 32px rgba(0,0,0,0.4); }
-        .item-menu-bistro img { transition:transform .5s ease; }
-        .item-menu-bistro:hover img { transform:scale(1.05); }
-        .btn-bistro {
-          background:${ca}; color:#fff; border:none; padding:14px 36px;
-          font-family:'Space Grotesk',sans-serif; font-size:13px; font-weight:700;
-          letter-spacing:0.1em; cursor:pointer; transition:filter .2s,transform .2s;
-        }
-        .btn-bistro:hover { filter:brightness(.88); transform:translateY(-1px); }
-        .btn-bistro-outline {
-          background:transparent; color:#fff; border:1.5px solid #fff; padding:13px 32px;
-          font-family:'Space Grotesk',sans-serif; font-size:13px; font-weight:600;
-          letter-spacing:0.1em; cursor:pointer; transition:all .2s;
-        }
-        .btn-bistro-outline:hover { background:#fff; color:#0d0d0d; }
-        .input-bistro {
-          width:100%; padding:14px 16px; background:transparent;
-          border:1px solid rgba(255,255,255,0.2); color:#fff;
-          font-family:'Inter',sans-serif; font-size:14px; outline:none;
-          box-sizing:border-box; transition:border-color .2s;
-        }
-        .input-bistro:focus { border-color:${ca}; }
-        .input-bistro::placeholder { color:rgba(255,255,255,0.35); }
-        select.input-bistro option { background:#1a1a1a; }
-      `}</style>
-      <nav style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 1000, background: cn }}>
-        <div style={{ maxWidth: 1400, margin: '0 auto', padding: '0 40px', height: 64, display: 'flex', alignItems: 'stretch', justifyContent: 'space-between' }}>
-          {/* Logo gauche */}
-          <div onClick={() => setPage('accueil')} style={{ cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
-            <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 16, fontWeight: 700, color: '#fff', letterSpacing: '0.15em' }}>
-              {config.nomBistro.toUpperCase()}
-            </span>
-          </div>
-
-          {/* Liens nav */}
-          <div style={{ display: 'flex', alignItems: 'stretch', borderLeft: '1px solid rgba(255,255,255,0.08)', borderRight: '1px solid rgba(255,255,255,0.08)' }}>
-            {liens.map(([id, label]) => (
-              <button key={id} className={`nav-bistro-link${page === id ? ' active' : ''}`} onClick={() => setPage(id)}
-                style={{ borderLeft: '1px solid rgba(255,255,255,0.08)', color: page === id ? '#fff' : 'rgba(255,255,255,0.75)' }}>
-                {label}
-              </button>
-            ))}
-          </div>
-          {/* placeholder droite */}
-          <div />
-        </div>
-        {/* Ligne séparatrice fine */}
-        <div style={{ height: 1, background: 'rgba(255,255,255,0.06)' }} />
-      </nav>
-    </>
-  );
-}
-
-// ─── SECTION HERO ─────────────────────────────────────────────────────────────
-
-function SectionHero({ config, setPage }: { config: ConfigBistro; setPage: (p: string) => void }) {
-  const { isMobile } = useIsMobile();
-  const cf = config.couleurFond;
-  const ca = config.couleurAccent;
-
-  return (
-    <section style={{ background: cf, minHeight: '100vh', position: 'relative', display: 'flex', flexDirection: 'column', justifyContent: 'center', overflow: 'hidden', paddingTop: 64 }}>
-      {/* Photo fond avec overlay */}
-      <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${config.photoHero})`, backgroundSize: 'cover', backgroundPosition: 'center', filter: 'brightness(0.22)' }} />
-
-      {/* Contenu */}
-      <div style={{ position: 'relative', maxWidth: 1400, margin: '0 auto', padding: isMobile ? '60px 20px' : '80px 60px', width: '100%', display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', alignItems: 'center', gap: isMobile ? 24 : 60 }}>
-        {/* Nom géant gauche */}
-        <div>
-          <h1 className="bistro-fu" style={{
-            fontFamily: "'Space Grotesk', sans-serif",
-            fontSize: 'clamp(72px, 12vw, 160px)',
-            fontWeight: 700, color: '#fff', lineHeight: 0.9,
-            letterSpacing: '-0.02em', margin: 0,
-            whiteSpace: 'pre-line',
-          }}>
-            {config.sloganHero}
-          </h1>
-        </div>
-
-        {/* Texte droite */}
-        <div>
-          <p className="bistro-fu2" style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 12, fontWeight: 600, color: ca, letterSpacing: '0.25em', marginBottom: 28, textTransform: 'uppercase' }}>
-            {config.sloganSub}
-          </p>
-          <p className="bistro-fu3" style={{ fontFamily: "'Inter', sans-serif", fontSize: 15, color: 'rgba(255,255,255,0.7)', lineHeight: 1.9, marginBottom: 40, maxWidth: 420 }}>
-            {config.descriptionCourte}
-          </p>
-          <div className="bistro-fu3" style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-            <button className="btn-bistro" onClick={() => setPage('menu-page')}>Explorer le menu</button>
-            <button className="btn-bistro-outline" onClick={() => setPage('reservation-page')}>Réserver une table</button>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ─── SECTION GALERIE ──────────────────────────────────────────────────────────
-
-function SectionGalerie({ config, setPage }: { config: ConfigBistro; setPage: (p: string) => void }) {
-  const { isMobile } = useIsMobile();
-  const ca = config.couleurAccent;
-  const photos = ea(config.photosGalerie, CONFIG_BISTRO_DEFAUT.photosGalerie);
-
-  // Layout : 3 colonnes en haut, 1 grande + texte en bas
-  return (
-    <section style={{ background: config.couleurFond, padding: '0 0 0' }}>
-      {/* Grille 3 photos haut */}
-      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr 1fr', gap: 0 }}>
-        {photos.slice(0, 3).map((url, i) => (
-          <div key={i} style={{ height: 340, overflow: 'hidden' }}>
-            <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform .6s ease' }}
-              onMouseEnter={e => (e.currentTarget as HTMLImageElement).style.transform = 'scale(1.06)'}
-              onMouseLeave={e => (e.currentTarget as HTMLImageElement).style.transform = 'scale(1)'} />
-          </div>
-        ))}
-      </div>
-
-      {/* Photo grande + texte */}
-      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 0 }}>
-        <div style={{ height: 400, overflow: 'hidden' }}>
-          <img src={photos[3] || photos[0]} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform .6s ease' }}
-            onMouseEnter={e => (e.currentTarget as HTMLImageElement).style.transform = 'scale(1.05)'}
-            onMouseLeave={e => (e.currentTarget as HTMLImageElement).style.transform = 'scale(1)'} />
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'flex-start', padding: '60px 80px', background: '#111' }}>
-          <p style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 12, fontWeight: 600, color: ca, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 20 }}>
-            À propos de {config.nomBistro}
-          </p>
-          <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 'clamp(22px, 2.5vw, 32px)', fontWeight: 700, color: '#fff', lineHeight: 1.3, marginBottom: 20, textTransform: 'uppercase', letterSpacing: '-0.01em' }}>
-            {config.titreAPropos}
-          </h2>
-          <button className="btn-bistro" onClick={() => setPage('apropos-page')}>À propos de nous</button>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ─── SECTION À PROPOS ─────────────────────────────────────────────────────────
-
-function SectionAPropos({ config }: { config: ConfigBistro }) {
-  const { isMobile } = useIsMobile();
-  const ca = config.couleurAccent;
-  const rvL = useReveal(0.08);
-  const rvR = useReveal(0.08);
-
-  return (
-    <section style={{ background: config.couleurFond, padding: isMobile ? '60px 20px' : '100px 60px' }}>
-      <div style={{ maxWidth: 1400, margin: '0 auto', display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: isMobile ? 32 : 80, alignItems: 'center' }}>
-        {/* Photos empilées */}
-        <div ref={rvL.ref} className={`rv-l${rvL.vis ? ' vis' : ''}`} style={{ position: 'relative' }}>
-          <div style={{ overflow: 'hidden', aspectRatio: '3/4', marginBottom: 0 }}>
-            <img src={config.photoAPropos1} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform .6s' }}
-              onMouseEnter={e => (e.currentTarget as HTMLImageElement).style.transform = 'scale(1.04)'}
-              onMouseLeave={e => (e.currentTarget as HTMLImageElement).style.transform = 'scale(1)'} />
-          </div>
-          {/* Petite photo superposée */}
-          <div style={{ position: 'absolute', bottom: -24, right: -24, width: '45%', aspectRatio: '1/1', overflow: 'hidden', border: `4px solid ${config.couleurFond}` }}>
-            <img src={config.photoAPropos2} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-          </div>
-        </div>
-
-        {/* Texte droite */}
-        <div ref={rvR.ref} className={`rv-r${rvR.vis ? ' vis' : ''}`} style={{ paddingRight: 20 }}>
-          <p style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 12, fontWeight: 600, color: ca, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 20 }}>Notre histoire</p>
-          <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 'clamp(28px, 3vw, 44px)', fontWeight: 700, color: '#fff', textTransform: 'uppercase', letterSpacing: '-0.01em', lineHeight: 1.15, marginBottom: 28 }}>
-            {config.titreAPropos}
-          </h2>
-          <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 15, color: 'rgba(255,255,255,0.65)', lineHeight: 1.9, marginBottom: 36 }}>
-            {config.descAPropos}
-          </p>
-          <button className="btn-bistro">En savoir plus</button>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ─── SECTION SPÉCIALITÉ ───────────────────────────────────────────────────────
-
-function SectionSpecial({ config }: { config: ConfigBistro }) {
-  const { isMobile } = useIsMobile();
-  const ca = config.couleurAccent;
-  const rv = useReveal(0.08);
-
-  return (
-    <section style={{ background: '#111', padding: '0' }}>
-      <div ref={rv.ref} className={`rv${rv.vis ? ' vis' : ''}`} style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr 1fr', minHeight: 560 }}>
-        {/* Photo gauche */}
-        <div style={{ overflow: 'hidden' }}>
-          <img src={config.photoSpecial1} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform .6s' }}
-            onMouseEnter={e => (e.currentTarget as HTMLImageElement).style.transform = 'scale(1.05)'}
-            onMouseLeave={e => (e.currentTarget as HTMLImageElement).style.transform = 'scale(1)'} />
-        </div>
-
-        {/* Texte centre */}
-        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', textAlign: 'center', padding: isMobile ? '48px 20px' : '60px 48px' }}>
-          <p style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 12, fontWeight: 600, color: ca, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 20 }}>
-            Spécialité
-          </p>
-          <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 'clamp(18px, 2vw, 26px)', fontWeight: 700, color: '#fff', textTransform: 'uppercase', letterSpacing: '-0.01em', lineHeight: 1.3, marginBottom: 20 }}>
-            {config.titreSpecial}
-          </h2>
-          <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 14, color: 'rgba(255,255,255,0.6)', lineHeight: 1.9, marginBottom: 32 }}>
-            {config.descSpecial}
-          </p>
-          <button className="btn-bistro-outline">À propos de nous</button>
-        </div>
-
-        {/* Photo droite */}
-        <div style={{ overflow: 'hidden' }}>
-          <img src={config.photoSpecial2} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform .6s' }}
-            onMouseEnter={e => (e.currentTarget as HTMLImageElement).style.transform = 'scale(1.05)'}
-            onMouseLeave={e => (e.currentTarget as HTMLImageElement).style.transform = 'scale(1)'} />
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ─── SECTION MENU ─────────────────────────────────────────────────────────────
-
-function SectionMenu({ config }: { config: ConfigBistro }) {
-  const { isMobile } = useIsMobile();
-  const ca = config.couleurAccent;
-  const rv = useReveal(0.05);
-  const items = ea(config.items, CONFIG_BISTRO_DEFAUT.items);
-
-  const categories = Array.from(new Set(items.map(i => i.categorie)));
-  const [catActive, setCatActive] = useState<string>('tous');
-
-  const labelsCategories: Record<string, string> = {
-    'tous': 'TOUT LE MENU',
-    'cafes': 'CAFÉS',
-    'patisseries': 'PÂTISSERIES',
-    'lattes': 'LATTES',
-    'boissons': 'BOISSONS',
-  };
-
-  const itemsFiltres = catActive === 'tous' ? items : items.filter(i => i.categorie === catActive);
-
-  return (
-    <section style={{ background: config.couleurFond, padding: isMobile ? '60px 20px' : '100px 60px' }}>
-      <div ref={rv.ref} className={`rv${rv.vis ? ' vis' : ''}`} style={{ maxWidth: 1400, margin: '0 auto' }}>
-        {/* Titre géant */}
-        <div style={{ marginBottom: 56 }}>
-          <p style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 12, fontWeight: 600, color: ca, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 12 }}>Ce que nous servons</p>
-          <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 'clamp(48px, 8vw, 108px)', fontWeight: 700, color: '#fff', textTransform: 'uppercase', lineHeight: 0.9, letterSpacing: '-0.02em' }}>
-            NOTRE<br />MENU
-          </h2>
-        </div>
-
-        {/* Filtres catégories */}
-        <div style={{ display: 'flex', gap: 0, marginBottom: 48, borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
-          {['tous', ...categories].map(cat => (
-            <button key={cat} onClick={() => setCatActive(cat)} style={{
-              padding: '14px 24px', border: 'none', cursor: 'pointer',
-              fontFamily: "'Space Grotesk', sans-serif", fontSize: 12, fontWeight: 600, letterSpacing: '0.1em',
-              background: catActive === cat ? ca : 'transparent',
-              color: catActive === cat ? '#fff' : 'rgba(255,255,255,0.5)',
-              borderBottom: catActive === cat ? `2px solid ${ca}` : '2px solid transparent',
-              transition: 'all .2s',
-            }}>
-              {labelsCategories[cat] || cat.toUpperCase()}
-            </button>
-          ))}
-        </div>
-
-        {/* Grille items */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 2 }}>
-          {itemsFiltres.map((item, i) => (
-            <div key={i} className="item-menu-bistro" style={{ background: '#111', overflow: 'hidden' }}>
-              <div style={{ height: 240, overflow: 'hidden' }}>
-                <img src={item.photo} alt={item.nom} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-              </div>
-              <div style={{ padding: '20px 24px' }}>
-                <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 16, fontWeight: 700, color: '#fff', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>
-                  {item.nom}
-                </h3>
-                <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.5)', lineHeight: 1.5, marginBottom: 12 }}>{item.description}</p>
-                <p style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 18, fontWeight: 700, color: ca }}>{item.prix}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ─── SECTION POURQUOI NOUS ────────────────────────────────────────────────────
-
-function SectionPourquoi({ config }: { config: ConfigBistro }) {
-  const { isMobile } = useIsMobile();
-  const ca = config.couleurAccent;
-  const rv = useReveal(0.08);
-  const caract = ea(config.caracteristiques, CONFIG_BISTRO_DEFAUT.caracteristiques);
-
-  return (
-    <section style={{ background: '#111', padding: isMobile ? '60px 20px' : '100px 60px' }}>
-      <div ref={rv.ref} className={`rv${rv.vis ? ' vis' : ''}`} style={{ maxWidth: 1400, margin: '0 auto', display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: isMobile ? 32 : 80, alignItems: 'center' }}>
-        {/* Texte + caractéristiques */}
-        <div>
-          <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 'clamp(28px, 3.5vw, 48px)', fontWeight: 700, color: '#fff', textTransform: 'uppercase', letterSpacing: '-0.01em', lineHeight: 1.1, marginBottom: 48 }}>
-            DES EXPÉRIENCES CAFÉ UNIQUES
-          </h2>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 32 }}>
-            {caract.map((c, i) => (
-              <div key={i} style={{ display: 'flex', gap: 20, alignItems: 'flex-start' }}>
-                <div style={{ width: 52, height: 52, border: `1px solid ${ca}40`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, flexShrink: 0 }}>
-                  {c.icone}
-                </div>
-                <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 14, color: 'rgba(255,255,255,0.65)', lineHeight: 1.8, paddingTop: 4 }}>
-                  {c.texte}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Photo */}
-        <div style={{ overflow: 'hidden', aspectRatio: '4/5' }}>
-          <img src={config.photoSpecial2} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform .6s' }}
-            onMouseEnter={e => (e.currentTarget as HTMLImageElement).style.transform = 'scale(1.05)'}
-            onMouseLeave={e => (e.currentTarget as HTMLImageElement).style.transform = 'scale(1)'} />
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ─── SECTION RÉSERVATION ──────────────────────────────────────────────────────
-
-function SectionReservation({ config }: { config: ConfigBistro }) {
-  const { isMobile } = useIsMobile();
-  const ca = config.couleurAccent;
-  const [form, setForm] = useState({ taille: '2', date: '', heure: '', nom: '', email: '', message: '' });
-  const [envoye, setEnvoye] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [honeypot, setHoneypot] = useState('');
-
-  const handleSubmit = async () => {
-    setLoading(true);
-    try {
-      await fetch('/api/studio/contact', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, bistro: config.nomBistro, type: 'reservation-bistro', vendeur_id: config.vendeurId || 0 }),
-      });
-    } catch {}
-    setEnvoye(true); // handled by hook
-    setLoading(false);
-  };
-
-  return (
-    <section style={{ background: config.couleurFond, padding: '0' }}>
-      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', minHeight: 600 }}>
-        {/* Photo */}
-        <div style={{ overflow: 'hidden', position: 'relative' }}>
-          <img src={config.photoReservation} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', filter: 'brightness(0.7)' }} />
-        </div>
-
-        {/* Formulaire */}
-        <div style={{ background: '#111', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '60px 64px' }}>
-          <p style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 12, fontWeight: 600, color: ca, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 16 }}>Réservation</p>
-          <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 'clamp(24px, 2.5vw, 36px)', fontWeight: 700, color: '#fff', textTransform: 'uppercase', letterSpacing: '-0.01em', marginBottom: 8 }}>
-            RÉSERVER UNE TABLE
-          </h2>
-          <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.4)', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 36 }}>
-            SÉLECTIONNEZ VOS DÉTAILS ET NOUS TROUVERONS LES MEILLEURES PLACES POUR VOUS
-          </p>
-
-          {envoye ? (
-            <div style={{ textAlign: 'center', padding: '40px 0' }}>
-              <div style={{ fontSize: 48, marginBottom: 16 }}>✅</div>
-              <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 22, color: '#fff', fontWeight: 700, letterSpacing: '0.05em', marginBottom: 10 }}>
-                RÉSERVATION CONFIRMÉE
-              </h3>
-              <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.5)' }}>Nous vous attendons avec impatience!</p>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-              <div style={{ marginBottom: 16 }}>
-                <label style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.5)', letterSpacing: '0.12em', textTransform: 'uppercase', display: 'block', marginBottom: 8 }}>Taille du groupe</label>
-                <select className="input-bistro" value={form.taille} onChange={e => setForm({ ...form, taille: e.target.value })}>
-                  {['1 invité','2 invités','3 invités','4 invités','5 invités','6 invités','7 invités','8 invités','10+ invités'].map((v, i) => (
-                    <option key={i} value={String(i + 1)}>{v}</option>
-                  ))}
-                </select>
-              </div>
-              <div style={{ marginBottom: 16 }}>
-                <label style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.5)', letterSpacing: '0.12em', textTransform: 'uppercase', display: 'block', marginBottom: 8 }}>Date</label>
-                <input type="date" className="input-bistro" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} style={{ colorScheme: 'dark' }} />
-              </div>
-              <div style={{ marginBottom: 16 }}>
-                <label style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.5)', letterSpacing: '0.12em', textTransform: 'uppercase', display: 'block', marginBottom: 8 }}>Heure</label>
-                <select className="input-bistro" value={form.heure} onChange={e => setForm({ ...form, heure: e.target.value })}>
-                  {['8h00','8h30','9h00','9h30','10h00','10h30','11h00','11h30','12h00','12h30','13h00','14h00','15h00','16h00','17h00','18h00','19h00','20h00','21h00'].map(h => (
-                    <option key={h} value={h}>{h}</option>
-                  ))}
-                </select>
-              </div>
-              <div style={{ marginBottom: 16 }}>
-                <label style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.5)', letterSpacing: '0.12em', textTransform: 'uppercase', display: 'block', marginBottom: 8 }}>Nom</label>
-                <input className="input-bistro" value={form.nom} onChange={e => setForm({ ...form, nom: e.target.value })} placeholder="Votre nom" />
-              </div>
-              <div style={{ marginBottom: 28 }}>
-                <label style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.5)', letterSpacing: '0.12em', textTransform: 'uppercase', display: 'block', marginBottom: 8 }}>Courriel</label>
-                <input type="email" className="input-bistro" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder="votre@email.ca" />
-              </div>
-              <button disabled={loading || !form.date || !form.nom}
-                style={{ opacity: !form.date || !form.nom ? 0.5 : 1, width: '100%', textAlign: 'center', padding: '16px' }}>
-                {loading ? 'ENVOI...' : 'RÉSERVER MAINTENANT'}
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ─── SECTION CONTACT ──────────────────────────────────────────────────────────
-
-function SectionContact({ config }: { config: ConfigBistro }) {
-  const { isMobile } = useIsMobile();
-  const ca = config.couleurAccent;
-  const horaires = ea(config.horaires, CONFIG_BISTRO_DEFAUT.horaires);
-  const [form, setForm] = useState({ prenom: '', nom: '', email: '', telephone: '', message: '' });
-  const [envoye, setEnvoye] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [honeypot, setHoneypot] = useState('');
-
-  const handleSubmit = async () => {
-    setLoading(true);
-    try {
-      await fetch('/api/studio/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, bistro: config.nomBistro, type: 'contact-bistro', vendeur_id: config.vendeurId || 0 }) });
-    } catch {}
-    setEnvoye(true); // handled by hook
-    setLoading(false);
-  };
-
-  return (
-    <section style={{ background: '#0d0d0d', padding: isMobile ? '60px 20px' : '100px 60px' }}>
-      <div style={{ maxWidth: 1400, margin: '0 auto' }}>
-        {/* Titre géant */}
-        <div style={{ marginBottom: 64 }}>
-          <p style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 12, fontWeight: 600, color: ca, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 12 }}>Contactez-nous</p>
-          <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 'clamp(36px, 6vw, 80px)', fontWeight: 700, color: '#fff', textTransform: 'uppercase', letterSpacing: '-0.02em', lineHeight: 0.9 }}>
-            VISITEZ<br />NOTRE CAFÉ
-          </h2>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: isMobile ? 32 : 80 }}>
-          {/* Infos + carte */}
-          <div>
-            <div style={{ marginBottom: 40 }}>
-              <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 13, fontWeight: 700, color: '#fff', letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: 12 }}>Heures d'ouverture</h3>
-              {horaires.map((h, i) => (
-                <p key={i} style={{ fontFamily: "'Inter', sans-serif", fontSize: 14, color: 'rgba(255,255,255,0.55)', marginBottom: 8, letterSpacing: '0.02em' }}>{h}</p>
-              ))}
-            </div>
-            <div style={{ marginBottom: 40 }}>
-              <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 13, fontWeight: 700, color: '#fff', letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: 12 }}>Contact</h3>
-              <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 14, color: 'rgba(255,255,255,0.55)', marginBottom: 6 }}>{config.telephone}</p>
-              <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 14, color: ca }}>{config.email}</p>
-            </div>
-            <div style={{ marginBottom: 40 }}>
-              <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 13, fontWeight: 700, color: '#fff', letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: 12 }}>Localisation</h3>
-              <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 14, color: 'rgba(255,255,255,0.55)', letterSpacing: '0.04em', textTransform: 'uppercase', lineHeight: 1.8 }}>
-                {config.adresse}<br />{config.ville}
-              </p>
-            </div>
-            {/* Carte */}
-            <div style={{ height: 280 }}>
-              <iframe src={config.coordGoogleMaps} width="100%" height="100%" style={{ border: 0, display: 'block', filter: 'grayscale(1) invert(0.85)' }}
-                allowFullScreen loading="lazy" referrerPolicy="no-referrer-when-downgrade" title="Localisation" />
-            </div>
-          </div>
-
-          {/* Formulaire contact */}
-          <div>
-            <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 13, fontWeight: 700, color: '#fff', letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: 32 }}>Envoyez-nous un message</h3>
-            {envoye ? (
-              <div style={{ textAlign: 'center', padding: '40px 0' }}>
-                <div style={{ fontSize: 40, marginBottom: 16 }}>✅</div>
-                <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 20, color: '#fff', letterSpacing: '0.05em' }}>MESSAGE ENVOYÉ</h3>
-                <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.5)', marginTop: 10 }}>Nous vous répondrons sous 24h.</p>
-              </div>
-            ) : (
-              <div>
-                <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 16, marginBottom: 16 }}>
-                  <div>
-                    <label style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.4)', letterSpacing: '0.15em', textTransform: 'uppercase', display: 'block', marginBottom: 8 }}>Prénom *</label>
-                    <input className="input-bistro" value={form.prenom} onChange={e => setForm({ ...form, prenom: e.target.value })} placeholder="Prénom" />
-                  </div>
-                  <div>
-                    <label style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.4)', letterSpacing: '0.15em', textTransform: 'uppercase', display: 'block', marginBottom: 8 }}>Nom *</label>
-                    <input className="input-bistro" value={form.nom} onChange={e => setForm({ ...form, nom: e.target.value })} placeholder="Nom" />
-                  </div>
-                </div>
-                <div style={{ marginBottom: 16 }}>
-                  <label style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.4)', letterSpacing: '0.15em', textTransform: 'uppercase', display: 'block', marginBottom: 8 }}>Courriel *</label>
-                  <input type="email" className="input-bistro" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder="Email" />
-                </div>
-                <div style={{ marginBottom: 16 }}>
-                  <label style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.4)', letterSpacing: '0.15em', textTransform: 'uppercase', display: 'block', marginBottom: 8 }}>Téléphone</label>
-                  <input type="tel" className="input-bistro" value={form.telephone} onChange={e => setForm({ ...form, telephone: e.target.value })} placeholder="Téléphone" />
-                </div>
-                <div style={{ marginBottom: 28 }}>
-                  <label style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.4)', letterSpacing: '0.15em', textTransform: 'uppercase', display: 'block', marginBottom: 8 }}>Message *</label>
-                  <textarea className="input-bistro" rows={4} value={form.message} onChange={e => setForm({ ...form, message: e.target.value })} placeholder="Votre message..." style={{ resize: 'none' }} />
-                </div>
-                <button className="btn-bistro" onClick={handleSubmit} disabled={loading || !form.prenom || !form.nom || !form.email || !form.message}
-                  style={{ opacity: !form.prenom || !form.nom || !form.email || !form.message ? 0.5 : 1, width: '100%', textAlign: 'center', padding: '16px' }}>
-                  {loading ? 'ENVOI...' : 'ENVOYER LE MESSAGE'}
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ─── FOOTER ───────────────────────────────────────────────────────────────────
-
-function Footer({ config, setPage }: { config: ConfigBistro; setPage: (p: string) => void }) {
-  const ca = config.couleurAccent;
-
-  return (
-    <footer style={{ background: ca, padding: '48px 60px' }}>
-      <div style={{ maxWidth: 1400, margin: '0 auto', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 48, marginBottom: 40 }}>
-        {/* Logo + desc */}
-        <div>
-          <p style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 16, fontWeight: 700, color: '#fff', letterSpacing: '0.15em', marginBottom: 12 }}>
-            {config.nomBistro.toUpperCase()}
-          </p>
-          {/* Icônes réseaux */}
-          <div style={{ display: 'flex', gap: 12, marginTop: 16 }}>
-            {[['facebook', '📘'], ['twitter', '🐦'], ['youtube', '📺'], ['instagram', '📸']].map(([res, ico]) => (
-              config.reseaux?.[res as keyof typeof config.reseaux] ? (
-                <a key={res} href={config.reseaux[res as keyof typeof config.reseaux]} target="_blank" rel="noreferrer"
-                  style={{ width: 36, height: 36, background: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, textDecoration: 'none', transition: 'background .2s' }}
-                  onMouseEnter={e => (e.currentTarget as HTMLAnchorElement).style.background = 'rgba(255,255,255,0.3)'}
-                  onMouseLeave={e => (e.currentTarget as HTMLAnchorElement).style.background = 'rgba(255,255,255,0.15)'}>
-                  {ico}
-                </a>
-              ) : null
-            ))}
-          </div>
-        </div>
-        {/* Menu nav */}
-        <div>
-          <p style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,0.5)', letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 16 }}>Navigation</p>
-          {[['accueil', 'Accueil'], ['apropos-page', 'À propos'], ['menu-page', 'Menu'], ['reservation-page', 'Réservation'], ['contact-page', 'Contact']].map(([id, label]) => (
-            <p key={id} onClick={() => setPage(id)} style={{ fontFamily: "'Inter', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.75)', marginBottom: 8, cursor: 'pointer', transition: 'color .2s' }}
-              onMouseEnter={e => (e.currentTarget as HTMLParagraphElement).style.color = '#fff'}
-              onMouseLeave={e => (e.currentTarget as HTMLParagraphElement).style.color = 'rgba(255,255,255,0.75)'}>
-              {label}
-            </p>
-          ))}
-        </div>
-        {/* Adresse */}
-        <div>
-          <p style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,0.5)', letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 16 }}>Adresse</p>
-          <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.75)', lineHeight: 1.8, letterSpacing: '0.02em' }}>{config.adresse}<br />{config.ville}</p>
-        </div>
-        {/* Description */}
-        <div>
-          <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.75)', lineHeight: 1.8 }}>{config.descFooter}</p>
-        </div>
-      </div>
-      <div style={{ borderTop: '1px solid rgba(255,255,255,0.15)', paddingTop: 20, display: 'flex', justifyContent: 'center' }}>
-        <p style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 12, color: 'rgba(255,255,255,0.5)', letterSpacing: '0.08em' }}>
-          © {new Date().getFullYear()} {config.nomBistro.toUpperCase()} — TOUS DROITS RÉSERVÉS
-        </p>
-      </div>
-    </footer>
-  );
+function Photo({ src, alt = '', style }: { src: string; alt?: string; style?: React.CSSProperties }) {
+  if (!src) return null;
+  return <img src={src} alt={alt} loading="lazy" onError={cacherSiCassee} style={{ width: '100%', height: '100%', objectFit: 'cover', ...style }} />;
 }
 
 // ─── COMPOSANT PRINCIPAL ──────────────────────────────────────────────────────
 
-export interface TemplateBistroProps {
-  config?: Partial<ConfigBistro>;
+type Vue = 'accueil' | 'apropos' | 'menu' | 'reservation' | 'contact';
+
+export interface TemplateBistroProps extends PropsReservationVitrine {
+  config?: any;
+  vendeurId?: number | string;
+  pubActive?: boolean;
   isPreview?: boolean;
 }
 
-export default function TemplateBistro({ config: partiel, isPreview }: TemplateBistroProps) {
-  const config: ConfigBistro = { ...CONFIG_BISTRO_DEFAUT, ...partiel };
-  config.items           = ea(partiel?.items,           CONFIG_BISTRO_DEFAUT.items);
-  config.caracteristiques= ea(partiel?.caracteristiques,CONFIG_BISTRO_DEFAUT.caracteristiques);
-  config.horaires        = ea(partiel?.horaires,        CONFIG_BISTRO_DEFAUT.horaires);
-  config.photosGalerie   = ea(partiel?.photosGalerie,   CONFIG_BISTRO_DEFAUT.photosGalerie);
-  const VALID_IDS_BISTRO = ['hero', 'galerie', 'apropos', 'special', 'menu', 'pourquoi', 'reservation', 'contact'];
-  const rawSectionsBistro = ea(partiel?.sections, CONFIG_BISTRO_DEFAUT.sections);
-  config.sections = rawSectionsBistro.every(s => VALID_IDS_BISTRO.includes(s.id))
-    ? rawSectionsBistro
-    : CONFIG_BISTRO_DEFAUT.sections;
+export default function TemplateBistro({ config: configProp, vendeurId, pubActive, isPreview, siteId, reservationActive, abonnementActif }: TemplateBistroProps) {
+  const config = completerBistro(configProp);
+  const vid = Number(vendeurId || 0);
+  const cf = config.couleurFond;
+  const cn = config.couleurNav;
+  const ca = config.couleurAccent;
+  const txt = encre(cf);
+  const surCa = encre(ca);
+  const surCn = encre(cn);
+  const bloc = txt === '#ffffff' ? '#111111' : '#ffffff'; // fond des blocs
+  const doux = voile(txt, 'a6');
+  const pale = voile(txt, '80');
 
-  const [page, setPage] = useState('accueil');
-  const handlePage = (p: string) => { setPage(p); if (!isPreview) window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const [vue, setVue] = useState<Vue>('accueil');
+  const [menuOuvert, setMenuOuvert] = useState(false);
+  const [categorie, setCategorie] = useState('tous');
+  const { racine, largeur } = useLargeur();
+  const isMobile = largeur < 900;
+  const petit = largeur < 600;
+  const cacherBadge = useCacherBadge(vid);
+  useScrollReveal(racine);
 
-  const sectionsActives = [...config.sections].filter(s => s.actif).sort((a, b) => a.ordre - b.ordre);
+  const aller = (v: Vue) => {
+    setMenuOuvert(false); setVue(v);
+    if (isPreview) racine.current?.scrollIntoView({ block: 'start' });
+    else window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const defilerVers = (id: string) => setTimeout(() => racine.current?.querySelector(`#${id}`)?.scrollIntoView({ behavior: 'smooth' }), 60);
 
-  const renderSection = (id: string) => {
-    switch (id) {
-      case 'hero':        return <SectionHero        config={config} setPage={handlePage} />;
-      case 'galerie':     return <SectionGalerie     config={config} setPage={handlePage} />;
-      case 'apropos':     return <SectionAPropos     config={config} />;
-      case 'special':     return <SectionSpecial     config={config} />;
-      case 'menu':        return <SectionMenu        config={config} />;
-      case 'pourquoi':    return <SectionPourquoi    config={config} />;
-      case 'reservation': return <SectionReservation config={config} />;
-      case 'contact':     return <SectionContact     config={config} />;
-      default:            return null;
-    }
+  const avecResa = !!reservationActive && !!siteId;
+  const avecAbo = !!abonnementActif && !!siteId;
+
+  const liens: { nom: string; ici: boolean; clic: () => void }[] = [
+    { nom: 'ACCUEIL', ici: vue === 'accueil', clic: () => aller('accueil') },
+    { nom: 'À PROPOS', ici: vue === 'apropos', clic: () => aller('apropos') },
+    { nom: 'MENU', ici: vue === 'menu', clic: () => aller('menu') },
+    { nom: 'RÉSERVATION', ici: vue === 'reservation', clic: () => aller('reservation') },
+    { nom: 'CONTACT', ici: vue === 'contact', clic: () => aller('contact') },
+    ...(avecAbo ? [{ nom: 'ABONNEMENTS', ici: false, clic: () => { aller('reservation'); defilerVers('vbi-abonnements'); } }] : []),
+  ];
+  const avecMenu = largeur < (avecAbo ? 1100 : 960);
+
+  const marge: React.CSSProperties = { padding: isMobile ? '60px 20px' : '100px 60px' };
+  const dedans: React.CSSProperties = { maxWidth: 1400, margin: '0 auto' };
+  const colonnes = (n: number): React.CSSProperties => ({ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : `repeat(${n}, minmax(0, 1fr))` });
+  const taille = (min: number, part: number, max: number) => Math.round(Math.max(min, Math.min(max, largeur * part)));
+  const surtitre: React.CSSProperties = { fontFamily: GROTESK, fontSize: 12, fontWeight: 600, color: ca, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 20 };
+  const titre: React.CSSProperties = { fontFamily: GROTESK, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '-0.01em', lineHeight: 1.2, color: txt, whiteSpace: 'pre-line' };
+  const corps = (t: number, couleur = doux): React.CSSProperties => ({ fontFamily: INTER, fontSize: t, color: couleur, lineHeight: 1.9 });
+  const etiquette: React.CSSProperties = { fontFamily: GROTESK, fontSize: 13, fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: 12 };
+  const btn = (libelle: string, clic: () => void, contour = false, couleur = txt) => (
+    <button type="button" className={`vbi-btn${contour ? ' vbi-contour' : ''}`} onClick={clic}
+      style={{ background: contour ? 'transparent' : ca, color: contour ? couleur : surCa, border: contour ? `1.5px solid ${couleur}` : `1.5px solid ${ca}`, padding: '13px 32px', fontFamily: GROTESK, fontSize: 13, fontWeight: 700, letterSpacing: '0.1em', cursor: 'pointer' }}>
+      {libelle}
+    </button>
+  );
+  const themeAddon = { primary: ca, bg: cf, cardBg: bloc, border: voile(txt, '26'), text: txt, textDim: doux, fontTitre: GROTESK, fontTexte: INTER };
+
+  // ── Hero ──
+  // le titre géant ne doit jamais couper un mot : la taille suit le mot le plus long
+  const motLong = Math.max(1, ...config.sloganHero.split(/\s+/).map(m => m.length));
+  const placeTitre = isMobile ? largeur - 40 : (Math.min(largeur, 1400) - 180) * 0.65;
+  const tailleHero = Math.max(28, Math.min(taille(64, 0.12, 160), Math.floor(placeTitre / (motLong * 0.76))));
+  const hero = (
+    <section style={{ background: '#0d0d0d', color: '#fff', minHeight: isPreview ? 620 : 'calc(100vh - 65px)', position: 'relative', display: 'flex', flexDirection: 'column', justifyContent: 'center', overflow: 'hidden' }}>
+      <div style={{ position: 'absolute', inset: 0, backgroundImage: fondImage(config.photoHero), backgroundSize: 'cover', backgroundPosition: 'center', filter: 'brightness(0.22)' }} />
+      <div style={{ ...dedans, ...colonnes(2), ...(isMobile ? {} : { gridTemplateColumns: 'minmax(min-content, 1fr) minmax(0, 1fr)' }), position: 'relative', width: '100%', padding: isMobile ? '60px 20px' : '80px 60px', alignItems: 'center', gap: isMobile ? 24 : 60 }}>
+        <h1 className="vbi-fu" style={{ fontFamily: GROTESK, fontSize: tailleHero, fontWeight: 700, lineHeight: 0.9, letterSpacing: '-0.02em', whiteSpace: 'pre-line' }}>{config.sloganHero}</h1>
+        <div>
+          <p className="vbi-fu2" style={{ ...surtitre, letterSpacing: '0.25em', marginBottom: 28 }}>{config.sloganSub}</p>
+          <p className="vbi-fu3" style={{ ...corps(15, 'rgba(255,255,255,0.7)'), marginBottom: 40, maxWidth: 420 }}>{config.descriptionCourte}</p>
+          <div className="vbi-fu3" style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+            {btn(config.boutonMenuTexte, () => aller('menu'))}
+            {btn(config.boutonTableTexte, () => aller('reservation'), true, '#ffffff')}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+
+  // ── Galerie ──
+  const photos = config.photosGalerie.filter(u => u.trim());
+  const grande = photos[3] || photos[0];
+  const galerie = (
+    <section>
+      {photos.length > 0 && (
+        <div style={colonnes(3)}>
+          {photos.slice(0, 3).map((u, i) => <div key={i} className="vbi-zoom" style={{ height: isMobile ? 260 : 340 }}><Photo src={u} /></div>)}
+        </div>
+      )}
+      <div style={colonnes(grande ? 2 : 1)}>
+        {grande && <div className="vbi-zoom" style={{ height: isMobile ? 280 : 400 }}><Photo src={grande} /></div>}
+        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'flex-start', padding: isMobile ? '48px 20px' : '60px 80px', background: bloc }}>
+          <p style={surtitre}>{config.galerieSurtitre} {config.nomBistro}</p>
+          <h2 style={{ ...titre, fontSize: taille(22, 0.025, 32), marginBottom: 20 }}>{config.titreAPropos}</h2>
+          {btn(config.boutonAProposTexte, () => aller('apropos'))}
+        </div>
+      </div>
+    </section>
+  );
+
+  // ── À propos ──
+  const apropos = (
+    <section style={{ ...marge, overflow: 'hidden' }}>
+      <div style={{ ...dedans, ...colonnes(2), gap: isMobile ? 56 : 80, alignItems: 'center' }}>
+        <div className="vbi-rev vbi-g" style={{ position: 'relative', marginRight: isMobile ? 16 : 0 }}>
+          <div className="vbi-zoom" style={{ aspectRatio: '3 / 4', background: bloc }}><Photo src={config.photoAPropos1} /></div>
+          <div style={{ position: 'absolute', bottom: -24, right: isMobile ? -16 : -24, width: '45%', aspectRatio: '1 / 1', overflow: 'hidden', border: `4px solid ${cf}` }}><Photo src={config.photoAPropos2} /></div>
+        </div>
+        <div className="vbi-rev vbi-d" style={{ paddingRight: isMobile ? 0 : 20 }}>
+          <p style={surtitre}>{config.histoireSurtitre}</p>
+          <h2 style={{ ...titre, fontSize: taille(28, 0.03, 44), lineHeight: 1.15, marginBottom: 28 }}>{config.titreAPropos}</h2>
+          <p style={{ ...corps(15), marginBottom: 36 }}>{config.descAPropos}</p>
+          {btn(config.boutonSavoirTexte, () => (vue === 'apropos' ? defilerVers('vbi-pourquoi') : aller('apropos')))}
+        </div>
+      </div>
+    </section>
+  );
+
+  // ── Spécialité ──
+  const special = (
+    <section style={{ background: bloc }}>
+      <div className="vbi-rev" style={{ ...colonnes(3), minHeight: isMobile ? 0 : 560 }}>
+        <div className="vbi-zoom" style={{ height: isMobile ? 300 : undefined }}><Photo src={config.photoSpecial1} /></div>
+        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', textAlign: 'center', padding: isMobile ? '48px 20px' : '60px 48px' }}>
+          <p style={surtitre}>{config.specialSurtitre}</p>
+          <h2 style={{ ...titre, fontSize: taille(18, 0.02, 26), lineHeight: 1.3, marginBottom: 20 }}>{config.titreSpecial}</h2>
+          <p style={{ ...corps(14), marginBottom: 32 }}>{config.descSpecial}</p>
+          {btn(config.boutonAProposTexte, () => aller('apropos'), true)}
+        </div>
+        <div className="vbi-zoom" style={{ height: isMobile ? 300 : undefined }}><Photo src={config.photoSpecial2} /></div>
+      </div>
+    </section>
+  );
+
+  // ── Menu ──
+  const items = config.items;
+  const categories = Array.from(new Set(items.map(i => i.categorie).filter(Boolean)));
+  const cat = categories.includes(categorie) ? categorie : 'tous';
+  const menu = items.length > 0 && (
+    <section style={marge}>
+      <div className="vbi-rev" style={dedans}>
+        <div style={{ marginBottom: 56 }}>
+          <p style={{ ...surtitre, marginBottom: 12 }}>{config.menuSurtitre}</p>
+          <h2 style={{ ...titre, fontSize: taille(48, 0.08, 108), lineHeight: 0.9, letterSpacing: '-0.02em' }}>{config.menuTitre}</h2>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', marginBottom: 48, borderBottom: `1px solid ${voile(txt, '1a')}` }}>
+          {['tous', ...categories].map(c => (
+            <button key={c} type="button" aria-pressed={cat === c} onClick={() => setCategorie(c)} style={{ padding: petit ? '11px 14px' : '14px 24px', border: 'none', borderBottom: `2px solid ${cat === c ? ca : 'transparent'}`, cursor: 'pointer', fontFamily: GROTESK, fontSize: 12, fontWeight: 600, letterSpacing: '0.1em', background: cat === c ? ca : 'transparent', color: cat === c ? surCa : pale }}>
+              {c === 'tous' ? 'TOUT LE MENU' : CATEGORIES_BISTRO[c] || c.toUpperCase()}
+            </button>
+          ))}
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(280px, 100%), 1fr))', gap: 2 }}>
+          {items.filter(i => cat === 'tous' || i.categorie === cat).map((item, i) => (
+            <div key={i} className="vbi-carte" style={{ background: bloc, overflow: 'hidden' }}>
+              {item.photo && <div className="vbi-zoom" style={{ height: 240 }}><Photo src={item.photo} alt={item.nom} /></div>}
+              <div style={{ padding: '20px 24px' }}>
+                <h3 style={{ ...titre, fontSize: 16, letterSpacing: '0.05em', marginBottom: 6 }}>{item.nom}</h3>
+                <p style={{ fontSize: 13, color: pale, lineHeight: 1.5, marginBottom: 12 }}>{item.description}</p>
+                <p style={{ fontFamily: GROTESK, fontSize: 18, fontWeight: 700, color: ca }}>{item.prix}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+
+  // ── Pourquoi nous ──
+  const pourquoi = config.caracteristiques.length > 0 && (
+    <section id="vbi-pourquoi" style={{ background: bloc, ...marge }}>
+      <div className="vbi-rev" style={{ ...dedans, ...colonnes(2), gap: isMobile ? 32 : 80, alignItems: 'center' }}>
+        <div>
+          <h2 style={{ ...titre, fontSize: taille(28, 0.035, 48), lineHeight: 1.1, marginBottom: 48 }}>{config.pourquoiTitre}</h2>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 32 }}>
+            {config.caracteristiques.map((c, i) => (
+              <div key={i} style={{ display: 'flex', gap: 20, alignItems: 'flex-start' }}>
+                <div aria-hidden="true" style={{ width: 52, height: 52, border: `1px solid ${voile(ca, '40')}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, flexShrink: 0 }}>{c.icone}</div>
+                <p style={{ ...corps(14), lineHeight: 1.8, paddingTop: 4, minWidth: 0 }}>{c.texte}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="vbi-zoom" style={{ aspectRatio: '4 / 5' }}><Photo src={config.photoSpecial2} /></div>
+      </div>
+    </section>
+  );
+
+  // ── Formulaires ──
+  const formulaire = (table: boolean) => {
+    const champs: ChampFormulaire[] = table ? [
+      { id: 'taille', type: 'select', label: 'Taille du groupe', options: INVITES, defaut: '2 invités', largeurPleine: true },
+      { id: 'date', type: 'date', label: 'Date', requis: true },
+      { id: 'heure', type: 'select', label: 'Heure', options: HEURES, defaut: HEURES[0] },
+      { id: 'nom', type: 'text', label: 'Nom', requis: true, placeholder: 'Votre nom', largeurPleine: true },
+      { id: 'email', type: 'email', label: 'Courriel', requis: true, placeholder: 'votre@email.ca' },
+      { id: 'telephone', type: 'tel', label: 'Téléphone' },
+    ] : [
+      { id: 'prenom', type: 'text', label: 'Prénom', requis: true, placeholder: 'Prénom' },
+      { id: 'nom', type: 'text', label: 'Nom', requis: true, placeholder: 'Nom' },
+      { id: 'email', type: 'email', label: 'Courriel', requis: true, placeholder: 'Email', largeurPleine: true },
+      { id: 'telephone', type: 'tel', label: 'Téléphone', placeholder: 'Téléphone', largeurPleine: true },
+      { id: 'message', type: 'textarea', label: 'Message', requis: true, placeholder: 'Votre message...', largeurPleine: true },
+    ];
+    return (
+      <AddonContactVitrine
+        key={table ? 'table' : 'contact'}
+        isMobile={petit}
+        theme={{ primary: ca, primaryText: surCa, bg: bloc, secondary: bloc, text: txt, textDim: doux, border: voile(txt, '33'), fontTitre: GROTESK, fontTexte: INTER }}
+        data={{
+          titre: table ? config.reservationTitre : config.formulaireTitre,
+          sousTitre: table ? config.reservationTexte : undefined,
+          champs,
+          boutonTexte: table ? config.reservationBouton : config.formulaireBouton,
+          messageSuccesTitre: table ? 'DEMANDE ENVOYÉE' : 'MESSAGE ENVOYÉ',
+          messageSuccesTexte: table ? 'Votre table n’est pas encore confirmée : nous vous contacterons.' : config.reponseTexte,
+          endpoint: '/api/vitrines-contact',
+          vendeurId: vid,
+          templateId: 'vitrine-bistro',
+          composerMessage: table ? f => ({
+            sujet: 'Demande de réservation de table',
+            message: `Demande de table : ${f.taille || '2 invités'}, le ${f.date} à ${f.heure || HEURES[0]}.`,
+          }) : undefined,
+        }}
+      />
+    );
   };
 
-  return (
-    <div style={{ background: config.couleurFond, margin: 0, padding: 0 }}>
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap'); *{box-sizing:border-box;margin:0;padding:0;}`}</style>
-      <Nav config={config} page={page} setPage={handlePage} />
-      <div style={{ paddingTop: 64 }}>
-        {page === 'accueil' && (
-          <>{sectionsActives.map(s => <div key={s.id}>{renderSection(s.id)}</div>)}<Footer config={config} setPage={handlePage} /></>
-        )}
-        {page === 'apropos-page' && (<><SectionAPropos config={config} /><SectionPourquoi config={config} /><Footer config={config} setPage={handlePage} /></>)}
-        {page === 'menu-page' && (<><SectionMenu config={config} /><Footer config={config} setPage={handlePage} /></>)}
-        {page === 'reservation-page' && (<><SectionReservation config={config} /><Footer config={config} setPage={handlePage} /></>)}
-        {page === 'contact-page' && (<><SectionContact config={config} /><Footer config={config} setPage={handlePage} /></>)}
+  // ── Réservation ──
+  const reservation = (
+    <section>
+      <div style={{ ...colonnes(2), minHeight: isMobile ? 0 : 600 }}>
+        <div style={{ position: 'relative', minHeight: isMobile ? 260 : 0 }}><Photo src={config.photoReservation} style={{ position: 'absolute', inset: 0, filter: 'brightness(0.7)' }} /></div>
+        <div style={{ background: bloc, display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: isMobile ? '40px 6px' : '60px 48px' }}>
+          <p style={{ ...surtitre, marginBottom: 12, padding: '0 14px', textAlign: avecResa ? 'center' : 'left' }}>{config.reservationSurtitre}</p>
+          {avecResa ? (
+            <div style={{ textAlign: 'center', padding: '16px 14px 0' }}>
+              <h2 style={{ ...titre, fontSize: taille(24, 0.025, 36), marginBottom: 12 }}>{config.reservationTitre}</h2>
+              <p style={{ ...corps(13, pale), letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 32 }}>{config.reservationTexte}</p>
+              {btn(config.reservationBouton, () => defilerVers('vbi-reserver'))}
+            </div>
+          ) : formulaire(true)}
+        </div>
       </div>
+      <AddonsReservationVitrine siteId={siteId} reservationActive={reservationActive} abonnementActif={abonnementActif}
+        idReservation="vbi-reserver" idAbonnement="vbi-abonnements" theme={themeAddon}
+        choix={{ label: 'Taille du groupe', options: INVITES }} />
+    </section>
+  );
+
+  // ── Contact ──
+  const adresseCarte = [config.adresse, config.ville].filter(x => x.trim()).join(', ');
+  const carte = config.carteActive && config.adresse.trim() ? `https://maps.google.com/maps?q=${encodeURIComponent(adresseCarte)}&t=&z=15&ie=UTF8&iwloc=&output=embed` : '';
+  const contact = (
+    <section style={marge}>
+      <div style={dedans}>
+        <div style={{ marginBottom: 64 }}>
+          <p style={{ ...surtitre, marginBottom: 12 }}>{config.contactSurtitre}</p>
+          <h2 style={{ ...titre, fontSize: taille(34, 0.06, 80), lineHeight: 0.95, letterSpacing: '-0.02em' }}>{config.contactTitre}</h2>
+        </div>
+        <div style={{ ...colonnes(2), gap: isMobile ? 32 : 80 }}>
+          <div style={{ overflowWrap: 'anywhere' }}>
+            {config.horaires.length > 0 && (
+              <div style={{ marginBottom: 40 }}>
+                <h3 style={etiquette}>Heures d’ouverture</h3>
+                {config.horaires.map((h, i) => <p key={i} style={{ fontSize: 14, color: doux, marginBottom: 8 }}>{h}</p>)}
+              </div>
+            )}
+            <div style={{ marginBottom: 40 }}>
+              <h3 style={etiquette}>Contact</h3>
+              {config.telephone && <p style={{ marginBottom: 6 }}><a href={`tel:${config.telephone.replace(/[^0-9+]/g, '')}`} style={{ fontSize: 14, color: doux, textDecoration: 'none' }}>{config.telephone}</a></p>}
+              {config.email && <p><a href={`mailto:${config.email}`} style={{ fontSize: 14, color: ca, textDecoration: 'none' }}>{config.email}</a></p>}
+            </div>
+            <div style={{ marginBottom: 40 }}>
+              <h3 style={etiquette}>Localisation</h3>
+              <p style={{ fontSize: 14, color: doux, letterSpacing: '0.04em', textTransform: 'uppercase', lineHeight: 1.8 }}>{config.adresse}<br />{config.ville}</p>
+            </div>
+            {carte && (
+              <div style={{ height: 280 }}>
+                <iframe src={carte} width="100%" height="100%" style={{ border: 0, display: 'block', filter: txt === '#ffffff' ? 'grayscale(1) invert(0.85)' : 'grayscale(1)' }} loading="lazy" referrerPolicy="no-referrer-when-downgrade" title="Localisation" />
+              </div>
+            )}
+          </div>
+          <div style={{ minWidth: 0 }}>{formulaire(false)}</div>
+        </div>
+      </div>
+    </section>
+  );
+
+  const sections: Record<string, React.ReactNode> = { hero, galerie, apropos, special, menu, pourquoi, reservation, contact };
+
+  // ── Pied de page ──
+  const colonne = (nom: string) => <p style={{ fontFamily: GROTESK, fontSize: 11, fontWeight: 700, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 16, opacity: 0.6 }}>{nom}</p>;
+  const reseaux = ([['facebook', '📘', 'Facebook'], ['twitter', '🐦', 'Twitter'], ['youtube', '📺', 'YouTube'], ['instagram', '📸', 'Instagram']] as const)
+    .map(([cle, icone, nom]) => ({ cle, icone, nom, valeur: (config.reseaux?.[cle] || '').trim() }))
+    .filter(x => x.valeur === '#' || lienWeb(x.valeur));
+  const carreReseau: React.CSSProperties = { width: 36, height: 36, background: voile(surCa, '26'), display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, textDecoration: 'none' };
+  const pied = (
+    <footer style={{ background: ca, color: surCa, padding: isMobile ? '44px 20px 28px' : '48px 60px', overflowWrap: 'anywhere' }}>
+      <div style={{ ...dedans, display: 'grid', gridTemplateColumns: `repeat(${petit ? 1 : isMobile ? 2 : 4}, minmax(0, 1fr))`, gap: petit ? 32 : 48, marginBottom: 40 }}>
+        <div>
+          <p style={{ fontFamily: GROTESK, fontSize: 16, fontWeight: 700, letterSpacing: '0.15em', marginBottom: 12 }}>{config.nomBistro.toUpperCase()}</p>
+          <div style={{ display: 'flex', gap: 12, marginTop: 16, flexWrap: 'wrap' }}>
+            {reseaux.map(x => (x.valeur === '#'
+              ? <span key={x.cle} role="img" aria-label={x.nom} style={carreReseau}>{x.icone}</span>
+              : <a key={x.cle} href={lienWeb(x.valeur)} aria-label={x.nom} target="_blank" rel="noopener noreferrer" style={carreReseau}>{x.icone}</a>))}
+          </div>
+        </div>
+        <div>
+          {colonne('Navigation')}
+          {liens.map(l => <button key={l.nom} type="button" onClick={l.clic} style={{ display: 'block', background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', fontFamily: INTER, fontSize: 13, marginBottom: 8, opacity: 0.8 }}>{l.nom.charAt(0) + l.nom.slice(1).toLowerCase()}</button>)}
+        </div>
+        <div>
+          {colonne('Adresse')}
+          <p style={{ fontSize: 13, lineHeight: 1.8, opacity: 0.8 }}>{config.adresse}<br />{config.ville}</p>
+        </div>
+        <div><p style={{ fontSize: 13, lineHeight: 1.8, opacity: 0.8 }}>{config.descFooter}</p></div>
+      </div>
+      <div style={{ borderTop: `1px solid ${voile(surCa, '26')}`, paddingTop: 20, textAlign: 'center', fontFamily: GROTESK, fontSize: 12, letterSpacing: '0.08em', opacity: 0.7 }}>
+        <p>© {new Date().getFullYear()} {config.nomBistro.toUpperCase()} — TOUS DROITS RÉSERVÉS</p>
+        {!cacherBadge && <p style={{ marginTop: 8 }}>Propulsé par <strong>e-Vend Studio</strong></p>}
+      </div>
+    </footer>
+  );
+
+  return (
+    <div ref={racine} className="vbi" style={{ position: 'relative', background: cf, color: txt, fontFamily: INTER, overflowX: 'clip', overflowWrap: 'break-word' }}>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" />
+      {/* :where() = priorité nulle, pour ne pas écraser le style des add-ons */}
+      <style>{`
+        :where(.vbi) *, :where(.vbi) { box-sizing: border-box; margin: 0; padding: 0; }
+        :where(.vbi) img { display: block; max-width: 100%; }
+        .vbi [id^="vbi-"] { scroll-margin-top: 66px; }
+        .vbi-rev { opacity: 0; transform: translateY(32px); transition: opacity .7s ease, transform .7s ease; }
+        .vbi-rev.vbi-g { transform: translateX(-36px); } .vbi-rev.vbi-d { transform: translateX(36px); }
+        .vbi-rev.vbi-vu { opacity: 1; transform: none; }
+        @keyframes vbi-monte { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+        .vbi-fu { animation: vbi-monte .9s cubic-bezier(.22,1,.36,1) both; }
+        .vbi-fu2 { animation: vbi-monte .9s .15s cubic-bezier(.22,1,.36,1) both; }
+        .vbi-fu3 { animation: vbi-monte .9s .28s cubic-bezier(.22,1,.36,1) both; }
+        .vbi-zoom { overflow: hidden; } .vbi-zoom img { transition: transform .6s ease; } .vbi-zoom:hover img { transform: scale(1.05); }
+        .vbi-carte { transition: transform .3s, box-shadow .3s; } .vbi-carte:hover { transform: translateY(-4px); box-shadow: 0 12px 32px rgba(0,0,0,0.4); }
+        .vbi-btn { transition: filter .2s, transform .2s; } .vbi-btn:hover { filter: brightness(.88); transform: translateY(-1px); }
+        .vbi-btn.vbi-contour:hover { background: #ffffff !important; color: #0d0d0d !important; filter: none; }
+        .vbi-lien:hover { opacity: 1 !important; }
+        .vbi select option { background: #ffffff; color: #111111; }
+        ${txt === '#ffffff' ? '.vbi input[type=date] { color-scheme: dark; }' : ''}
+        @media (prefers-reduced-motion: reduce) { .vbi-rev { opacity: 1; transform: none; transition: none; } .vbi-fu, .vbi-fu2, .vbi-fu3 { animation: none; } }
+      `}</style>
+
+      {/* ── NAVBAR ── */}
+      <nav style={{ position: 'sticky', top: 0, zIndex: 100, background: cn, color: surCn, borderBottom: `1px solid ${voile(surCn, '0f')}`, padding: avecMenu ? '0 14px' : '0 40px' }}>
+        <div style={{ maxWidth: 1400, margin: '0 auto', height: 64, display: 'flex', alignItems: 'stretch', justifyContent: 'space-between', gap: 20 }}>
+          <button type="button" aria-label="Accueil" onClick={() => aller('accueil')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', fontFamily: GROTESK, fontSize: 16, fontWeight: 700, letterSpacing: '0.15em', textAlign: 'left', lineHeight: 1.2, minWidth: 0 }}>
+            {config.nomBistro.toUpperCase()}
+          </button>
+          {avecMenu ? (
+            <button type="button" aria-label="Ouvrir le menu" aria-expanded={menuOuvert} onClick={() => setMenuOuvert(true)} style={{ background: 'none', border: 'none', fontSize: 24, cursor: 'pointer', color: 'inherit', width: 44, alignSelf: 'center', height: 44, flexShrink: 0 }}>☰</button>
+          ) : (
+            <div style={{ display: 'flex', alignItems: 'stretch', borderLeft: `1px solid ${voile(surCn, '14')}`, borderRight: `1px solid ${voile(surCn, '14')}` }}>
+              {liens.map(l => <button key={l.nom} type="button" className="vbi-lien" onClick={l.clic} style={{ border: 'none', borderLeft: `1px solid ${voile(surCn, '14')}`, background: l.ici ? ca : 'transparent', color: l.ici ? surCa : 'inherit', opacity: l.ici ? 1 : 0.75, padding: '0 20px', cursor: 'pointer', fontFamily: GROTESK, fontSize: 12, fontWeight: 600, letterSpacing: '0.12em', whiteSpace: 'nowrap' }}>{l.nom}</button>)}
+            </div>
+          )}
+          {!avecMenu && <div />}
+        </div>
+      </nav>
+
+      {avecMenu && menuOuvert && (
+        <>
+          <div onClick={() => setMenuOuvert(false)} style={{ position: isPreview ? 'absolute' : 'fixed', inset: 0, background: 'rgba(0,0,0,.6)', zIndex: 200 }} />
+          <div role="dialog" aria-modal="true" aria-label="Menu" style={{ position: isPreview ? 'absolute' : 'fixed', top: 0, right: 0, bottom: isPreview ? undefined : 0, minHeight: isPreview ? 520 : undefined, width: 'min(290px, 85%)', background: cn, color: surCn, padding: '70px 24px 32px', display: 'flex', flexDirection: 'column', zIndex: 201, overflowY: 'auto' }}>
+            <button type="button" aria-label="Fermer le menu" onClick={() => setMenuOuvert(false)} style={{ position: 'absolute', top: 12, right: 12, width: 44, height: 44, background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: 'inherit' }}>✕</button>
+            {liens.map(l => (
+              <button key={l.nom} type="button" onClick={l.clic} style={{ background: 'none', border: 'none', borderBottom: `1px solid ${voile(surCn, '1a')}`, textAlign: 'left', padding: '15px 0', fontFamily: GROTESK, fontSize: 14, fontWeight: 600, letterSpacing: '0.12em', color: l.ici ? ca : 'inherit', cursor: 'pointer' }}>{l.nom}</button>
+            ))}
+            <div style={{ marginTop: 22, display: 'grid' }}>{btn(config.boutonTableTexte, () => aller('reservation'))}</div>
+          </div>
+        </>
+      )}
+
+      {/* ── CONTENU ── */}
+      {vue === 'accueil' && [...config.sections].filter(s => s.actif).sort((a, b) => a.ordre - b.ordre).map(s => <div key={s.id}>{sections[s.id]}</div>)}
+      {vue === 'apropos' && <>{apropos}{pourquoi}</>}
+      {vue === 'menu' && menu}
+      {vue === 'reservation' && reservation}
+      {vue === 'contact' && contact}
+
+      {pubActive && !!vid && (
+        <AddonPubSponsor theme={themeAddon}
+          data={{ siteId: vid, gestionnaireId: vid, pubActive, categorieSite: 'general', titreLabel: 'Nos partenaires' }} />
+      )}
+      {!!vid && (
+        <div style={{ padding: isMobile ? '0 20px' : '0 60px' }}>
+          <div style={dedans}>
+            <BoutiqueInfolettre gestionnaireId={vid} couleur={ca}
+              theme={{ titre: txt, doux, bord: voile(txt, '1a'), champFond: '#ffffff', champBord: voile(ca, '88'), champTexte: '#111111', boutonTexte: surCa }} />
+          </div>
+        </div>
+      )}
+      {pied}
     </div>
   );
 }

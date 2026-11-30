@@ -89,7 +89,7 @@ import TemplateSalon, { lireConfigSalon } from '../templates/TemplateSalon';
 import TemplatePaysager, { lireConfigPaysager } from '../templates/TemplatePaysager';
 import TemplateAvocat, { lireConfigAvocat } from '../templates/TemplateAvocat';
 import TemplateResto, { lireConfigResto } from '../templates/TemplateResto';
-import TemplateBistro                 from '../templates/TemplateBistro';
+import TemplateBistro, { lireConfigBistro } from '../templates/TemplateBistro';
 import TemplatePiano                  from '../templates/TemplatePiano';
 import TemplateLangues                from '../templates/TemplateLangues';
 import TemplateFormationWeb           from '../templates/TemplateFormationWeb';
@@ -2140,7 +2140,7 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
     if (templateId === 'vitrine-paysager')         return <TemplatePaysager config={lireConfigPaysager(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-avocat')           return <TemplateAvocat config={lireConfigAvocat(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-resto')            return <TemplateResto config={lireConfigResto(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
-    if (templateId === 'vitrine-bistro')           return <TemplateBistro config={config} />;
+    if (templateId === 'vitrine-bistro')           return <TemplateBistro config={lireConfigBistro(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'cours-piano')              return <TemplatePiano config={config} />;
     if (templateId === 'cours-langues')            return <TemplateLangues config={config} />;
     if (templateId === 'cours-web')                return <TemplateFormationWeb config={config} />;

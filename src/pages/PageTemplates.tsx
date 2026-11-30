@@ -676,8 +676,8 @@ export const TEMPLATES: Template[] = [
     id: 'vitrine-bistro',
     nom: 'Bistro & Café',
     groupe: 'resto',
-    description: 'Fond noir & brun doré. Galerie plein format, menu filtrable par catégorie, réservation, carte Google Maps, sections réordonnables.',
-    fonctionnalites: ['Galerie plein format', 'Menu filtrable par catégorie', 'Réservation intégrée', 'Carte Google Maps'],
+    description: 'Fond noir & brun doré. Galerie plein format, menu filtrable par catégorie, demande de table, carte Google Maps, sections réordonnables. Réservation en ligne avec l’add-on Réservation.',
+    fonctionnalites: ['Galerie plein format', 'Menu filtrable par catégorie', 'Réservation en ligne (add-on Réservation)', 'Carte Google Maps'],
     disponible: true, nouveau: true, couleur: '#8b6914',
   },
   {

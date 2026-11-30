@@ -21,7 +21,7 @@ import ConfigTemplateSalon              from './ConfigTemplateSalon';
 import ConfigTemplatePaysager           from './ConfigTemplatePaysager';
 import ConfigTemplateAvocat             from './ConfigTemplateAvocat';
 import ConfigTemplateResto              from './ConfigTemplateResto';
-import ConfigTemplateBistro             from '../studio/ConfigTemplateBistro';
+import ConfigTemplateBistro             from './ConfigTemplateBistro';
 import ConfigTemplatePiano              from '../studio/ConfigTemplatePiano';
 import ConfigTemplateLangues            from '../studio/ConfigTemplateLangues';
 import ConfigTemplateFormationWeb       from '../studio/ConfigTemplateFormationWeb';
