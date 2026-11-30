@@ -18,7 +18,7 @@ export interface AddonTheme {
 }
 
 // ─── CONTRAT DE CHAMPS ────────────────────────────────────────────────────────
-export type ChampType = 'text' | 'email' | 'tel' | 'select' | 'textarea';
+export type ChampType = 'text' | 'email' | 'tel' | 'select' | 'textarea' | 'checkbox'; // checkbox = consentement (le libellé est la phrase)
 
 export interface ChampFormulaire {
   id: string;
@@ -196,9 +196,14 @@ export default function AddonContactVitrine({ theme, data, isMobile = false }: P
             <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 14 }}>
               {data.champs.map(champ => (
                 <div key={champ.id} style={{ gridColumn: (champ.largeurPleine || isMobile) ? '1 / -1' : undefined }}>
-                  <label className="ea-label">{champ.label}{champ.requis ? ' *' : ''}</label>
+                  {champ.type !== 'checkbox' && <label className="ea-label">{champ.label}{champ.requis ? ' *' : ''}</label>}
 
-                  {champ.type === 'textarea' ? (
+                  {champ.type === 'checkbox' ? (
+                    <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer', fontFamily: theme.fontTexte, fontSize: 13, color: textDim, lineHeight: 1.5 }}>
+                      <input type="checkbox" checked={form[champ.id] === 'Oui'} onChange={e => handleChange(champ.id, e.target.checked ? 'Oui' : '')} style={{ width: 18, height: 18, marginTop: 1, flexShrink: 0 }} />
+                      <span>{champ.label}{champ.requis ? ' *' : ''}</span>
+                    </label>
+                  ) : champ.type === 'textarea' ? (
                     <>
                       <textarea
                         className="ea-inp" rows={3}

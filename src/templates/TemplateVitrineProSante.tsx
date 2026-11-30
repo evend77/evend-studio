@@ -1,8 +1,15 @@
 // src/templates/TemplateVitrineProSante.tsx
 // e-Vend Studio — Template PREMIUM 25$ — Vitrine Pro Santé / Clinique
 // Médical, dentaire, optométrie — inspiré Maryland Wix — 100% original
+// Contenu enregistré dans config.proSante du site (les anciens réglages « à plat » sont encore lus).
+// Add-ons branchés ici : Contact (messagerie), Infolettre, Pub sponsor, Réservation, Abonnement, « Cacher Propulsé par ».
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
+import AddonContactVitrine from '../addons/contact/AddonContactVitrine';
+import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
+import AddonsReservationVitrine, { PropsReservationVitrine } from '../addons/vitrine/AddonsReservationVitrine';
+import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
+import { completer, lienReseau, texteSur, useCacherBadge, useLargeur, voile } from './communVitrine';
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
 
@@ -61,6 +68,7 @@ export interface ConfigVitrineProSante {
   heroDescription:     string;
   heroBouton:          string;
   heroPhoto:           string;   // grande photo d'équipe
+  badgeHero:           string;   // petite pastille sur la photo ; vide = rien
 
   // Stats
   phraseImpact:        string;
@@ -98,9 +106,7 @@ export interface ConfigVitrineProSante {
   heures:              string;
   photoClinik:         string;   // photo salle d'attente
   // Carte Google Maps
-  carteAdresseQuery:   string;   // ex: "123+Rue+Principale+Montreal+QC"
-  carteLatitude:       string;
-  carteLongitude:      string;
+  carteAdresseQuery:   string;   // adresse normale ; vide = l'adresse ci-dessus
 
   // Réseaux sociaux
   instagram:           string;
@@ -129,6 +135,7 @@ export const CONFIG_VITRINE_PRO_SANTE_DEFAUT: ConfigVitrineProSante = {
   heroAccent:          'professionnels',
   heroDescription:     'Des soins de santé centrés sur votre bien-être, votre confort et votre santé à long terme.',
   heroBouton:          'Prendre rendez-vous',
+  badgeHero:           '',
   heroPhoto:           'https://images.pexels.com/photos/5327585/pexels-photo-5327585.jpeg?auto=compress&cs=tinysrgb&w=1600',
 
   phraseImpact:        'Nous offrons des diagnostics précis, des traitements personnalisés et des soins bienveillants adaptés à chaque patient.',
@@ -167,11 +174,10 @@ export const CONFIG_VITRINE_PRO_SANTE_DEFAUT: ConfigVitrineProSante = {
   ],
 
   temoignagesTitre:    'Ce que disent nos patients',
+  // Exemples clairement identifiés : jamais de faux témoignages publiés comme s'ils étaient vrais
   temoignages: [
-    { nom: 'Daniel Harris',  role: 'Patient',  photo: 'https://images.pexels.com/photos/1222271/pexels-photo-1222271.jpeg?auto=compress&cs=tinysrgb&w=200', texte: '"Les médecins de MédikPlus étaient incroyablement attentifs et bienveillants. Ils ont tout expliqué clairement et m\'ont mis complètement à l\'aise tout au long de mon traitement."' },
-    { nom: 'Isabella Moore', role: 'Patiente', photo: 'https://images.pexels.com/photos/1239291/pexels-photo-1239291.jpeg?auto=compress&cs=tinysrgb&w=200', texte: '"Ce qui m\'a le plus impressionnée, c\'est la rapidité et la qualité des soins. Je ne me suis jamais sentie comme une simple patiente — ils valorisaient vraiment mon bien-être."' },
-    { nom: 'Richard Evans',  role: 'Patient',  photo: 'https://images.pexels.com/photos/2379005/pexels-photo-2379005.jpeg?auto=compress&cs=tinysrgb&w=200', texte: '"Mon expérience chez MédikPlus a été exceptionnelle. Des installations modernes et une équipe compatissante ont fait de chaque visite une expérience positive."' },
-    { nom: 'Ethan Collins',  role: 'Patient',  photo: 'https://images.pexels.com/photos/2182970/pexels-photo-2182970.jpeg?auto=compress&cs=tinysrgb&w=200', texte: '"L\'équipe m\'a traité avec des soins exceptionnels. Leur clarté, leur professionnalisme et leur compassion ont rendu une situation stressante supportable et sécurisante."' },
+    { nom: 'Exemple de témoignage', role: 'À remplacer', photo: '', texte: 'Texte d’exemple : remplacez-le par un vrai témoignage, ou retirez-le pour masquer la section.' },
+    { nom: 'Exemple de témoignage', role: 'À remplacer', photo: '', texte: 'Texte d’exemple : ce paragraphe n’est pas l’avis d’une vraie personne.' },
   ],
 
   faqTitre:            'Questions fréquentes',
@@ -191,17 +197,50 @@ export const CONFIG_VITRINE_PRO_SANTE_DEFAUT: ConfigVitrineProSante = {
   adresse:             '1234 boulevard de la Santé, Laval, QC H7T 2B4',
   heures:              'Lun–Ven : 9h00 – 19h00 · Sam : 9h00 – 14h00',
   photoClinik:         'https://images.pexels.com/photos/1350560/pexels-photo-1350560.jpeg?auto=compress&cs=tinysrgb&w=800',
-  carteAdresseQuery:   '1234+boulevard+de+la+Sante+Laval+QC',
-  carteLatitude:       '45.5717',
-  carteLongitude:      '-73.6928',
+  carteAdresseQuery:   '',
 
-  instagram:           'medikplus',
-  facebook:            'medikplus',
-  youtube:             'medikplus',
+  instagram:           '',
+  facebook:            '',
+  youtube:             '',
 
   slogan:              'Des soins de qualité, une équipe en qui vous pouvez avoir confiance.',
-  copyright:           '© 2026 Clinique MédikPlus · Tous droits réservés',
+  copyright:           '© 2027 Clinique MédikPlus · Tous droits réservés',
 };
+
+// ─── LECTURE DES RÉGLAGES ─────────────────────────────────────────────────────
+
+const texte = (v: any) => (typeof v === 'string' ? v : '');
+const objets = (l: any[]) => l.filter(x => x && typeof x === 'object');
+// Anciens liens d'exemple qui pointaient vers de vrais comptes
+const reseau = (v: string) => (v.trim().toLowerCase() === 'medikplus' ? '' : v);
+
+export function completerProSante(c: any): ConfigVitrineProSante {
+  const r = completer(CONFIG_VITRINE_PRO_SANTE_DEFAUT, c);
+  return {
+    ...r,
+    stats:       objets(r.stats).map(s => ({ valeur: texte(s.valeur), label: texte(s.label) })),
+    services:    objets(r.services).map(s => ({ icone: texte(s.icone), titre: texte(s.titre), description: texte(s.description) })),
+    avantages:   objets(r.avantages).map(a => ({ icone: texte(a.icone), titre: texte(a.titre), description: texte(a.description), photo: texte(a.photo), bouton: texte(a.bouton) })),
+    equipe:      objets(r.equipe).map(m => ({ nom: texte(m.nom), specialite: texte(m.specialite), photo: texte(m.photo) })),
+    temoignages: objets(r.temoignages).map(t => ({ nom: texte(t.nom), role: texte(t.role), photo: texte(t.photo), texte: texte(t.texte) })),
+    faq:         objets(r.faq).map(f => ({ question: texte(f.question), reponse: texte(f.reponse) })),
+    instagram:   reseau(r.instagram),
+    facebook:    reseau(r.facebook),
+    youtube:     reseau(r.youtube),
+  };
+}
+
+// config.proSante, sinon les anciens réglages enregistrés directement à la racine
+export function lireConfigProSante(config: any) {
+  if (config?.proSante) return config.proSante;
+  return typeof config?.nomClinique === 'string' ? config : undefined;
+}
+
+// Adresse de la carte intégrée (les anciens « + » sont repris comme des espaces)
+export function adresseCarte(c: ConfigVitrineProSante) {
+  const q = (c.carteAdresseQuery.replace(/\+/g, ' ').trim() || c.adresse.trim());
+  return q ? `https://maps.google.com/maps?q=${encodeURIComponent(q)}&t=&z=15&ie=UTF8&iwloc=&output=embed` : '';
+}
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 
@@ -211,487 +250,414 @@ function getPolice(p: string) {
   return "'Inter', system-ui, sans-serif";
 }
 
-// ─── HOOK SCROLL REVEAL ──────────────────────────────────────────────────────
+const cacherSiCassee = (e: React.SyntheticEvent<HTMLImageElement>) => { e.currentTarget.style.visibility = 'hidden'; };
 
-function useScrollReveal() {
+// Apparition au défilement : repasse à chaque rendu pour les éléments ajoutés depuis la page config
+function useScrollReveal(racine: React.RefObject<HTMLDivElement | null>) {
   useEffect(() => {
+    const el = racine.current;
+    if (!el) return;
+    const caches = Array.from(el.querySelectorAll('.vps-rev:not(.vps-vu)'));
+    if (typeof IntersectionObserver === 'undefined') { caches.forEach(x => x.classList.add('vps-vu')); return; }
     const obs = new IntersectionObserver(
-      entries => entries.forEach(e => {
-        if (e.isIntersecting) {
-          (e.target as HTMLElement).style.opacity = '1';
-          (e.target as HTMLElement).style.transform = 'translateY(0)';
-        }
-      }),
-      { threshold: 0.1, rootMargin: '0px 0px -40px 0px' }
+      entrees => entrees.forEach(e => { if (e.isIntersecting) { e.target.classList.add('vps-vu'); obs.unobserve(e.target); } }),
+      { threshold: 0.08 }
     );
-    document.querySelectorAll('.rev').forEach(el => obs.observe(el));
+    caches.forEach(x => obs.observe(x));
     return () => obs.disconnect();
-  }, []);
+  });
 }
 
-// ─── COMPTEUR ANIMÉ ──────────────────────────────────────────────────────────
-
-function StatCard({ stat, cp }: { stat: StatSante; cp: string }) {
-  return (
-    <div style={{ flex: '1 1 160px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: 12, padding: '28px 20px', textAlign: 'center' }}>
-      <div style={{ fontSize: 'clamp(28px, 4vw, 42px)', fontWeight: 900, color: cp, lineHeight: 1, marginBottom: 8 }}>{stat.valeur}</div>
-      <div style={{ fontSize: 13, color: '#64748b' }}>{stat.label}</div>
-    </div>
-  );
-}
-
-// ─── CARTE GOOGLE MAPS ────────────────────────────────────────────────────────
-
-function CarteGoogle({ config, cp }: { config: ConfigVitrineProSante; cp: string }) {
-  // On utilise une iframe Google Maps embed sans API key (mode statique)
-  const src = `https://maps.google.com/maps?q=${config.carteAdresseQuery}&t=&z=15&ie=UTF8&iwloc=&output=embed`;
-  return (
-    <div style={{ flex: '1 1 45%', minHeight: 340, borderRadius: 12, overflow: 'hidden', border: `1px solid #e2e8f0` }}>
-      <iframe
-        src={src}
-        width="100%"
-        height="100%"
-        style={{ border: 0, minHeight: 340, display: 'block' }}
-        allowFullScreen
-        loading="lazy"
-        referrerPolicy="no-referrer-when-downgrade"
-        title="Carte de la clinique"
-      />
-    </div>
-  );
-}
-
-// ─── FORMULAIRE CONTACT ───────────────────────────────────────────────────────
-
-function FormulaireContact({ config, cp }: { config: ConfigVitrineProSante; cp: string }) {
-  const [nom, setNom]           = useState('');
-  const [email, setEmail]       = useState('');
-  const [telephone, setTel]     = useState('');
-  const [message, setMessage]   = useState('');
-  const [accord, setAccord]     = useState(false);
-  const [envoye, setEnvoye]     = useState(false);
-  const [envoi, setEnvoi]       = useState(false);
-  const [erreur, setErreur]     = useState('');
-
-  const envoyer = async () => {
-    if (!nom.trim() || !email.trim()) { setErreur('Veuillez remplir votre nom et courriel.'); return; }
-    if (!accord) { setErreur('Veuillez accepter les conditions.'); return; }
-    setEnvoi(true); setErreur('');
-    try {
-      await fetch('/api/studio/contact', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nom, email, telephone, message, destinataire: config.email, clinique: config.nomClinique }),
-      }).catch(() => {});
-      setEnvoye(true);
-    } catch {}
-    setEnvoi(false);
-  };
-
-  const inp: React.CSSProperties = { width: '100%', padding: '13px 16px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 14, outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box', background: '#fff', color: '#1a2332', transition: 'border-color 0.2s' };
-
-  if (envoye) return (
-    <div style={{ textAlign: 'center', padding: '48px 24px' }}>
-      <div style={{ fontSize: 56, marginBottom: 16 }}>✅</div>
-      <h3 style={{ fontSize: 22, fontWeight: 700, color: '#fff', marginBottom: 8 }}>Message envoyé !</h3>
-      <p style={{ color: 'rgba(255,255,255,0.75)', fontSize: 15 }}>Notre équipe vous répondra dans les plus brefs délais.</p>
-    </div>
-  );
-
-  return (
-    <div style={{ background: 'rgba(255,255,255,0.08)', backdropFilter: 'blur(8px)', borderRadius: 16, padding: '36px 32px', border: '1px solid rgba(255,255,255,0.15)' }}>
-      {erreur && <div style={{ background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 8, padding: '10px 14px', marginBottom: 16, color: '#fca5a5', fontSize: 13 }}>{erreur}</div>}
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div>
-          <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.8)', marginBottom: 6, letterSpacing: '0.04em' }}>Nom complet</label>
-          <input style={inp} value={nom} onChange={e => setNom(e.target.value)} placeholder="Votre prénom et nom" />
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-          <div>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.8)', marginBottom: 6 }}>Courriel</label>
-            <input style={inp} type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="votre@courriel.ca" />
-          </div>
-          <div>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.8)', marginBottom: 6 }}>Téléphone</label>
-            <input style={inp} value={telephone} onChange={e => setTel(e.target.value)} placeholder="(514) 555-0000" />
-          </div>
-        </div>
-        <div>
-          <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.8)', marginBottom: 6 }}>Message</label>
-          <textarea style={{ ...inp, minHeight: 120, resize: 'vertical' }} value={message} onChange={e => setMessage(e.target.value)} placeholder="Comment pouvons-nous vous aider ?" />
-        </div>
-        <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
-          <input type="checkbox" checked={accord} onChange={e => setAccord(e.target.checked)} style={{ width: 18, height: 18, marginTop: 1, flexShrink: 0 }} />
-          <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.7)', lineHeight: 1.5 }}>
-            J'accepte que mes informations soient utilisées pour traiter ma demande de contact.
-          </span>
-        </label>
-        <button onClick={envoyer} disabled={envoi}
-          style={{ background: '#fff', color: cp, border: 'none', borderRadius: 10, padding: '14px', fontWeight: 700, fontSize: 15, cursor: 'pointer', fontFamily: 'inherit', opacity: envoi ? 0.7 : 1, transition: 'all 0.2s' }}>
-          {envoi ? '⏳ Envoi...' : 'Nous contacter →'}
-        </button>
-      </div>
-    </div>
-  );
+// Met en couleur quelques mots d'un titre (début ou fin)
+function Titre2Tons({ valeur, mots, fin, couleur }: { valeur: string; mots: number; fin?: boolean; couleur: string }) {
+  const liste = valeur.trim().split(/\s+/);
+  const coupe = fin ? Math.max(0, liste.length - mots) : mots;
+  const debut = liste.slice(0, coupe).join(' ');
+  const suite = liste.slice(coupe).join(' ');
+  return fin
+    ? <>{debut} <span style={{ color: couleur }}>{suite}</span></>
+    : <><span style={{ color: couleur }}>{debut}</span> {suite}</>;
 }
 
 // ─── COMPOSANT PRINCIPAL ──────────────────────────────────────────────────────
 
-interface Props { config?: Partial<ConfigVitrineProSante>; siteId?: number; vendeurId?: number; }
+interface Props extends PropsReservationVitrine {
+  config?: any;
+  vendeurId?: number;
+  pubActive?: boolean;
+  isPreview?: boolean;
+}
 
-export default function TemplateVitrineProSante({ config: configProp }: Props) {
-  const config = { ...CONFIG_VITRINE_PRO_SANTE_DEFAUT, ...configProp };
+export default function TemplateVitrineProSante({ config: configProp, vendeurId, pubActive, isPreview, siteId, reservationActive, abonnementActif }: Props) {
+  const config = completerProSante(configProp);
   const cp  = config.couleurPrincipale;
   const cs  = config.couleurSecondaire;
   const cf  = config.couleurFond;
   const ct  = config.couleurTexte;
   const police = getPolice(config.police);
+  const gris = '#5b6b82';
 
-  const [isMobile, setIsMobile]     = useState(false);
   const [menuOuvert, setMenuOuvert] = useState(false);
   const [faqOuverte, setFaqOuverte] = useState<number | null>(0);
+  const { racine, largeur } = useLargeur();
+  const isMobile = largeur < 900;
+  const petit = largeur < 600;
+  const cacherBadge = useCacherBadge(vendeurId);
+  useScrollReveal(racine);
 
-  useScrollReveal();
+  const aller = (id: string) => { setMenuOuvert(false); racine.current?.querySelector(`#${id}`)?.scrollIntoView({ behavior: 'smooth' }); };
+  const rendezVous = () => aller(reservationActive && siteId ? 'vps-reserver' : 'vps-contact');
 
-  useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth < 900);
-    check(); window.addEventListener('resize', check);
-    return () => window.removeEventListener('resize', check);
-  }, []);
+  const temoignages = config.temoignages.filter(t => t.texte.trim());
+  const avecResa = !!reservationActive && !!siteId;
+  const avecAbo = !!abonnementActif && !!siteId;
+  const liens = [
+    { id: 'vps-services', nom: 'Services', actif: config.services.length > 0 },
+    { id: 'vps-equipe', nom: 'Notre équipe', actif: config.equipe.length > 0 },
+    { id: 'vps-faq', nom: 'FAQ', actif: config.faq.length > 0 },
+    { id: 'vps-abonnements', nom: 'Abonnements', actif: avecAbo },
+    { id: 'vps-contact', nom: 'Nous contacter', actif: true },
+  ].filter(l => l.actif);
 
-  const scrollTo = (id: string) => { document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }); setMenuOuvert(false); };
+  const reseaux = [
+    { label: 'IG', nom: 'Instagram', href: lienReseau(config.instagram, 'https://instagram.com/') },
+    { label: 'YT', nom: 'YouTube', href: lienReseau(config.youtube, 'https://youtube.com/@') },
+    { label: 'FB', nom: 'Facebook', href: lienReseau(config.facebook, 'https://facebook.com/') },
+  ].filter(s => s.href);
 
-  // Titre hero avec mot accentué en couleur
-  const renderTitreHero = (titre: string, accent: string) => {
-    if (!accent || !titre.includes(accent)) return <>{titre}</>;
-    const parts = titre.split(accent);
-    return <>{parts[0]}<span style={{ color: cp }}>{accent}</span>{parts[1]}</>;
-  };
+  const coordonnees = [
+    { icone: '✉️', label: 'Courriel', valeur: config.email, href: `mailto:${config.email}` },
+    { icone: '📞', label: 'Téléphone', valeur: config.telephone, href: `tel:${config.telephone.replace(/[^0-9+]/g, '')}` },
+    { icone: '📍', label: 'Adresse', valeur: config.adresse, href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(config.adresse)}` },
+    { icone: '🕐', label: 'Heures', valeur: config.heures, href: '' },
+  ].filter(c => c.valeur.trim());
+
+  const accent = config.heroAccent;
+  const posAccent = accent ? config.heroTitre1.indexOf(accent) : -1;
+  const carte = adresseCarte(config);
+
+  const taille = (min: number, part: number, max: number) => Math.round(Math.max(min, Math.min(max, largeur * part)));
+  const h2: React.CSSProperties = { fontSize: taille(24, 0.032, 40), fontWeight: 800, color: ct, textAlign: 'center', lineHeight: 1.25 };
+  const dedans: React.CSSProperties = { maxWidth: 1280, margin: '0 auto' };
+  const marge: React.CSSProperties = { padding: isMobile ? '48px 18px' : '72px 48px' };
+  const bouton: React.CSSProperties = { background: cp, color: texteSur(cp), border: 'none', borderRadius: 10, padding: '14px 28px', fontWeight: 700, fontSize: 15, cursor: 'pointer', fontFamily: police };
+  const grille = (min: number): React.CSSProperties => ({ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${min}px), 1fr))`, gap: 16 });
+  const themeAddon = { primary: cp, bg: '#ffffff', cardBg: '#ffffff', border: '#e2e8f0', text: ct, textDim: gris, fontTitre: police, fontTexte: police };
+
+  const logo = config.logoUrl
+    ? <img src={config.logoUrl} alt={config.nomClinique} style={{ height: 36, maxWidth: petit ? 130 : 220, objectFit: 'contain' }} />
+    : (
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+        <div aria-hidden="true" style={{ width: 28, height: 28, borderRadius: 6, background: cp, display: 'flex', alignItems: 'center', justifyContent: 'center', color: texteSur(cp), fontWeight: 900, fontSize: 16, flexShrink: 0 }}>+</div>
+        <span style={{ fontWeight: 800, fontSize: petit ? 14 : 17, color: ct, lineHeight: 1.2 }}>{config.nomClinique}</span>
+      </div>
+    );
 
   return (
-    <div style={{ fontFamily: police, background: '#fff', color: ct, overflowX: 'hidden' }}>
-      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=DM+Sans:wght@300;400;500;600;700&display=swap" />
+    <div ref={racine} className="vps" style={{ position: 'relative', fontFamily: police, background: '#fff', color: ct, overflowX: 'clip', overflowWrap: 'break-word' }}>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=DM+Sans:wght@300;400;500;600;700&family=Playfair+Display:wght@500;700;800&display=swap" />
+      {/* :where() = priorité nulle, pour ne pas écraser le style des add-ons */}
       <style>{`
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        img { display: block; }
-        .rev { opacity: 0; transform: translateY(24px); transition: opacity 0.7s ease, transform 0.7s ease; }
-        .rev.d1 { transition-delay: 0.1s; } .rev.d2 { transition-delay: 0.2s; } .rev.d3 { transition-delay: 0.3s; } .rev.d4 { transition-delay: 0.4s; }
-        .nav-link { transition: color 0.2s; cursor: pointer; }
-        .nav-link:hover { color: ${cp} !important; }
-        .service-card:hover { background: #fff !important; box-shadow: 0 8px 32px rgba(30,111,168,0.12) !important; transform: translateY(-3px); }
-        .service-card { transition: all 0.25s ease; }
-        .medecin-card:hover { transform: translateY(-4px); box-shadow: 0 12px 32px rgba(0,0,0,0.1) !important; }
-        .medecin-card { transition: all 0.25s ease; }
-        .temoignage-card:hover { box-shadow: 0 8px 28px rgba(30,111,168,0.12) !important; }
-        .temoignage-card { transition: box-shadow 0.25s ease; }
-        input:focus, textarea:focus, select:focus { border-color: ${cp} !important; box-shadow: 0 0 0 3px ${cp}22; }
-        ::-webkit-scrollbar { width: 5px; } ::-webkit-scrollbar-thumb { background: ${cp}; border-radius: 3px; }
+        :where(.vps) *, :where(.vps) { box-sizing: border-box; margin: 0; padding: 0; }
+        :where(.vps) img { display: block; max-width: 100%; }
+        .vps [id^="vps-"] { scroll-margin-top: 64px; }
+        .vps-rev { opacity: 0; transform: translateY(24px); transition: opacity .7s ease, transform .7s ease; }
+        .vps-rev.vps-d1 { transition-delay: .1s; } .vps-rev.vps-d2 { transition-delay: .2s; } .vps-rev.vps-d3 { transition-delay: .3s; }
+        .vps-rev.vps-vu { opacity: 1; transform: none; }
+        .vps-lien { transition: color .2s; } .vps-lien:hover { color: ${cp} !important; }
+        .vps-carte { transition: box-shadow .25s ease; } .vps-carte:hover { box-shadow: 0 8px 30px ${voile(cp, '22')}; }
+        .vps-photo img { transition: transform .4s; } .vps-photo:hover img { transform: scale(1.04); }
+        @media (prefers-reduced-motion: reduce) { .vps-rev { opacity: 1; transform: none; transition: none; } }
       `}</style>
 
-      {/* ── NAVBAR ──────────────────────────────────────────────────────────── */}
+      {/* ── NAVBAR ── */}
       <nav style={{ position: 'sticky', top: 0, zIndex: 100, background: '#fff', borderBottom: '1px solid #e2e8f0', boxShadow: '0 1px 8px rgba(0,0,0,0.05)' }}>
-        <div style={{ maxWidth: 1280, margin: '0 auto', padding: '0 28px', height: 64, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-
-          {/* Logo */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            {config.logoUrl
-              ? <img src={config.logoUrl} alt="logo" style={{ height: 36, objectFit: 'contain' }} />
-              : <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <div style={{ width: 28, height: 28, borderRadius: 6, background: cp, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 900, fontSize: 16 }}>+</div>
-                  <span style={{ fontWeight: 800, fontSize: 17, color: ct }}>{config.nomClinique}</span>
-                </div>
-            }
-          </div>
-
-          {/* Nav desktop */}
+        <div style={{ ...dedans, padding: isMobile ? '0 12px' : '0 28px', height: 64, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <div style={{ minWidth: 0 }}>{logo}</div>
           {!isMobile && (
-            <div style={{ display: 'flex', gap: 28 }}>
-              {[['Nous contacter', 'contact'], ['Services', 'services'], ['À propos', 'equipe']].map(([l, id]) => (
-                <span key={id} className="nav-link" onClick={() => scrollTo(id)} style={{ fontSize: 14, fontWeight: 500, color: '#64748b' }}>{l}</span>
+            <div style={{ display: 'flex', gap: 24 }}>
+              {liens.map(l => (
+                <button key={l.id} type="button" className="vps-lien" onClick={() => aller(l.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 14, fontWeight: 500, color: gris, fontFamily: police, whiteSpace: 'nowrap' }}>{l.nom}</button>
               ))}
             </div>
           )}
-
-          <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-            <button onClick={() => scrollTo('contact')}
-              style={{ background: cp, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 22px', fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: police }}>
-              {config.heroBouton}
-            </button>
-            {isMobile && <button onClick={() => setMenuOuvert(!menuOuvert)} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: ct }}>☰</button>}
+          <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexShrink: 0 }}>
+            {!petit && <button type="button" onClick={rendezVous} style={{ ...bouton, padding: '10px 18px', fontSize: 14, borderRadius: 8 }}>{config.heroBouton}</button>}
+            {isMobile && <button type="button" aria-label="Ouvrir le menu" aria-expanded={menuOuvert} onClick={() => setMenuOuvert(true)} style={{ background: 'none', border: 'none', fontSize: 24, cursor: 'pointer', color: ct, width: 44, height: 44 }}>☰</button>}
           </div>
         </div>
-        {isMobile && menuOuvert && (
-          <div style={{ background: '#fff', borderTop: '1px solid #e2e8f0', padding: '12px 28px' }}>
-            {[['Nous contacter', 'contact'], ['Services', 'services'], ['Notre équipe', 'equipe']].map(([l, id]) => (
-              <div key={id} onClick={() => scrollTo(id)} style={{ padding: '12px 0', fontSize: 15, fontWeight: 500, color: '#64748b', cursor: 'pointer', borderBottom: '1px solid #f1f5f9' }}>{l}</div>
-            ))}
-          </div>
-        )}
       </nav>
 
-      {/* ── HERO ────────────────────────────────────────────────────────────── */}
-      <section style={{ background: '#fff', padding: isMobile ? '48px 24px 0' : '72px 64px 0', maxWidth: 1280, margin: '0 auto' }}>
-        <div style={{ display: 'flex', gap: 40, alignItems: 'center', flexWrap: 'wrap', flexDirection: isMobile ? 'column' : 'row' }}>
-          {/* Texte */}
-          <div style={{ flex: '1 1 400px' }}>
-            <h1 style={{ fontSize: `clamp(32px, 4.5vw, 58px)`, fontWeight: 800, color: ct, lineHeight: 1.1, marginBottom: 20 }}>
-              {renderTitreHero(config.heroTitre1, config.heroAccent)}<br />
-              <span style={{ fontSize: `clamp(28px, 4vw, 52px)`, fontWeight: 700 }}>{config.heroTitre2}</span>
+      {isMobile && menuOuvert && (
+        <>
+          <div onClick={() => setMenuOuvert(false)} style={{ position: isPreview ? 'absolute' : 'fixed', inset: 0, background: 'rgba(0,0,0,.35)', zIndex: 200 }} />
+          <div role="dialog" aria-modal="true" aria-label="Menu" style={{ position: isPreview ? 'absolute' : 'fixed', top: 0, right: 0, bottom: isPreview ? undefined : 0, minHeight: isPreview ? 520 : undefined, width: 'min(280px, 85%)', background: '#fff', padding: '72px 24px 32px', display: 'flex', flexDirection: 'column', zIndex: 201, overflowY: 'auto' }}>
+            <button type="button" aria-label="Fermer le menu" onClick={() => setMenuOuvert(false)} style={{ position: 'absolute', top: 12, right: 12, width: 44, height: 44, background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: ct }}>✕</button>
+            {liens.map(l => (
+              <button key={l.id} type="button" onClick={() => aller(l.id)} style={{ background: 'none', border: 'none', borderBottom: '1px solid #f1f5f9', textAlign: 'left', padding: '14px 0', fontSize: 15, fontWeight: 500, color: ct, cursor: 'pointer', fontFamily: police }}>{l.nom}</button>
+            ))}
+            <button type="button" onClick={rendezVous} style={{ ...bouton, marginTop: 20 }}>{config.heroBouton}</button>
+          </div>
+        </>
+      )}
+
+      {/* ── HERO ── */}
+      <header style={{ ...dedans, padding: isMobile ? '40px 18px 0' : '72px 48px 0' }}>
+        <div style={{ display: 'flex', gap: 40, alignItems: isMobile ? 'stretch' : 'center', flexDirection: isMobile ? 'column' : 'row' }}>
+          <div style={{ flex: isMobile ? undefined : '1 1 0', minWidth: 0 }}>
+            {config.sloganClinique && <p style={{ fontSize: 14, fontWeight: 600, color: cp, marginBottom: 12 }}>{config.sloganClinique}</p>}
+            <h1 style={{ fontSize: taille(32, 0.045, 58), fontWeight: 800, color: ct, lineHeight: 1.1, marginBottom: 20 }}>
+              {posAccent >= 0
+                ? <>{config.heroTitre1.slice(0, posAccent)}<span style={{ color: cp }}>{accent}</span>{config.heroTitre1.slice(posAccent + accent.length)}</>
+                : config.heroTitre1}
+              <br />
+              <span style={{ fontSize: '0.9em', fontWeight: 700 }}>{config.heroTitre2}</span>
             </h1>
-            <p style={{ fontSize: 16, color: '#64748b', lineHeight: 1.7, marginBottom: 28, maxWidth: 420 }}>{config.heroDescription}</p>
-            <button onClick={() => scrollTo('contact')}
-              style={{ background: cp, color: '#fff', border: 'none', borderRadius: 10, padding: '14px 32px', fontWeight: 700, fontSize: 15, cursor: 'pointer', fontFamily: police, boxShadow: `0 4px 20px ${cp}44` }}>
-              {config.heroBouton}
-            </button>
+            <p style={{ fontSize: 16, color: gris, lineHeight: 1.7, marginBottom: 28, maxWidth: 440 }}>{config.heroDescription}</p>
+            <button type="button" onClick={rendezVous} style={{ ...bouton, boxShadow: `0 4px 20px ${voile(cp, '44')}` }}>{config.heroBouton}</button>
           </div>
-
-          {/* Photo équipe (aperçu livre = coin arrondi + ombre) */}
-          <div style={{ flex: '1 1 440px', position: 'relative' }}>
-            {/* Décoration croix médicale */}
-            <div style={{ position: 'absolute', top: -12, right: -12, width: 48, height: 48, background: cp + '18', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2 }}>
-              <span style={{ fontSize: 24, color: cp }}>+</span>
-            </div>
-            <div style={{ borderRadius: '24px 24px 80px 24px', overflow: 'hidden', boxShadow: '0 24px 64px rgba(30,111,168,0.18)', position: 'relative' }}>
-              <img src={config.heroPhoto} alt="équipe médicale"
-                style={{ width: '100%', aspectRatio: '16/10', objectFit: 'cover', objectPosition: 'top' }}
-                onError={e => { (e.target as HTMLImageElement).style.background = '#e2e8f0'; }}
-              />
-              {/* Badge animé */}
-              <div style={{ position: 'absolute', bottom: 24, left: 24, background: '#fff', borderRadius: 12, padding: '12px 18px', boxShadow: '0 4px 20px rgba(0,0,0,0.15)', display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#22c55e' }} />
-                <span style={{ fontSize: 13, fontWeight: 700, color: ct }}>Clinique ouverte</span>
-                <span style={{ fontSize: 12, color: '#64748b' }}>· Disponible maintenant</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── STATS ───────────────────────────────────────────────────────────── */}
-      <section style={{ maxWidth: 1280, margin: '0 auto', padding: isMobile ? '48px 24px' : '64px' }}>
-        <p className="rev" style={{ fontSize: 14, color: cp, fontWeight: 600, letterSpacing: '0.08em', marginBottom: 8, textAlign: 'center' }}>+ À propos de nous</p>
-        <p className="rev d1" style={{ fontSize: `clamp(16px, 2.5vw, 22px)`, color: ct, fontWeight: 500, textAlign: 'center', maxWidth: 780, margin: '0 auto 40px', lineHeight: 1.7 }}>
-          {config.phraseImpact}
-        </p>
-        <div className="rev d2" style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-          {config.stats.map((s, i) => <StatCard key={i} stat={s} cp={cp} />)}
-        </div>
-      </section>
-
-      {/* ── SERVICES ────────────────────────────────────────────────────────── */}
-      <section id="services" style={{ background: cf, padding: isMobile ? '48px 24px' : '72px 64px' }}>
-        <div style={{ maxWidth: 1280, margin: '0 auto' }}>
-          <h2 className="rev" style={{ fontSize: `clamp(24px, 3.5vw, 40px)`, fontWeight: 800, color: ct, textAlign: 'center', marginBottom: 48, lineHeight: 1.2 }}>
-            <span style={{ color: cp }}>{config.servicesTitre1}</span><br />{config.servicesTitre2}
-          </h2>
-          <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isMobile ? '100%' : '300px'}, 1fr))`, gap: 16 }}>
-            {config.services.map((s, i) => (
-              <div key={i} className={`service-card rev d${Math.min(i + 1, 4)}`}
-                style={{ background: cf, border: '1px solid #e2e8f0', borderRadius: 14, padding: '32px 24px' }}>
-                <div style={{ fontSize: 28, color: cp, marginBottom: 16 }}>{s.icone}</div>
-                <h3 style={{ fontSize: 18, fontWeight: 700, color: ct, marginBottom: 10 }}>{s.titre}</h3>
-                <p style={{ fontSize: 14, color: '#64748b', lineHeight: 1.7 }}>{s.description}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── AVANTAGES (cartes bleu + photo) ─────────────────────────────────── */}
-      <section style={{ maxWidth: 1280, margin: '0 auto', padding: isMobile ? '48px 24px' : '72px 64px' }}>
-        <h2 className="rev" style={{ fontSize: `clamp(22px, 3vw, 36px)`, fontWeight: 800, color: ct, textAlign: 'center', marginBottom: 12 }}>
-          {config.avantagesTitre1} <span style={{ color: cp }}>{config.avantagesTitre2.split(' ').slice(0, 2).join(' ')}</span>{' '}
-          {config.avantagesTitre2.split(' ').slice(2).join(' ')}
-        </h2>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20, marginTop: 40 }}>
-          {config.avantages.map((a, i) => (
-            <div key={i} className={`rev d${i + 1}`} style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', borderRadius: 16, overflow: 'hidden', boxShadow: '0 4px 24px rgba(0,0,0,0.07)' }}>
-              {/* Carte bleue */}
-              <div style={{ background: cp, padding: '40px 36px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', order: i % 2 === 0 ? 0 : 1 }}>
-                <div>
-                  {/* Icône SVG médical */}
-                  <div style={{ width: 52, height: 52, borderRadius: 12, border: '2px solid rgba(255,255,255,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 24, fontSize: 26 }}>
-                    {a.icone}
-                  </div>
-                  <h3 style={{ fontSize: `clamp(22px, 3vw, 32px)`, fontWeight: 800, color: '#fff', marginBottom: 16, lineHeight: 1.2 }}>{a.titre}</h3>
-                  <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.8)', lineHeight: 1.8, marginBottom: 32 }}>{a.description}</p>
+          <div style={{ flex: isMobile ? undefined : '1 1 0', position: 'relative', minWidth: 0 }}>
+            <div style={{ borderRadius: '24px 24px 80px 24px', overflow: 'hidden', boxShadow: `0 24px 64px ${voile(cp, '2e')}`, position: 'relative', background: '#e2e8f0', aspectRatio: '16/10' }}>
+              {config.heroPhoto && <img src={config.heroPhoto} alt="" onError={cacherSiCassee} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top' }} />}
+              {config.badgeHero.trim() && (
+                <div style={{ position: 'absolute', bottom: 16, left: 16, maxWidth: '75%', background: '#fff', color: '#1a2332', borderRadius: 12, padding: '10px 16px', boxShadow: '0 4px 20px rgba(0,0,0,0.15)', display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#22c55e', flexShrink: 0 }} />
+                  <span style={{ fontSize: 13, fontWeight: 700 }}>{config.badgeHero}</span>
                 </div>
-                <button onClick={() => scrollTo('contact')}
-                  style={{ alignSelf: 'flex-start', background: 'transparent', color: '#fff', border: '1.5px solid rgba(255,255,255,0.6)', borderRadius: 8, padding: '10px 22px', fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: police }}>
-                  {a.bouton}
-                </button>
-              </div>
-              {/* Photo */}
-              <div style={{ minHeight: isMobile ? 240 : 'auto', order: i % 2 === 0 ? 1 : 0 }}>
-                <img src={a.photo} alt={a.titre} style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={e => { (e.target as HTMLImageElement).style.background = '#e2e8f0'; }} />
-              </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* ── STATS ── */}
+      <section style={{ ...dedans, ...marge }}>
+        <p className="vps-rev" style={{ fontSize: 14, color: cp, fontWeight: 600, letterSpacing: '0.08em', marginBottom: 8, textAlign: 'center' }}>+ À propos de nous</p>
+        <p className="vps-rev vps-d1" style={{ fontSize: taille(16, 0.02, 22), fontWeight: 500, textAlign: 'center', maxWidth: 780, margin: '0 auto 40px', lineHeight: 1.7 }}>{config.phraseImpact}</p>
+        <div className="vps-rev vps-d2" style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+          {config.stats.map((s, i) => (
+            <div key={i} style={{ flex: '1 1 140px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: 12, padding: '24px 14px', textAlign: 'center', minWidth: 0 }}>
+              <div style={{ fontSize: taille(28, 0.033, 42), fontWeight: 900, color: cp, lineHeight: 1.1, marginBottom: 8 }}>{s.valeur}</div>
+              <div style={{ fontSize: 13, color: gris }}>{s.label}</div>
             </div>
           ))}
         </div>
       </section>
 
-      {/* ── ÉQUIPE ──────────────────────────────────────────────────────────── */}
-      <section id="equipe" style={{ background: cf, padding: isMobile ? '48px 24px' : '72px 64px' }}>
-        <div style={{ maxWidth: 1280, margin: '0 auto' }}>
-          <p className="rev" style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase', color: '#94a3b8', textAlign: 'center', marginBottom: 12 }}>NOTRE ÉQUIPE</p>
-          <h2 className="rev d1" style={{ fontSize: `clamp(22px, 3.5vw, 38px)`, fontWeight: 800, color: ct, textAlign: 'center', marginBottom: 48, lineHeight: 1.25 }}>
-            <span style={{ color: cp }}>{config.equipeTitre1.split(' ').slice(0, 2).join(' ')}</span>{' '}
-            {config.equipeTitre1.split(' ').slice(2).join(' ')}<br />
-            {config.equipeTitre2}
-          </h2>
-          <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isMobile ? '46%' : '240px'}, 1fr))`, gap: 20 }}>
-            {config.equipe.map((m, i) => (
-              <div key={i} className={`medecin-card rev d${Math.min(i + 1, 4)}`}
-                style={{ background: '#fff', borderRadius: 14, overflow: 'hidden', border: '1px solid #e2e8f0' }}>
-                <div style={{ aspectRatio: '3/4', overflow: 'hidden' }}>
-                  <img src={m.photo} alt={m.nom} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top', transition: 'transform 0.4s', display: 'block' }}
-                    onMouseEnter={e => { (e.target as HTMLImageElement).style.transform = 'scale(1.04)'; }}
-                    onMouseLeave={e => { (e.target as HTMLImageElement).style.transform = 'scale(1)'; }}
-                    onError={e => { (e.target as HTMLImageElement).style.background = '#e2e8f0'; }}
-                  />
+      {/* ── SERVICES ── */}
+      {config.services.length > 0 && (
+        <section id="vps-services" style={{ background: cf, ...marge }}>
+          <div style={dedans}>
+            <h2 className="vps-rev" style={{ ...h2, marginBottom: 40 }}><span style={{ color: cp }}>{config.servicesTitre1}</span><br />{config.servicesTitre2}</h2>
+            <div style={grille(300)}>
+              {config.services.map((s, i) => (
+                <div key={i} className={`vps-rev vps-d${i % 4} vps-carte`} style={{ background: '#ffffffb3', color: '#1a2332', border: '1px solid #e2e8f0', borderRadius: 14, padding: '28px 22px' }}>
+                  <div style={{ fontSize: 28, marginBottom: 14 }}>{s.icone}</div>
+                  <h3 style={{ fontSize: 18, fontWeight: 700, marginBottom: 10 }}>{s.titre}</h3>
+                  <p style={{ fontSize: 14, color: gris, lineHeight: 1.7 }}>{s.description}</p>
                 </div>
-                <div style={{ padding: '16px' }}>
-                  <p style={{ fontSize: 13, color: cp, fontWeight: 600, marginBottom: 4 }}>{m.specialite}</p>
-                  <h3 style={{ fontSize: 16, fontWeight: 700, color: ct }}>{m.nom}</h3>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── TÉMOIGNAGES ─────────────────────────────────────────────────────── */}
-      <section style={{ maxWidth: 1280, margin: '0 auto', padding: isMobile ? '48px 24px' : '72px 64px' }}>
-        <h2 className="rev" style={{ fontSize: `clamp(22px, 3.5vw, 38px)`, fontWeight: 800, color: ct, textAlign: 'center', marginBottom: 48 }}>
-          Ce que disent <span style={{ color: cp }}>nos patients</span>
-        </h2>
-        <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 16 }}>
-          {config.temoignages.map((t, i) => (
-            <div key={i} className={`temoignage-card rev d${Math.min(i + 1, 4)}`}
-              style={{ background: cf, border: '1px solid #e2e8f0', borderRadius: 14, padding: '28px 24px', display: 'flex', flexDirection: 'column', gap: 20 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <img src={t.photo} alt={t.nom} style={{ width: 48, height: 48, borderRadius: '50%', objectFit: 'cover', border: `2px solid ${cp}22` }} onError={e => { (e.target as HTMLImageElement).style.background = '#e2e8f0'; }} />
-                  <div>
-                    <p style={{ fontSize: 12, color: cp, fontWeight: 600 }}>{t.role}</p>
-                    <p style={{ fontSize: 14, fontWeight: 700, color: ct }}>{t.nom}</p>
-                  </div>
-                </div>
-                <div style={{ width: 28, height: 28, borderRadius: '50%', border: `1.5px solid ${cp}33`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: cp, fontSize: 16 }}>+</div>
-              </div>
-              <p style={{ fontSize: 14, color: '#475569', lineHeight: 1.75 }}>{t.texte}</p>
+              ))}
             </div>
-          ))}
-        </div>
-      </section>
+          </div>
+        </section>
+      )}
 
-      {/* ── FAQ ─────────────────────────────────────────────────────────────── */}
-      <section style={{ background: cf, padding: isMobile ? '48px 24px' : '72px 64px' }}>
-        <div style={{ maxWidth: 860, margin: '0 auto' }}>
-          <h2 className="rev" style={{ fontSize: `clamp(22px, 3.5vw, 38px)`, fontWeight: 800, color: ct, textAlign: 'center', marginBottom: 12 }}>
-            Questions <span style={{ color: cp }}>fréquentes</span>
-          </h2>
-          <div className="rev d1" style={{ background: '#fff', borderRadius: 16, border: '1px solid #e2e8f0', overflow: 'hidden', marginTop: 40 }}>
-            {config.faq.map((item, i) => (
-              <div key={i} style={{ borderBottom: i < config.faq.length - 1 ? '1px solid #f1f5f9' : 'none' }}>
-                <button onClick={() => setFaqOuverte(faqOuverte === i ? null : i)}
-                  style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 24px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', gap: 16 }}>
-                  <span style={{ fontSize: 15, fontWeight: 600, color: faqOuverte === i ? cp : ct, lineHeight: 1.4 }}>{item.question}</span>
-                  <span style={{ fontSize: 20, color: cp, transition: 'transform 0.3s', transform: faqOuverte === i ? 'rotate(180deg)' : 'none', flexShrink: 0 }}>⌄</span>
-                </button>
-                {faqOuverte === i && (
-                  <div style={{ padding: '0 24px 20px' }}>
-                    <p style={{ fontSize: 14, color: '#64748b', lineHeight: 1.8 }}>{item.reponse}</p>
+      {/* ── AVANTAGES ── */}
+      {config.avantages.length > 0 && (
+        <section style={{ ...dedans, ...marge }}>
+          <h2 className="vps-rev" style={h2}>{config.avantagesTitre1} <Titre2Tons valeur={config.avantagesTitre2} mots={2} couleur={cp} /></h2>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20, marginTop: 40 }}>
+            {config.avantages.map((a, i) => (
+              <div key={i} className="vps-rev" style={{ display: 'flex', flexDirection: isMobile ? 'column' : i % 2 ? 'row-reverse' : 'row', borderRadius: 16, overflow: 'hidden', boxShadow: '0 4px 24px rgba(0,0,0,0.07)' }}>
+                <div style={{ flex: isMobile ? undefined : '1 1 0', minWidth: 0, background: cp, color: texteSur(cp), padding: isMobile ? '32px 22px' : '40px 36px' }}>
+                  <div style={{ width: 52, height: 52, borderRadius: 12, border: `2px solid ${voile(texteSur(cp) === '#fff' ? '#ffffff' : '#111111', '4d')}`, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 20, fontSize: 26 }}>{a.icone}</div>
+                  <h3 style={{ fontSize: taille(22, 0.028, 32), fontWeight: 800, marginBottom: 14, lineHeight: 1.2 }}>{a.titre}</h3>
+                  <p style={{ fontSize: 14, opacity: 0.85, lineHeight: 1.8, marginBottom: 24 }}>{a.description}</p>
+                  {a.bouton && <button type="button" onClick={rendezVous} style={{ background: 'transparent', color: 'inherit', border: '1.5px solid currentColor', borderRadius: 8, padding: '11px 20px', fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: police }}>{a.bouton}</button>}
+                </div>
+                {a.photo && (
+                  <div style={{ flex: isMobile ? undefined : '1 1 0', position: 'relative', height: isMobile ? 240 : undefined, minHeight: isMobile ? undefined : 320, background: '#e2e8f0' }}>
+                    <img src={a.photo} alt="" loading="lazy" onError={cacherSiCassee} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
                   </div>
                 )}
               </div>
             ))}
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
-      {/* ── CONTACT ─────────────────────────────────────────────────────────── */}
-      <section id="contact" style={{ background: `linear-gradient(135deg, ${cs} 0%, ${cp} 100%)`, padding: isMobile ? '48px 24px' : '80px 64px' }}>
-        <div style={{ maxWidth: 1280, margin: '0 auto' }}>
-          <div style={{ textAlign: 'center', marginBottom: 48 }}>
-            <h2 className="rev" style={{ fontSize: `clamp(26px, 4vw, 44px)`, fontWeight: 800, color: '#fff', marginBottom: 12 }}>{config.contactTitre}</h2>
-            <p className="rev d1" style={{ fontSize: 15, color: 'rgba(255,255,255,0.75)' }}>{config.contactDescription}</p>
-          </div>
-          <div className="rev d1" style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 32 }}>
-            <FormulaireContact config={config} cp={cp} />
-            {/* Infos contact */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-              {[
-                { icone: '✉️', label: 'Courriel',   valeur: config.email },
-                { icone: '📞', label: 'Téléphone',  valeur: config.telephone },
-                { icone: '📍', label: 'Adresse',    valeur: config.adresse },
-                { icone: '🕐', label: 'Heures',     valeur: config.heures },
-              ].map(({ icone, label, valeur }) => (
-                <div key={label} style={{ background: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(4px)', borderRadius: 12, padding: '18px 20px', border: '1px solid rgba(255,255,255,0.2)', display: 'flex', gap: 14, alignItems: 'flex-start' }}>
-                  <span style={{ fontSize: 22, flexShrink: 0 }}>{icone}</span>
-                  <div>
-                    <p style={{ fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 4 }}>{label}</p>
-                    <p style={{ fontSize: 14, color: '#fff', fontWeight: 500, lineHeight: 1.5 }}>{valeur}</p>
+      {/* ── ÉQUIPE ── */}
+      {config.equipe.length > 0 && (
+        <section id="vps-equipe" style={{ background: cf, ...marge }}>
+          <div style={dedans}>
+            <p className="vps-rev" style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase', color: gris, textAlign: 'center', marginBottom: 12 }}>NOTRE ÉQUIPE</p>
+            <h2 className="vps-rev vps-d1" style={{ ...h2, marginBottom: 40 }}><Titre2Tons valeur={config.equipeTitre1} mots={2} couleur={cp} /><br />{config.equipeTitre2}</h2>
+            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${largeur >= 1000 ? 4 : largeur >= 640 ? 3 : 2}, minmax(0, 1fr))`, gap: petit ? 10 : 20 }}>
+              {config.equipe.map((m, i) => (
+                <div key={i} className={`vps-rev vps-d${i % 4} vps-carte`} style={{ background: '#fff', color: '#1a2332', borderRadius: 14, overflow: 'hidden', border: '1px solid #e2e8f0' }}>
+                  <div className="vps-photo" style={{ aspectRatio: '3/4', overflow: 'hidden', background: '#e2e8f0' }}>
+                    {m.photo && <img src={m.photo} alt={m.nom} loading="lazy" onError={cacherSiCassee} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top' }} />}
+                  </div>
+                  <div style={{ padding: petit ? 10 : 16 }}>
+                    <p style={{ fontSize: 13, color: cp, fontWeight: 600, marginBottom: 4 }}>{m.specialite}</p>
+                    <h3 style={{ fontSize: petit ? 14 : 16, fontWeight: 700 }}>{m.nom}</h3>
                   </div>
                 </div>
               ))}
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
-      {/* ── CARTE + PHOTO ───────────────────────────────────────────────────── */}
-      <section style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', minHeight: 380 }}>
-        <CarteGoogle config={config} cp={cp} />
-        <div style={{ flex: '1 1 50%', minHeight: 340, overflow: 'hidden' }}>
-          <img src={config.photoClinik} alt="intérieur clinique"
-            style={{ width: '100%', height: '100%', objectFit: 'cover', minHeight: 340, display: 'block' }}
-            onError={e => { (e.target as HTMLImageElement).style.background = '#e2e8f0'; }}
-          />
-        </div>
-      </section>
-
-      {/* ── FOOTER ──────────────────────────────────────────────────────────── */}
-      <footer style={{ background: '#fff', borderTop: '1px solid #e2e8f0', padding: isMobile ? '32px 24px' : '40px 64px' }}>
-        <div style={{ maxWidth: 1280, margin: '0 auto' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 24, marginBottom: 28 }}>
-            {/* Logo + slogan */}
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                <div style={{ width: 28, height: 28, borderRadius: 6, background: cp, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 900, fontSize: 16 }}>+</div>
-                <span style={{ fontWeight: 800, fontSize: 17, color: ct }}>{config.nomClinique}</span>
+      {/* ── TÉMOIGNAGES (masqués s'il n'y en a aucun) ── */}
+      {temoignages.length > 0 && (
+        <section style={{ ...dedans, ...marge }}>
+          <h2 className="vps-rev" style={{ ...h2, marginBottom: 40 }}><Titre2Tons valeur={config.temoignagesTitre} mots={2} fin couleur={cp} /></h2>
+          <div style={{ display: 'grid', gridTemplateColumns: isMobile || temoignages.length < 2 ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))', gap: 16 }}>
+            {temoignages.map((t, i) => (
+              <div key={i} className={`vps-rev vps-d${i % 4} vps-carte`} style={{ background: cf, color: '#1a2332', border: '1px solid #e2e8f0', borderRadius: 14, padding: '24px 22px', display: 'flex', flexDirection: 'column', gap: 18 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  {t.photo && <img src={t.photo} alt="" loading="lazy" onError={cacherSiCassee} style={{ width: 48, height: 48, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />}
+                  <div style={{ minWidth: 0 }}>
+                    <p style={{ fontSize: 12, color: cp, fontWeight: 600 }}>{t.role}</p>
+                    <p style={{ fontSize: 14, fontWeight: 700 }}>{t.nom}</p>
+                  </div>
+                </div>
+                <p style={{ fontSize: 14, color: '#475569', lineHeight: 1.75 }}>{t.texte}</p>
               </div>
-              <p style={{ fontSize: 13, color: '#64748b', maxWidth: 260, lineHeight: 1.6 }}>{config.slogan}</p>
-            </div>
+            ))}
+          </div>
+        </section>
+      )}
 
-            {/* Liens nav */}
-            <div style={{ display: 'flex', gap: 24 }}>
-              {[['Nous contacter', 'contact'], ['Services', 'services'], ['À propos', 'equipe']].map(([l, id]) => (
-                <span key={id} onClick={() => scrollTo(id)} style={{ fontSize: 14, color: cp, cursor: 'pointer', fontWeight: 500 }}>{l}</span>
+      {/* ── FAQ ── */}
+      {config.faq.length > 0 && (
+        <section id="vps-faq" style={{ background: cf, ...marge }}>
+          <div style={{ maxWidth: 860, margin: '0 auto' }}>
+            <h2 className="vps-rev" style={h2}><Titre2Tons valeur={config.faqTitre} mots={1} fin couleur={cp} /></h2>
+            <div className="vps-rev vps-d1" style={{ background: '#fff', color: '#1a2332', borderRadius: 16, border: '1px solid #e2e8f0', overflow: 'hidden', marginTop: 40 }}>
+              {config.faq.map((item, i) => (
+                <div key={i} style={{ borderBottom: i < config.faq.length - 1 ? '1px solid #f1f5f9' : 'none' }}>
+                  <button type="button" aria-expanded={faqOuverte === i} onClick={() => setFaqOuverte(faqOuverte === i ? null : i)}
+                    style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '18px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', gap: 14, fontFamily: police }}>
+                    <span style={{ fontSize: 15, fontWeight: 600, color: faqOuverte === i ? cp : '#1a2332', lineHeight: 1.4, minWidth: 0 }}>{item.question}</span>
+                    <span style={{ fontSize: 20, color: cp, transition: 'transform .3s', transform: faqOuverte === i ? 'rotate(180deg)' : 'none', flexShrink: 0 }}>⌄</span>
+                  </button>
+                  {faqOuverte === i && <p style={{ padding: '0 20px 20px', fontSize: 14, color: gris, lineHeight: 1.8, whiteSpace: 'pre-line' }}>{item.reponse}</p>}
+                </div>
               ))}
             </div>
+          </div>
+        </section>
+      )}
 
-            {/* Réseaux */}
-            <div>
-              <p style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600, marginBottom: 12 }}>Suivez-nous pour des mises à jour :</p>
-              <div style={{ display: 'flex', gap: 10 }}>
-                {[
-                  { label: 'IG', href: `https://instagram.com/${config.instagram}` },
-                  { label: 'YT', href: `https://youtube.com/${config.youtube}` },
-                  { label: 'FB', href: `https://facebook.com/${config.facebook}` },
-                ].map(s => (
-                  <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer"
-                    style={{ width: 36, height: 36, borderRadius: 8, background: cp, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 11, fontWeight: 800, textDecoration: 'none' }}>
-                    {s.label}
-                  </a>
+      {/* ── RÉSERVATION ET ABONNEMENT (add-ons) ── */}
+      <AddonsReservationVitrine siteId={siteId} reservationActive={reservationActive} abonnementActif={abonnementActif}
+        idReservation="vps-reserver" idAbonnement="vps-abonnements" theme={themeAddon} />
+
+      {/* ── CONTACT (add-on) ── */}
+      <section id="vps-contact" style={{ background: `linear-gradient(135deg, ${cs} 0%, ${cp} 100%)`, color: texteSur(cs), padding: isMobile ? '48px 14px' : '80px 48px' }}>
+        <div style={dedans}>
+          <div style={{ textAlign: 'center', marginBottom: 40 }}>
+            <h2 className="vps-rev" style={{ ...h2, color: 'inherit', marginBottom: 12 }}>{config.contactTitre}</h2>
+            <p className="vps-rev vps-d1" style={{ fontSize: 15, opacity: 0.85 }}>{config.contactDescription}</p>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: isMobile || coordonnees.length === 0 ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))', gap: 24, alignItems: 'start' }}>
+            <div style={{ background: '#fff', borderRadius: 16, overflow: 'hidden' }}>
+              <p role="note" style={{ background: '#fef3c7', color: '#78350f', fontSize: 13, lineHeight: 1.5, padding: '12px 18px' }}>
+                🔒 N’inscrivez pas de renseignements médicaux confidentiels dans ce formulaire.
+              </p>
+              <AddonContactVitrine
+                isMobile={isMobile}
+                theme={{ primary: '#0d4f7a', bg: '#ffffff', text: '#1a2332', textDim: gris, border: '#e2e8f0', fontTitre: police, fontTexte: police }}
+                data={{
+                  titre: 'Votre message',
+                  champs: [
+                    { id: 'nom', type: 'text', label: 'Nom complet', requis: true, largeurPleine: true },
+                    { id: 'email', type: 'email', label: 'Courriel', requis: true },
+                    { id: 'telephone', type: 'tel', label: 'Téléphone' },
+                    { id: 'message', type: 'textarea', label: 'Message', requis: true, largeurPleine: true },
+                    { id: 'consentement', type: 'checkbox', label: 'J’accepte qu’on utilise mes informations pour me répondre.', requis: true, largeurPleine: true },
+                  ],
+                  boutonTexte: 'Nous contacter →',
+                  messageSuccesTitre: 'Message envoyé',
+                  messageSuccesTexte: 'Notre équipe vous répondra dans les plus brefs délais.',
+                  endpoint: '/api/vitrines-contact',
+                  vendeurId: vendeurId || 0,
+                  templateId: 'vitrine-pro-sante',
+                }}
+              />
+            </div>
+            {coordonnees.length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
+                {coordonnees.map(c => (
+                  <div key={c.label} style={{ background: '#fff', color: '#1a2332', borderRadius: 12, padding: '16px 18px', display: 'flex', gap: 14, alignItems: 'flex-start' }}>
+                    <span aria-hidden="true" style={{ fontSize: 22, flexShrink: 0 }}>{c.icone}</span>
+                    <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                      <p style={{ fontSize: 11, fontWeight: 700, color: gris, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 4 }}>{c.label}</p>
+                      {c.href
+                        ? <a href={c.href} target={c.href.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer" style={{ fontSize: 14, color: 'inherit', fontWeight: 500, textDecoration: 'none' }}>{c.valeur}</a>
+                        : <p style={{ fontSize: 14, fontWeight: 500, lineHeight: 1.5, whiteSpace: 'pre-line' }}>{c.valeur}</p>}
+                    </div>
+                  </div>
                 ))}
               </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* ── CARTE + PHOTO ── */}
+      {(carte || config.photoClinik) && (
+        <section style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row' }}>
+          {carte && <iframe src={carte} title="Carte de la clinique" loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen style={{ flex: isMobile ? undefined : '1 1 0', width: isMobile ? '100%' : undefined, minWidth: 0, height: isMobile ? 300 : 380, border: 0, display: 'block' }} />}
+          {config.photoClinik && (
+            <div style={{ flex: isMobile ? undefined : '1 1 0', position: 'relative', height: isMobile ? 260 : 380, background: '#e2e8f0' }}>
+              <img src={config.photoClinik} alt="" loading="lazy" onError={cacherSiCassee} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
             </div>
+          )}
+        </section>
+      )}
+
+      {pubActive && !!vendeurId && (
+        <AddonPubSponsor theme={themeAddon}
+          data={{ siteId: vendeurId, gestionnaireId: vendeurId, pubActive, categorieSite: 'general', titreLabel: 'Nos partenaires' }} />
+      )}
+
+      {/* ── FOOTER ── */}
+      <footer style={{ background: '#fff', color: '#1a2332', borderTop: '1px solid #e2e8f0', padding: isMobile ? '32px 18px' : '40px 48px' }}>
+        <div style={dedans}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', flexDirection: isMobile ? 'column' : 'row', gap: 24, marginBottom: 28 }}>
+            <div style={{ maxWidth: 300 }}>
+              {logo}
+              <p style={{ fontSize: 13, color: gris, lineHeight: 1.6, marginTop: 10 }}>{config.slogan}</p>
+            </div>
+            <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', alignContent: 'flex-start' }}>
+              {liens.map(l => (
+                <button key={l.id} type="button" onClick={() => aller(l.id)} style={{ background: 'none', border: 'none', fontSize: 14, color: cp, cursor: 'pointer', fontWeight: 500, fontFamily: police, padding: '4px 0' }}>{l.nom}</button>
+              ))}
+            </div>
+            {reseaux.length > 0 && (
+              <div>
+                <p style={{ fontSize: 12, color: gris, fontWeight: 600, marginBottom: 12 }}>Suivez-nous</p>
+                <div style={{ display: 'flex', gap: 10 }}>
+                  {reseaux.map(s => (
+                    <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer" aria-label={s.nom}
+                      style={{ width: 44, height: 44, borderRadius: 8, background: cp, display: 'flex', alignItems: 'center', justifyContent: 'center', color: texteSur(cp), fontSize: 12, fontWeight: 800, textDecoration: 'none' }}>{s.label}</a>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
+          {!!vendeurId && (
+            <BoutiqueInfolettre gestionnaireId={vendeurId} couleur={cp}
+              theme={{ titre: '#1a2332', doux: gris, bord: '#e2e8f0', champFond: '#ffffff', champBord: '#cbd5e1', champTexte: '#1a2332', boutonTexte: texteSur(cp) }} />
+          )}
+
           <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: 20, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-            <p style={{ fontSize: 12, color: '#94a3b8' }}>{config.copyright}</p>
-            <p style={{ fontSize: 11, color: '#cbd5e1' }}>Propulsé par <span style={{ color: cp }}>e-Vend Studio</span></p>
+            <p style={{ fontSize: 12, color: gris }}>{config.copyright}</p>
+            {!cacherBadge && <p style={{ fontSize: 11, color: gris }}>Propulsé par <strong>e-Vend Studio</strong></p>}
           </div>
         </div>
       </footer>
