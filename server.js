@@ -254,6 +254,8 @@ app.use('/api/vitrines-favicon', require('./routes/vitrines_favicon_routes'));
 app.use('/api/vitrines-pwa', require('./routes/vitrines_pwa_routes'));
 // Add-on vitrine « Effets de boutique » (public + gestionnaire)
 app.use('/api/vitrines-effets', require('./routes/vitrines_effets_routes'));
+// Messages des sites VITRINE : sans courriel ni plafond (boîte de réception du tableau de bord)
+app.use('/api/vitrines-contact', require('./routes/vitrines_contact'));
 app.use('/api/cron-abonnements',   cronAbonnementsModule);
 app.use('/api/cron-verification-email', cronVerificationEmailModule);
 // ✅ Config Stripe Connect du gestionnaire (template multivendeur)

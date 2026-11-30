@@ -16,7 +16,6 @@ const BLEU = '#2563eb';
 interface Props { gestionnaireId: number; templateId: string; onOptionsUpdated?: () => void; }
 interface Etat { addons: ItemVitrine[]; total_ht: number; }
 interface PrixSite { texte: string; nombre: number; }
-interface Bloc { nom: string; prix_ht: number; }
 
 // Thème sombre (même apparence que le multi-vendeur)
 const D = {
@@ -40,10 +39,9 @@ async function chargerPrixSite(templateId: string): Promise<PrixSite | null> {
   return { texte, nombre: lireNombre(texte) };
 }
 
-export default function VitrinePlan({ gestionnaireId, templateId, onOptionsUpdated }: Props) {
+export default function VitrinePlan({ templateId, onOptionsUpdated }: Props) {
   const [etat, setEtat] = useState<Etat | null>(null);
   const [prixSite, setPrixSite] = useState<PrixSite | null>(null);
-  const [blocs, setBlocs] = useState<Bloc[]>([]);
   const [loading, setLoading] = useState(true);
   const [erreurChargement, setErreurChargement] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -58,14 +56,9 @@ export default function VitrinePlan({ gestionnaireId, templateId, onOptionsUpdat
       setEtat(await r.json());
       setErreurChargement(false);
       setPrixSite(await chargerPrixSite(templateId));
-      try {
-        const b = await fetch(`${API_BASE}/messagerie-contact/gestionnaire/${gestionnaireId}/facturation-cycle`, { headers: entetes(), credentials: 'include' });
-        const bd = b.ok ? await b.json().catch(() => ({ achats: [] })) : { achats: [] };
-        setBlocs((bd.achats || []).map((a: any) => ({ nom: `Bloc de ${a.quantite_messages} messages (formulaire de contact)`, prix_ht: parseFloat(a.prix_ht) || 0 })));
-      } catch { setBlocs([]); }
     } catch { setErreurChargement(true); }
     setLoading(false);
-  }, [entetes, gestionnaireId, templateId]);
+  }, [entetes, templateId]);
 
   useEffect(() => { charger(); }, [charger]);
 
@@ -104,7 +97,7 @@ export default function VitrinePlan({ gestionnaireId, templateId, onOptionsUpdat
 
   const nomTemplate = TEMPLATES.find(t => t.id === templateId)?.nom || templateId;
   const factures = etat.addons.filter(a => a.achete);
-  const total = (prixSite?.nombre || 0) + etat.total_ht + blocs.reduce((t, l) => t + l.prix_ht, 0);
+  const total = (prixSite?.nombre || 0) + etat.total_ht;
   const ligne = { display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 13, color: D.texte2, marginBottom: 6 } as const;
 
   return (
@@ -134,11 +127,6 @@ export default function VitrinePlan({ gestionnaireId, templateId, onOptionsUpdat
         {factures.map(a => (
           <div key={a.code} style={ligne}>
             <span>{a.emoji} {a.nom}</span><strong>{a.revenu_partage ? 'revenu partagé' : $(a.prix_ht)}</strong>
-          </div>
-        ))}
-        {blocs.map((l, i) => (
-          <div key={i} style={ligne}>
-            <span>⚙️ {l.nom} <span style={{ color: D.discret }}>(messagerie)</span></span><strong>{$(l.prix_ht)}</strong>
           </div>
         ))}
         <div style={{ borderTop: `1px solid ${D.bord}`, marginTop: 10, paddingTop: 10, display: 'flex', justifyContent: 'space-between', fontSize: 16, fontWeight: 900 }}>

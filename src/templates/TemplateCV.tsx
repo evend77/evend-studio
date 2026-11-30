@@ -6,7 +6,7 @@
 // Add-ons branchés ici : Contact, Pub sponsor, « Cacher Propulsé par », Infolettre.
 
 import { useEffect, useState } from 'react';
-import AddonContact from '../addons/contact/AddonContact';
+import AddonContactVitrine from '../addons/contact/AddonContactVitrine';
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
 import AddonsReservationVitrine, { PropsReservationVitrine } from '../addons/vitrine/AddonsReservationVitrine';
 import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
@@ -386,7 +386,7 @@ export default function TemplateCV({ config: partiel, vendeurId, pubActive, isPr
         {/* ── CONTACT ── */}
         {voir.contact && (
           <div id="cv-contact" className="cv-boite cv-contact cv-hors-impression" style={{ marginTop: 18, padding: mobile ? '10px 6px' : '20px 24px' }}>
-            <AddonContact
+            <AddonContactVitrine
               isMobile={mobile}
               theme={{ primary: accent, bg: 'transparent', text: texte, textDim: doux, border: trait, fontTitre: police.titre, fontTexte: police.texte }}
               data={{
@@ -401,7 +401,7 @@ export default function TemplateCV({ config: partiel, vendeurId, pubActive, isPr
                 boutonTexte: 'Envoyer',
                 messageSuccesTitre: 'Message envoyé',
                 messageSuccesTexte: 'Merci ! Je vous réponds dès que possible.',
-                endpoint: '/api/studio/contact',
+                endpoint: '/api/vitrines-contact',
                 vendeurId: vendeurId || 0,
                 templateId: 'vitrine-cv',
               }}

@@ -5,7 +5,7 @@
 // Add-ons branchés ici : Contact (soumission), Infolettre, Pub sponsor, « Cacher Propulsé par ».
 
 import { useState, useEffect, useRef } from 'react';
-import AddonContact from '../addons/contact/AddonContact';
+import AddonContactVitrine from '../addons/contact/AddonContactVitrine';
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
 import AddonsReservationVitrine, { PropsReservationVitrine } from '../addons/vitrine/AddonsReservationVitrine';
 import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
@@ -717,7 +717,7 @@ export default function TemplateVitrineProEntrepreneur({ config: configProp, ven
           <h2 style={{ fontSize: `clamp(26px, 4vw, 48px)`, fontWeight: 900, color: cs, marginBottom: 48 }}>{config.devisSousTitre}</h2>
 
           <div style={{ maxWidth: 640, margin: '0 auto', textAlign: 'left', background: '#fff', borderRadius: 14, overflow: 'hidden' }}>
-            <AddonContact
+            <AddonContactVitrine
               isMobile={isMobile}
               theme={{ primary: cs, bg: '#ffffff', text: '#111827', textDim: '#4b5563', border: '#d1d5db', fontTitre: police, fontTexte: police }}
               data={{
@@ -732,7 +732,7 @@ export default function TemplateVitrineProEntrepreneur({ config: configProp, ven
                 boutonTexte: 'Envoyer →',
                 messageSuccesTitre: 'Demande envoyée',
                 messageSuccesTexte: 'Merci ! Nous vous répondons dès que possible.',
-                endpoint: '/api/studio/contact',
+                endpoint: '/api/vitrines-contact',
                 vendeurId: vendeurId || 0,
                 templateId: 'vitrine-pro-entrepreneur',
               }}

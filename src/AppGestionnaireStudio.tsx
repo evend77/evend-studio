@@ -156,6 +156,7 @@ import VitrinePlan                 from './pages/gestionnaire/VitrinePlan';
 import VitrineFavicon              from './pages/gestionnaire/VitrineFavicon';
 import VitrinePwa                  from './pages/gestionnaire/VitrinePwa';
 import VitrineEffets             from './pages/gestionnaire/VitrineEffets';
+import VitrineMessagerie         from './pages/gestionnaire/VitrineMessagerie';
 import { TEMPLATES, CATEGORIES, templatesDeCategorie } from './pages/PageTemplates';
 
 // =====================================================================
@@ -1032,6 +1033,25 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
     return () => { clearInterval(interval); window.removeEventListener('contact-maj', charger); };
   }, [gestionnaire?.id]);
 
+  // Sites VITRINE : messages non lus de leur propre boîte (pastille de la MESSAGERIE)
+  const estSiteVitrine = IDS_SITES_VITRINE.has(templateActif);
+  const [vitrineNonLus, setVitrineNonLus] = useState(0);
+  useEffect(() => {
+    if (!gestionnaire?.id || !estSiteVitrine) { setVitrineNonLus(0); return; }
+    let actif = true;
+    const charger = async () => {
+      const token = localStorage.getItem('token');
+      try {
+        const r = await fetch(`${API_BASE}/vitrines-contact/count`, { credentials: 'include', headers: token ? { Authorization: `Bearer ${token}` } : {} });
+        if (r.ok) { const d = await r.json(); if (actif) setVitrineNonLus(Number(d.non_lus) || 0); }
+      } catch {}
+    };
+    charger();
+    const interval = setInterval(charger, 30000);
+    window.addEventListener('vitrine-contact-maj', charger);
+    return () => { actif = false; clearInterval(interval); window.removeEventListener('vitrine-contact-maj', charger); };
+  }, [gestionnaire?.id, estSiteVitrine]);
+
   // Avis clients à approuver (pastille du menu MULTI-VENDEUR › Avis)
   useEffect(() => {
     if (!gestionnaire?.id) return;
@@ -1115,14 +1135,16 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
   };
 
   // ── Messagerie ────────────────────────────────────────────────────────────
+  const contactMessagerie = estSiteVitrine ? vitrineNonLus : nonLus.contact;
+  const totalMessagerie = estSiteVitrine ? Math.max(0, nonLus.total - nonLus.contact) + vitrineNonLus : nonLus.total;
   const menuMessagerie: MenuItem = {
     id: 'messagerie', label: 'MESSAGERIE', icon: '✉️',
-    badge: nonLus.total > 0 ? nonLus.total : undefined,
+    badge: totalMessagerie > 0 ? totalMessagerie : undefined,
     cleAcces: 'messagerie',
     sousMenu: [
       { id: 'messagerie-admin',         label: 'Message administration', icon: '🛡️', badge: nonLus.admin > 0 ? nonLus.admin : undefined },
       { id: 'messagerie-notifications', label: 'Notifications e-Vend',  icon: '🔔', badge: nonLus.notifs > 0 ? nonLus.notifs : undefined },
-      { id: 'messagerie-contact',       label: 'Messages via formulaire contact', icon: '📋', badge: nonLus.contact > 0 ? nonLus.contact : undefined },
+      { id: 'messagerie-contact',       label: 'Messages via formulaire contact', icon: '📋', badge: contactMessagerie > 0 ? contactMessagerie : undefined },
     ]
   };
 
@@ -1905,6 +1927,7 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
     if (pageActive === 'messagerie-gestionnaire') return <MessagerieAdministration />;
     if (pageActive === 'messagerie-admin') return <MessagerieAdministration />;
     if (pageActive === 'messagerie-notifications') return <MessagerieNotifications />;
+    if (pageActive === 'messagerie-contact' && estSiteVitrine) return <VitrineMessagerie />;
     if (pageActive === 'messagerie-contact') return <MessagerieFormulaireContact gestionnaireId={gestionnaire.id} />;
     if (pageActive === 'profil-forfait') return <MonForfait />;
     if (pageActive === 'mes-services')   return <MesServices gestionnaireId={gestionnaire.id} />;
@@ -2203,12 +2226,12 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
         >
           <span>📷</span> Photos
         </button>
-        <button onClick={() => setPageActive('messagerie')} title="Vos messages"
+        <button onClick={() => setPageActive(estSiteVitrine ? 'messagerie-contact' : 'messagerie')} title="Vos messages"
           style={{ position: 'relative', background: 'none', border: 'none', cursor: 'pointer', fontSize: 22, display: 'flex', alignItems: 'center' }}>
           🔔
-          {nonLus.total > 0 && (
+          {totalMessagerie > 0 && (
             <span style={{ position: 'absolute', top: -6, left: 12, background: '#E74C3C', borderRadius: '50%', minWidth: 16, height: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid #1a1a1a', fontSize: 9, fontWeight: 800, color: '#fff', padding: '0 2px' }}>
-              {nonLus.total > 99 ? '99+' : nonLus.total}
+              {totalMessagerie > 99 ? '99+' : totalMessagerie}
             </span>
           )}
         </button>

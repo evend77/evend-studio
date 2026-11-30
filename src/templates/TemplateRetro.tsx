@@ -6,7 +6,7 @@
 // Add-ons branchés ici : Contact (« livre d'or »), Pub sponsor, « Cacher Propulsé par », Infolettre.
 
 import { useEffect, useState } from 'react';
-import AddonContact from '../addons/contact/AddonContact';
+import AddonContactVitrine from '../addons/contact/AddonContactVitrine';
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
 import AddonsReservationVitrine, { PropsReservationVitrine } from '../addons/vitrine/AddonsReservationVitrine';
 import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
@@ -299,7 +299,7 @@ export default function TemplateRetro({ config: partiel, vendeurId, pubActive, i
                   </p>
                 )}
                 <div className="rt-contact">
-                  <AddonContact
+                  <AddonContactVitrine
                     isMobile={mobile}
                     theme={{ primary: titre, bg: 'transparent', text: texte, textDim: texte, border: '#808080', fontTitre: police, fontTexte: police, taille: 'grand' }}
                     data={{
@@ -314,7 +314,7 @@ export default function TemplateRetro({ config: partiel, vendeurId, pubActive, i
                       boutonTexte: 'Envoyer',
                       messageSuccesTitre: 'Message envoyé',
                       messageSuccesTexte: 'Merci de votre visite ! Nous vous répondons dès que possible.',
-                      endpoint: '/api/studio/contact',
+                      endpoint: '/api/vitrines-contact',
                       vendeurId: vendeurId || 0,
                       templateId: 'vitrine-retro',
                     }}

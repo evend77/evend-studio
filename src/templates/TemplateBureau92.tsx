@@ -6,7 +6,7 @@
 // Add-ons branchés ici : Contact, Pub sponsor, « Cacher Propulsé par », Infolettre.
 
 import { useEffect, useRef, useState } from 'react';
-import AddonContact from '../addons/contact/AddonContact';
+import AddonContactVitrine from '../addons/contact/AddonContactVitrine';
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
 import AddonsReservationVitrine, { PropsReservationVitrine } from '../addons/vitrine/AddonsReservationVitrine';
 import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
@@ -319,7 +319,7 @@ export default function TemplateBureau92({ config: partiel, vendeurId, pubActive
           </p>
         )}
         <div className="b92-contact">
-          <AddonContact
+          <AddonContactVitrine
             isMobile={mobile}
             theme={{ primary: c.couleurBarre, bg: 'transparent', text: '#111111', textDim: '#333333', border: '#8a8a8a', fontTitre: POLICE, fontTexte: POLICE, taille: 'grand' }}
             data={{
@@ -334,7 +334,7 @@ export default function TemplateBureau92({ config: partiel, vendeurId, pubActive
               boutonTexte: 'OK — Envoyer',
               messageSuccesTitre: 'Message envoyé',
               messageSuccesTexte: 'Opération terminée. Nous vous répondons dès que possible.',
-              endpoint: '/api/studio/contact',
+              endpoint: '/api/vitrines-contact',
               vendeurId: vendeurId || 0,
               templateId: 'vitrine-bureau92',
             }}

@@ -6,7 +6,7 @@
 // Add-ons branchés ici : Contact, Pub sponsor, « Cacher Propulsé par », Infolettre.
 
 import { useEffect, useState } from 'react';
-import AddonContact from '../addons/contact/AddonContact';
+import AddonContactVitrine from '../addons/contact/AddonContactVitrine';
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
 import AddonsReservationVitrine, { PropsReservationVitrine } from '../addons/vitrine/AddonsReservationVitrine';
 import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
@@ -434,7 +434,7 @@ export default function TemplateGameRetro({ config: partiel, vendeurId, pubActiv
         <div style={{ maxWidth: 720, margin: '0 auto' }}>
           {c.texteContact && <p style={{ textAlign: 'center', margin: '0 0 20px', color: doux }}>{c.texteContact}</p>}
           <div className="gr-contact">
-            <AddonContact
+            <AddonContactVitrine
               isMobile={mobile}
               theme={{ primary: c2, bg: 'transparent', text: texte, textDim: doux, border: voile(c2, '55'), fontTitre: ECRAN, fontTexte: ECRAN, taille: 'grand' }}
               data={{
@@ -449,7 +449,7 @@ export default function TemplateGameRetro({ config: partiel, vendeurId, pubActiv
                 boutonTexte: 'Envoyer ▶',
                 messageSuccesTitre: 'Niveau réussi !',
                 messageSuccesTexte: 'Votre message est envoyé. Nous vous répondons dès que possible.',
-                endpoint: '/api/studio/contact',
+                endpoint: '/api/vitrines-contact',
                 vendeurId: vendeurId || 0,
                 templateId: 'vitrine-gameretro',
               }}

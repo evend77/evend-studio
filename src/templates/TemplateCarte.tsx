@@ -5,7 +5,7 @@
 // Add-ons branchés ici : Contact, Pub sponsor, « Cacher Propulsé par », Infolettre.
 
 import { useEffect, useState } from 'react';
-import AddonContact from '../addons/contact/AddonContact';
+import AddonContactVitrine from '../addons/contact/AddonContactVitrine';
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
 import AddonsReservationVitrine, { PropsReservationVitrine } from '../addons/vitrine/AddonsReservationVitrine';
 import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
@@ -437,7 +437,7 @@ export default function TemplateCarte({ config: partiel, vendeurId, pubActive, i
       {voir.contact && (
         <section id="ct-contact" className="ct-contact" style={{ padding: espace, borderTop: `1px solid ${trait}` }}>
           <div style={{ maxWidth: 720, margin: '0 auto', padding: mobile ? '0 6px' : '0 20px' }}>
-            <AddonContact
+            <AddonContactVitrine
               isMobile={mobile}
               theme={{ primary: accent, bg: 'transparent', text: texte, textDim: doux, border: trait, fontTitre: police.titre, fontTexte: police.texte }}
               data={{
@@ -452,7 +452,7 @@ export default function TemplateCarte({ config: partiel, vendeurId, pubActive, i
                 boutonTexte: 'Envoyer',
                 messageSuccesTitre: 'Message envoyé',
                 messageSuccesTexte: 'Merci ! Nous vous répondons dès que possible.',
-                endpoint: '/api/studio/contact',
+                endpoint: '/api/vitrines-contact',
                 vendeurId: vendeurId || 0,
                 templateId: 'vitrine-carte',
               }}

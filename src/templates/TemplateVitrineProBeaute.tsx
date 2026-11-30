@@ -5,7 +5,7 @@
 // Add-ons branchés ici : Contact, Infolettre, Pub sponsor, Réservation, Abonnement, « Cacher Propulsé par ».
 
 import { useState, useEffect } from 'react';
-import AddonContact from '../addons/contact/AddonContact';
+import AddonContactVitrine from '../addons/contact/AddonContactVitrine';
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
 import AddonsReservationVitrine, { PropsReservationVitrine } from '../addons/vitrine/AddonsReservationVitrine';
 import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
@@ -483,7 +483,7 @@ export default function TemplateVitrineProBeaute({ config: configProp, vendeurId
           <h2 style={{ ...titre, textAlign: 'center', marginBottom: 12 }}>{config.contactTitre}</h2>
           <p style={{ fontSize: 15, color: doux, lineHeight: 1.7, textAlign: 'center', marginBottom: 32 }}>{config.contactTexte}</p>
           <div style={{ background: '#fff', borderRadius: 18, overflow: 'hidden', border: `1px solid ${voile(cp, '55')}` }}>
-            <AddonContact
+            <AddonContactVitrine
               isMobile={isMobile}
               theme={{ primary: '#3d1a4a', bg: '#ffffff', text: '#2a1a30', textDim: '#6b5a70', border: '#e5d7e2', fontTitre: police, fontTexte: corps }}
               data={{
@@ -497,7 +497,7 @@ export default function TemplateVitrineProBeaute({ config: configProp, vendeurId
                 boutonTexte: 'Envoyer →',
                 messageSuccesTitre: 'Message envoyé',
                 messageSuccesTexte: 'Merci ! Nous vous répondons dès que possible.',
-                endpoint: '/api/studio/contact',
+                endpoint: '/api/vitrines-contact',
                 vendeurId: vendeurId || 0,
                 templateId: 'vitrine-pro-beaute',
               }}

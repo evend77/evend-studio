@@ -6,7 +6,7 @@
 // Add-ons branchés ici : Contact, Pub sponsor, « Cacher Propulsé par », Infolettre.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import AddonContact from '../addons/contact/AddonContact';
+import AddonContactVitrine from '../addons/contact/AddonContactVitrine';
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
 import AddonsReservationVitrine, { PropsReservationVitrine } from '../addons/vitrine/AddonsReservationVitrine';
 import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
@@ -471,7 +471,7 @@ export default function TemplatePortfolio({ config: partiel, vendeurId, pubActiv
               )}
             </div>
             <div className="tp-r tp-contact" style={{ minWidth: 0 }}>
-              <AddonContact
+              <AddonContactVitrine
                 isMobile={mobile}
                 theme={{ primary: accent, bg: 'transparent', text: texte, textDim: doux, border: trait, fontTitre: police.titre, fontTexte: police.texte }}
                 data={{
@@ -486,7 +486,7 @@ export default function TemplatePortfolio({ config: partiel, vendeurId, pubActiv
                   boutonTexte: 'Envoyer',
                   messageSuccesTitre: 'Message envoyé',
                   messageSuccesTexte: 'Merci ! Je vous réponds dès que possible.',
-                  endpoint: '/api/studio/contact',
+                  endpoint: '/api/vitrines-contact',
                   vendeurId: vendeurId || 0,
                   templateId: 'vitrine-portfolio',
                 }}
