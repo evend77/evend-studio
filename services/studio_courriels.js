@@ -171,6 +171,23 @@ async function envoyerCourriel({ gestionnaireId, cle, a, variables = {} }) {
   }
 }
 
+// Courriel déjà composé (ex. réservations d'un site vitrine) : même SMTP du gestionnaire, mêmes limites.
+// Sans SMTP actif, rien n'est envoyé. Ne lance jamais d'erreur : renvoie { envoye, raison }.
+async function envoyerDirect({ gestionnaireId, a, sujet, html }) {
+  try {
+    const gid = parseInt(gestionnaireId, 10);
+    if (!gid || !a || !/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/.test(a)) return { envoye: false, raison: 'destinataire_invalide' };
+    const cfg = await chargerSmtp(gid);
+    if (!cfg || !cfg.actif) return { envoye: false, raison: 'smtp_non_configure' };
+    if (!sousLaLimite(gid)) return { envoye: false, raison: 'limite_atteinte' };
+    await expedier(gid, cfg, { a, sujet: String(sujet || '').replace(/[\r\n\u0000-\u001F]+/g, ' ').trim().slice(0, 200), html });
+    return { envoye: true };
+  } catch (e) {
+    console.error('[studio_courriels] envoi direct :', e.message);
+    return { envoye: false, raison: 'erreur' };
+  }
+}
+
 // Aperçu / test : mêmes règles, avec des valeurs d'exemple
 async function composerExemple(gid, sujetBrut, htmlBrut) {
   const vars = { ...variablesCommunes(await infosSite(gid)) };
@@ -189,6 +206,6 @@ async function envoyerTest(gid, a, sujetBrut, htmlBrut) {
 
 module.exports = {
   PORTS_PERMIS, COMMUNES, MODELES, parCle,
-  assurerModeles, chargerSmtp, chiffrer, nettoyerHtml, composerExemple, envoyerTest, envoyerCourriel,
+  assurerModeles, chargerSmtp, chiffrer, nettoyerHtml, composerExemple, envoyerTest, envoyerCourriel, envoyerDirect,
   verifierServeurSmtp, creerTransport, messageErreur, rendreSujet, rendreHtml, enrober,
 };

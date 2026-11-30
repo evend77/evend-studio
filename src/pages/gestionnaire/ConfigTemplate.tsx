@@ -17,7 +17,7 @@ import ConfigTemplateVitrineProTech     from './ConfigTemplateVitrineProTech';
 import ConfigTemplateVitrineProEntrepreneur from './ConfigTemplateVitrineProEntrepreneur';
 import MesEncheresSite                 from './MesEncheresSite';
 import MesAnnoncesSite                 from './MesAnnoncesSite';
-import ConfigTemplateSalon              from '../studio/ConfigTemplateSalon';
+import ConfigTemplateSalon              from './ConfigTemplateSalon';
 import ConfigTemplatePaysager           from './ConfigTemplatePaysager';
 import ConfigTemplateAvocat             from './ConfigTemplateAvocat';
 import ConfigTemplateResto              from './ConfigTemplateResto';

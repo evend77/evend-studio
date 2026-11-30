@@ -85,7 +85,7 @@ import TemplateAnnoncesAllegro        from '../templates/TemplateAnnoncesAllegro
 import TemplateAnnoncesServices       from '../templates/TemplateAnnoncesServices';
 import TemplateAnnoncesChalet         from '../templates/TemplateAnnoncesChalet';
 import TemplateEnchereLive            from '../templates/TemplateEnchereLive';
-import TemplateSalon                  from '../templates/TemplateSalon';
+import TemplateSalon, { lireConfigSalon } from '../templates/TemplateSalon';
 import TemplatePaysager, { lireConfigPaysager } from '../templates/TemplatePaysager';
 import TemplateAvocat, { lireConfigAvocat } from '../templates/TemplateAvocat';
 import TemplateResto, { lireConfigResto } from '../templates/TemplateResto';
@@ -2136,7 +2136,7 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
 
   // ── Rendu du template ─────────────────────────────────────────────────────
   const renderTemplate = () => {
-    if (templateId === 'salon-coiffure')           return <TemplateSalon config={config} vendeurId={String(vendeurId || '0')} />;
+    if (templateId === 'salon-coiffure')           return <TemplateSalon config={lireConfigSalon(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-paysager')         return <TemplatePaysager config={lireConfigPaysager(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-avocat')           return <TemplateAvocat config={lireConfigAvocat(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-resto')            return <TemplateResto config={lireConfigResto(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;

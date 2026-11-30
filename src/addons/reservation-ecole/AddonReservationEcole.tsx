@@ -32,6 +32,8 @@ export interface AddonReservationData {
   couleurParStyle?: (style: string) => string | undefined;
   // Mots neutres (Réserver, Responsable…) et date affichée — utilisé par les sites vitrine ; les écoles ne changent pas
   generique?: boolean;
+  // Liste facultative dans la fenêtre de réservation (ex. styliste préféré) ; le choix est ajouté à ce qui est réservé
+  choix?: { label: string; options: string[] };
 }
 
 interface DispoReelle {
@@ -85,7 +87,9 @@ function dispoVersAffichage(d: DispoReelle, placesRestantes: number, generique =
 type CoursAffichable = ReturnType<typeof dispoVersAffichage>;
 
 // ─── Popup d'inscription à un cours (utilise toujours une vraie date de créneau) ──
-function PopupInscriptionCours({ theme, cours, siteId, generique, onFermer, onInscrit }: { theme:AddonReservationTheme; cours:CoursAffichable; siteId?:number|string; generique?:boolean; onFermer:()=>void; onInscrit:()=>void }) {
+function PopupInscriptionCours({ theme, cours, siteId, generique, onFermer, onInscrit, choix }: { theme:AddonReservationTheme; cours:CoursAffichable; siteId?:number|string; generique?:boolean; onFermer:()=>void; onInscrit:()=>void; choix?:AddonReservationData['choix'] }) {
+  const [choisi, setChoisi] = useState('');
+  const [courrielParti, setCourrielParti] = useState(true);
   const mots = generique ? MOTS_GENERIQUES : MOTS_ECOLE;
   const [nom, setNom] = useState('');
   const [telephone, setTelephone] = useState('');
@@ -112,7 +116,7 @@ function PopupInscriptionCours({ theme, cours, siteId, generique, onFermer, onIn
           date_fin: cours.date_fin,
           nb_personnes: 1,
           type_reservation: mots.type,
-          objet_reserve: `${cours.style}${cours.niveau ? ' — ' + cours.niveau : ''} (${cours.jour} ${cours.heure})`,
+          objet_reserve: `${cours.style}${cours.niveau ? ' — ' + cours.niveau : ''} (${cours.jour} ${cours.heure})${choix && choisi ? ` — ${choix.label} : ${choisi}` : ''}`,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -121,6 +125,7 @@ function PopupInscriptionCours({ theme, cours, siteId, generique, onFermer, onIn
         window.location.href = `/paiement?type=reservation&id=${data.reservation.id}`;
         return;
       }
+      setCourrielParti(data.courriel_envoye !== false);
       setSucces(true);
       onInscrit();
     } catch {
@@ -137,7 +142,7 @@ function PopupInscriptionCours({ theme, cours, siteId, generique, onFermer, onIn
           <div style={{ textAlign:'center', padding:'20px 0' }}>
             <p style={{ fontSize:40, marginBottom:12 }}>✅</p>
             <p style={{ fontFamily:theme.fontTitre, fontSize:22, fontWeight:700, color:theme.text, marginBottom:8 }}>{mots.envoyee}</p>
-            <p style={{ fontFamily:theme.fontTexte, fontSize:13, color:theme.textDim }}>Vous recevrez un courriel de confirmation sous peu.</p>
+            <p style={{ fontFamily:theme.fontTexte, fontSize:13, color:theme.textDim }}>{courrielParti ? 'Vous recevrez un courriel de confirmation sous peu.' : 'Votre réservation est enregistrée.'}</p>
           </div>
         ) : (
           <>
@@ -153,6 +158,15 @@ function PopupInscriptionCours({ theme, cours, siteId, generique, onFermer, onIn
               <input key={i} type={f.type} value={f.v} placeholder={f.ph} onChange={e => f.set(e.target.value)}
                 style={{ width:'100%', boxSizing:'border-box', padding:'11px 14px', marginBottom:10, borderRadius:8, border:`1px solid ${theme.border}`, background:theme.bg, color:theme.text, fontFamily:theme.fontTexte, fontSize:13, outline:'none' }} />
             ))}
+            {choix && choix.options.length > 0 && (
+              <label style={{ display:'block', marginBottom:10, fontFamily:theme.fontTexte, fontSize:12, color:theme.textDim }}>{choix.label}
+                <select value={choisi} onChange={e => setChoisi(e.target.value)}
+                  style={{ width:'100%', boxSizing:'border-box', padding:'11px 14px', marginTop:4, borderRadius:8, border:`1px solid ${theme.border}`, background:'#fff', color:'#111', fontFamily:theme.fontTexte, fontSize:13 }}>
+                  <option value="">Peu importe</option>
+                  {choix.options.map(o => <option key={o} value={o}>{o}</option>)}
+                </select>
+              </label>
+            )}
             <button onClick={soumettre} disabled={envoi}
               style={{ width:'100%', marginTop:8, padding:'12px 0', borderRadius:8, border:'none', background:theme.primary, color:generique?texteSur(theme.primary):'#fff', fontFamily:theme.fontTexte, fontSize:13, fontWeight:700, cursor:'pointer', opacity:envoi?.6:1 }}>
               {envoi ? 'Envoi...' : mots.confirmer}
@@ -317,7 +331,7 @@ export default function AddonReservationEcole({ theme, data }: { theme:AddonRese
         </div>
         )}
       </div>
-      {popup && <PopupInscriptionCours theme={theme} cours={popup} siteId={siteId} generique={generique} onFermer={() => setPopup(null)} onInscrit={chargerDispos} />}
+      {popup && <PopupInscriptionCours theme={theme} cours={popup} siteId={siteId} generique={generique} choix={data.choix} onFermer={() => setPopup(null)} onInscrit={chargerDispos} />}
     </section>
   );
 }

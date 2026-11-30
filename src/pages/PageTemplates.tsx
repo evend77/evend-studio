@@ -701,8 +701,8 @@ export const TEMPLATES: Template[] = [
     id: 'salon-coiffure',
     nom: 'Salon de Coiffure ⭐',
     groupe: 'profession',
-    description: 'Salon de coiffure & beauté avec réservation en ligne, galerie transformations, équipe, formulaire contact. Effet page de livre + photos twist 3D.',
-    fonctionnalites: ['Réservation en ligne (créneaux)', 'Galerie transformations', 'Effet page de livre animé', 'Photos twist 3D + scroll reveal'],
+    description: 'Salon de coiffure & beauté avec galerie transformations, équipe, formulaire contact et demande de rendez-vous. Réservation en ligne avec l’add-on Réservation. Effet page de livre + photos twist 3D.',
+    fonctionnalites: ['Réservation en ligne (add-on Réservation)', 'Galerie transformations', 'Effet page de livre animé', 'Photos twist 3D + scroll reveal'],
     disponible: true, nouveau: true, couleur: '#7b7cb6', prix: '25$ / achat unique',
   },
   // ── RÉSERVATIONS ──

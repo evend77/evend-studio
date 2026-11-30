@@ -1,16 +1,23 @@
 // src/templates/TemplateSalon.tsx
-import { useIsMobile } from '../hooks/useIsMobile';
-// e-Vend Studio — Template Salon de Coiffure & Beauté
+// e-Vend Studio — Template Salon de Coiffure & Beauté (salon-coiffure)
 // Style : violet doux / jaune citron / crème ivoire — Typographie serif + italic
-// Effets : page-flip au scroll, photos twist 3D, parallax hero, galerie scroll horizontal
+// Effets : page de livre, photos twist 3D, parallax du haut, galerie à défilement horizontal
+// Contenu enregistré dans config.salon du site (les anciens réglages « à plat » sont encore lus).
+// Add-ons branchés ici : Réservation (avec choix du styliste), Abonnement, Contact / demande de rendez-vous → messagerie,
+// Infolettre, Pub sponsor, « Cacher Propulsé par ».
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import AddonContactVitrine, { ChampFormulaire } from '../addons/contact/AddonContactVitrine';
+import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
+import AddonsReservationVitrine, { PropsReservationVitrine } from '../addons/vitrine/AddonsReservationVitrine';
+import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
+import { completer, texteSur, useCacherBadge, useLargeur, voile } from './communVitrine';
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
 
 export interface ServiceSalon {
   nom: string;
-  sousNom: string;    // ex: "Cut · Blowdry · Updo's"
+  sousNom: string;    // ex: "Coupe · Mise en plis"
   description: string;
   prix: string;
   duree: string;      // ex: "1h"
@@ -18,57 +25,28 @@ export interface ServiceSalon {
   categorie: string;  // ex: "Coupe", "Couleur", "Soin"
 }
 
-export interface MembreSalon {
-  nom: string;
-  role: string;
-  photo: string;
-}
+export interface MembreSalon { nom: string; role: string; photo: string; }
+export interface ValeurSalon { icone: string; titre: string; texte: string; }
 
 export interface ConfigSalon {
-  nomSalon: string;
-  slogan: string;
-  description: string;
-  logoUrl: string;
-  photoHero: string;
-  photoAPropos1: string;
-  photoAPropos2: string;
-
-  // Couleurs
-  couleurPrimaire: string;   // ex: violet #7b7cb6
-  couleurAccent: string;     // ex: jaune citron #d4e44a
-  couleurFond: string;       // ex: crème #f5f0e8
-  couleurFondSombre: string; // ex: violet foncé #5c5ca0
-  couleurTexte: string;
-
-  // Services
+  nomSalon: string; slogan: string; description: string; logoUrl: string;
+  photoHero: string; photoAPropos1: string; photoAPropos2: string;
+  couleurPrimaire: string; couleurAccent: string; couleurFond: string; couleurFondSombre: string; couleurTexte: string;
   services: ServiceSalon[];
-
-  // Équipe
   equipe: MembreSalon[];
-
-  // Galerie transformations
   galerie: string[];
-
-  // Réservation (horaires gérés dans GestionReservations)
-  boutonReservationTexte: string;
-  messageReservation: string;
-
-  // À propos
-  aPropsTitre: string;
-  aPropsTexte1: string;
-  aPropsTexte2: string;
-
-  // Contact
-  adresse: string;
-  ville: string;
-  telephone: string;
-  email: string;
-  horaires: string;
-
-  // Instagram
+  boutonReservationTexte: string; messageReservation: string;
+  aPropsTitre: string; aPropsTexte1: string; aPropsTexte2: string;
+  adresse: string; ville: string; telephone: string; email: string; horaires: string;
   instagramHandle: string;
-
-  // e-Vend Studio
+  boutonServicesTexte: string; bandeau: string;
+  aproposSurtitre: string; histoireSurtitre: string; valeurs: ValeurSalon[];
+  servicesSurtitre: string; servicesTitre: string; servicesTitreAccent: string; servicesTexte: string;
+  pageServicesTitre: string; pageServicesTitreAccent: string;
+  galerieTitre: string; galerieTitreAccent: string; galerieTexte: string;
+  espaceSurtitre: string; espaceTitre: string; espaceTitreAccent: string; espaceTexte1: string; espaceTexte2: string;
+  equipeSurtitre: string; equipeTitre: string; equipeTitreAccent: string;
+  ctaTitre: string;
   vendeurId?: number;
 }
 
@@ -88,7 +66,7 @@ export const CONFIG_SALON_DEFAUT: ConfigSalon = {
   couleurTexte: '#1a1a1a',
 
   services: [
-    { nom: 'Coupe & Style', sousNom: 'Cut · Blowdry · Updo\'s', description: 'Nos stylistes créent un look sur-mesure adapté à votre personnalité et vos besoins.', prix: 'À partir de 75$', duree: '1h', photo: 'https://images.pexels.com/photos/3993449/pexels-photo-3993449.jpeg?auto=compress&cs=tinysrgb&w=800', categorie: 'Coupe' },
+    { nom: 'Coupe & Style', sousNom: 'Coupe · Mise en plis · Chignons', description: 'Nos stylistes créent un look sur-mesure adapté à votre personnalité et vos besoins.', prix: 'À partir de 75$', duree: '1h', photo: 'https://images.pexels.com/photos/3993449/pexels-photo-3993449.jpeg?auto=compress&cs=tinysrgb&w=800', categorie: 'Coupe' },
     { nom: 'Couleur', sousNom: 'Balayage · Mèches · Teinture', description: 'Nous utilisons des produits haut de gamme pour obtenir des teintes vibrantes et personnalisées.', prix: 'À partir de 120$', duree: '2h', photo: 'https://images.pexels.com/photos/3065209/pexels-photo-3065209.jpeg?auto=compress&cs=tinysrgb&w=800', categorie: 'Couleur' },
     { nom: 'Soins', sousNom: 'Hydratation · Kératine · Botox', description: 'Une gamme de traitements pour nourrir, renforcer et revitaliser vos cheveux en profondeur.', prix: 'À partir de 90$', duree: '1h30', photo: 'https://images.pexels.com/photos/3992874/pexels-photo-3992874.jpeg?auto=compress&cs=tinysrgb&w=800', categorie: 'Soin' },
   ],
@@ -110,7 +88,7 @@ export const CONFIG_SALON_DEFAUT: ConfigSalon = {
   ],
 
   boutonReservationTexte: 'Réserver maintenant',
-  messageReservation: 'Choisissez votre service et votre styliste préféré(e). Nous vous confirmerons votre rendez-vous sous 24h.',
+  messageReservation: 'Choisissez votre service et votre styliste préféré(e). Votre rendez-vous est confirmé dès la réservation.',
 
   aPropsTitre: 'Nous faisons les cheveux autrement',
   aPropsTexte1: 'Chez Élara, chaque client est unique. De la santé de vos cheveux à votre style recherché, nous veillons à ce que vous receviez le meilleur traitement.',
@@ -123,1199 +101,657 @@ export const CONFIG_SALON_DEFAUT: ConfigSalon = {
   horaires: 'Lun – Dim : 10h – 18h',
 
   instagramHandle: '@elarasalon',
+
+  // Accueil
+  boutonServicesTexte: 'Nos services',
+  bandeau: 'Coupe & Style, Couleur, Soins, Balayage, Kératine',
+  // À propos
+  aproposSurtitre: 'À propos',
+  histoireSurtitre: 'Notre histoire',
+  valeurs: [
+    { icone: '✂️', titre: 'Expertise', texte: 'Stylistes certifiés avec des années d\'expérience et une passion pour leur métier.' },
+    { icone: '🌿', titre: 'Produits premium', texte: 'Nous utilisons uniquement des produits respectueux de vos cheveux et de l\'environnement.' },
+    { icone: '💛', titre: 'Expérience client', texte: 'Chaque visite est une expérience personnalisée du début à la fin.' },
+  ],
+  // Services ({nom} = nom du salon)
+  servicesSurtitre: 'Ce que nous offrons',
+  servicesTitre: 'Nos',
+  servicesTitreAccent: 'services',
+  servicesTexte: 'Chez {nom}, nous prenons soin de chaque client. De la santé de vos cheveux à votre style, nous vous offrons le meilleur.',
+  pageServicesTitre: 'Réservez votre',
+  pageServicesTitreAccent: 'service',
+  // Galerie
+  galerieTitre: 'Transformations',
+  galerieTitreAccent: 'capillaires',
+  galerieTexte: 'Découvrez quelques-unes de nos transformations réalisées par notre équipe de stylistes passionnés.',
+  // Espace
+  espaceSurtitre: 'Notre espace',
+  espaceTitre: 'L’',
+  espaceTitreAccent: 'espace',
+  espaceTexte1: 'Notre salon luxueux au cœur de la ville propose des intérieurs chic et modernes avec un mobilier élégant et une atmosphère sereine et accueillante.',
+  espaceTexte2: 'L\'espace a été pensé pour que chaque client vive une expérience confortable et indulgente lors de sa visite.',
+  // Équipe
+  equipeSurtitre: 'Notre équipe',
+  equipeTitre: 'Rencontrez',
+  equipeTitreAccent: 'l’équipe',
+  // Appel à réserver
+  ctaTitre: 'Prêt(e) à vivre l\'expérience',
 };
+
+// ─── LECTURE DES RÉGLAGES ─────────────────────────────────────────────────────
+
+const texte = (v: any) => (typeof v === 'string' ? v : '');
+const objets = (l: any[]) => l.filter(x => x && typeof x === 'object');
+
+// Anciens textes d'exemple enregistrés tels quels : remplacés par leur version à jour en français
+const ANCIENS: Record<string, string> = {
+  'Cut · Blowdry · Updo\'s': CONFIG_SALON_DEFAUT.services[0].sousNom,
+  'Choisissez votre service et votre styliste préféré(e). Nous vous confirmerons votre rendez-vous sous 24h.': CONFIG_SALON_DEFAUT.messageReservation,
+};
+const aJour = (v: string) => ANCIENS[v] || v;
+
+export function completerSalon(c: any): ConfigSalon {
+  const r = completer(CONFIG_SALON_DEFAUT, c);
+  return {
+    ...r,
+    messageReservation: aJour(r.messageReservation),
+    services: objets(r.services).map(s => ({ nom: texte(s.nom), sousNom: aJour(texte(s.sousNom)), description: texte(s.description), prix: texte(s.prix), duree: texte(s.duree), photo: texte(s.photo), categorie: texte(s.categorie) })),
+    equipe: objets(r.equipe).map(m => ({ nom: texte(m.nom), role: texte(m.role), photo: texte(m.photo) })),
+    valeurs: objets(r.valeurs).map(v => ({ icone: texte(v.icone), titre: texte(v.titre), texte: texte(v.texte) })),
+    galerie: r.galerie.filter((x: any) => typeof x === 'string'),
+  };
+}
+
+// config.salon, sinon les anciens réglages enregistrés directement à la racine
+export function lireConfigSalon(config: any) {
+  if (config?.salon) return config.salon;
+  return typeof config?.nomSalon === 'string' ? config : undefined;
+}
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 
-function useScrollReveal(threshold = 0.15) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
+const SERIF = "'Cormorant Garamond', Georgia, serif";
+const INTER = "'Inter', system-ui, sans-serif";
+const fondImage = (url: string) => (url ? `url("${url.replace(/["\\\n\r]/g, encodeURIComponent)}")` : undefined);
+const cacherSiCassee = (e: React.SyntheticEvent<HTMLImageElement>) => { e.currentTarget.style.visibility = 'hidden'; };
+const encre = (fond: string) => (texteSur(fond) === '#fff' ? '#ffffff' : '#1a1a1a');
+
+// Apparition au défilement : repasse à chaque rendu (changement de page, ajouts depuis la page config)
+function useScrollReveal(racine: React.RefObject<HTMLDivElement | null>) {
   useEffect(() => {
-    if (!ref.current) return;
-    const obs = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setVisible(true); obs.disconnect(); } }, { threshold });
-    obs.observe(ref.current);
+    const el = racine.current;
+    if (!el) return;
+    const caches = Array.from(el.querySelectorAll('.vsl-rev:not(.vsl-vu)'));
+    if (typeof IntersectionObserver === 'undefined') { caches.forEach(x => x.classList.add('vsl-vu')); return; }
+    const obs = new IntersectionObserver(
+      entrees => entrees.forEach(e => { if (e.isIntersecting) { e.target.classList.add('vsl-vu'); obs.unobserve(e.target); } }),
+      { threshold: 0.05 }
+    );
+    caches.forEach(x => obs.observe(x));
     return () => obs.disconnect();
-  }, [threshold]);
-  return { ref, visible };
+  });
 }
 
-function useParallax() {
-  const [offset, setOffset] = useState(0);
-  useEffect(() => {
-    const onScroll = () => setOffset(window.scrollY * 0.4);
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-  return offset;
+function Photo({ src, alt = '', style }: { src: string; alt?: string; style?: React.CSSProperties }) {
+  if (!src) return null;
+  return <img src={src} alt={alt} loading="lazy" onError={cacherSiCassee} style={{ width: '100%', height: '100%', objectFit: 'cover', ...style }} />;
 }
 
-// ─── NAV ──────────────────────────────────────────────────────────────────────
-
-interface NavProps { config: ConfigSalon; page: string; setPage: (p: string) => void; }
-
-function Nav({ config, page, setPage }: NavProps) {
-  const [scrolled, setScrolled] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-
+// Deux photos tournées comme les pages d'un livre (automatique, ou au clic)
+function BookFlip({ photo1, photo2, cp, ca, hauteur }: { photo1: string; photo2: string; cp: string; ca: string; hauteur: number }) {
+  const [tournee, setTournee] = useState(false);
+  const [auto, setAuto] = useState(true);
   useEffect(() => {
-    const fn = () => setScrolled(window.scrollY > 60);
-    window.addEventListener('scroll', fn, { passive: true });
-    return () => window.removeEventListener('scroll', fn);
-  }, []);
-
-  const cp = config.couleurPrimaire;
-  const ca = config.couleurAccent;
-
-  const navLinks = [
-    { id: 'accueil', label: 'Accueil' },
-    { id: 'a-propos', label: 'À propos' },
-    { id: 'contact', label: 'Contact' },
-    { id: 'services', label: 'Services' },
-    { id: 'reservations', label: 'Réservations' },
-  ];
-
-  return (
-    <>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,400;1,600&family=Inter:wght@300;400;500;600&display=swap');
-        .salon-nav-link { cursor:pointer; font-size:14px; font-weight:500; letter-spacing:0.05em; padding:6px 4px; border-bottom:2px solid transparent; transition:border-color 0.2s, color 0.2s; font-family:'Inter',sans-serif; background:none; border-top:none; border-left:none; border-right:none; }
-        .salon-nav-link:hover { border-bottom-color:${ca}; color:${ca}; }
-        .salon-nav-link.active { border-bottom-color:${ca}; color:${ca}; }
-      `}</style>
-      <nav style={{
-        position: 'fixed', top: 0, left: 0, right: 0, zIndex: 1000,
-        background: scrolled ? cp : 'transparent',
-        backdropFilter: scrolled ? 'blur(12px)' : 'none',
-        transition: 'background 0.4s, backdrop-filter 0.4s',
-        borderRadius: scrolled ? '0 0 20px 20px' : '0',
-        padding: '0 32px',
-      }}>
-        <div style={{ maxWidth: 1300, margin: '0 auto', height: 72, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          {/* Logo */}
-          <div
-            onClick={() => setPage('accueil')}
-            style={{ cursor: 'pointer', fontFamily: "'Cormorant Garamond', serif", fontSize: 22, fontWeight: 600, color: '#fff', letterSpacing: '0.1em' }}
-          >
-            {config.nomSalon.toUpperCase()}
-          </div>
-
-          {/* Desktop links */}
-          <div style={{ display: 'flex', gap: 28, alignItems: 'center' }}>
-            {navLinks.map(l => (
-              <button
-                key={l.id}
-                className={`salon-nav-link${page === l.id ? ' active' : ''}`}
-                onClick={() => { setPage(l.id); setMenuOpen(false); }}
-                style={{ color: page === l.id ? ca : '#fff' }}
-              >
-                {l.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </nav>
-    </>
-  );
-}
-
-// ─── PAGE ACCUEIL ─────────────────────────────────────────────────────────────
-
-function PageAccueil({ config, setPage }: { config: ConfigSalon; setPage: (p: string) => void }) {
-  const { isMobile } = useIsMobile();
-  const parallax = useParallax();
-  const cp = config.couleurPrimaire;
-  const ca = config.couleurAccent;
-  const cf = config.couleurFond;
-  const cs = config.couleurFondSombre;
-
-  // Scroll reveal hooks
-  const rv1 = useScrollReveal(0.1);
-  const rv2 = useScrollReveal(0.1);
-  const rv3 = useScrollReveal(0.1);
-  const rv4 = useScrollReveal(0.1);
-  const rv5 = useScrollReveal(0.1);
-  const rv6 = useScrollReveal(0.05);
-  const rv7 = useScrollReveal(0.1);
-
-  // Galerie scroll
-  const galerieRef = useRef<HTMLDivElement>(null);
-
-  const scrollGalerie = (dir: number) => {
-    if (galerieRef.current) galerieRef.current.scrollBy({ left: dir * 320, behavior: 'smooth' });
-  };
-
-  // Service actif (slider)
-  const [serviceActif, setServiceActif] = useState(0);
-  const services = config.services;
-
-  useEffect(() => {
-    const id = setInterval(() => setServiceActif(s => (s + 1) % services.length), 4000);
+    if (!auto) return;
+    const id = setInterval(() => setTournee(f => !f), 3500);
     return () => clearInterval(id);
-  }, [services.length]);
-
+  }, [auto]);
+  const page: React.CSSProperties = { position: 'absolute', inset: 0, borderRadius: 24, overflow: 'hidden' };
   return (
-    <div style={{ fontFamily: "'Inter', sans-serif", color: config.couleurTexte, background: cf }}>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;0,700;1,300;1,400;1,600;1,700&family=Inter:wght@300;400;500;600&display=swap');
-
-        /* === HERO === */
-        .salon-hero-text { animation: slideUp 1.1s cubic-bezier(.22,1,.36,1) both; }
-        @keyframes slideUp { from { opacity:0; transform:translateY(40px); } to { opacity:1; transform:translateY(0); } }
-
-        /* === BOOK FLIP === */
-        .book-container { perspective: 1200px; }
-        .book-page {
-          transform-style: preserve-3d;
-          transition: transform 0.9s cubic-bezier(.45,.05,.55,.95);
-          transform-origin: left center;
-        }
-        .book-page.flipped { transform: rotateY(-160deg); }
-        .book-page-back { position:absolute; top:0; left:0; width:100%; height:100%; backface-visibility:hidden; transform:rotateY(180deg); }
-        .book-page-front { backface-visibility:hidden; }
-
-        /* === TWIST PHOTO === */
-        .twist-photo {
-          transition: transform 0.8s cubic-bezier(.34,1.56,.64,1), box-shadow 0.4s;
-          cursor:pointer;
-        }
-        .twist-photo:hover { transform: perspective(800px) rotateY(-8deg) rotateX(4deg) scale(1.04); box-shadow: 20px 20px 50px rgba(0,0,0,0.25); }
-
-        /* === SCROLL REVEAL === */
-        .reveal { opacity:0; transform:translateY(50px); transition: opacity 0.8s ease, transform 0.8s ease; }
-        .reveal.visible { opacity:1; transform:translateY(0); }
-        .reveal-left { opacity:0; transform:translateX(-60px); transition: opacity 0.8s ease, transform 0.8s ease; }
-        .reveal-left.visible { opacity:1; transform:translateX(0); }
-        .reveal-right { opacity:0; transform:translateX(60px); transition: opacity 0.8s ease, transform 0.8s ease; }
-        .reveal-right.visible { opacity:1; transform:translateX(0); }
-
-        /* === BTN === */
-        .salon-btn-accent {
-          background: ${ca}; color: #1a1a1a; border:none; border-radius:50px; padding:16px 40px;
-          font-size:14px; font-weight:600; letter-spacing:0.08em; cursor:pointer;
-          transition: transform 0.2s, box-shadow 0.2s, filter 0.2s;
-          font-family:'Inter',sans-serif;
-        }
-        .salon-btn-accent:hover { transform:scale(1.04); box-shadow:0 8px 30px rgba(0,0,0,0.2); filter:brightness(1.05); }
-        .salon-btn-outline {
-          background:transparent; color:#fff; border:2px solid #fff; border-radius:50px; padding:14px 36px;
-          font-size:14px; font-weight:500; letter-spacing:0.08em; cursor:pointer;
-          transition: background 0.2s, color 0.2s;
-          font-family:'Inter',sans-serif;
-        }
-        .salon-btn-outline:hover { background:#fff; color:${cp}; }
-
-        /* === GALERIE SCROLL === */
-        .galerie-scroll::-webkit-scrollbar { height:4px; }
-        .galerie-scroll::-webkit-scrollbar-track { background:transparent; }
-        .galerie-scroll::-webkit-scrollbar-thumb { background:${cp}60; border-radius:2px; }
-
-        /* === BADGE CIRCULAIRE === */
-        @keyframes rotateBadge { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
-        .badge-rotate { animation: rotateBadge 10s linear infinite; transform-origin:center; }
-
-        /* === SERVICE SLIDE === */
-        .service-slide { transition: opacity 0.5s ease, transform 0.5s ease; }
-
-        /* === CARTE EQUIPE === */
-        .carte-equipe { transition: transform 0.4s cubic-bezier(.34,1.56,.64,1), box-shadow 0.3s; }
-        .carte-equipe:hover { transform: translateY(-8px) rotate(-1deg); box-shadow: 0 20px 50px rgba(0,0,0,0.15); }
-
-        /* === FOOTER GÉANT === */
-        .footer-nom { font-size: clamp(40px, 8vw, 110px); line-height:1; letter-spacing:-0.02em; }
-      `}</style>
-
-      {/* ══ 1. HERO ══════════════════════════════════════════════════════════ */}
-      <section style={{ position: 'relative', height: '100vh', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        {/* Photo parallax */}
-        <div style={{
-          position: 'absolute', inset: 0,
-          backgroundImage: `url(${config.photoHero})`,
-          backgroundSize: 'cover', backgroundPosition: 'center',
-          transform: `translateY(${parallax}px)`,
-          filter: 'brightness(0.55)',
-        }} />
-
-        {/* Overlay gradient */}
-        <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(to bottom, ${cp}33, transparent 40%, ${cp}66)` }} />
-
-        {/* Texte */}
-        <div className="salon-hero-text" style={{ position: 'relative', textAlign: 'center', color: '#fff', padding: '0 24px', maxWidth: 800 }}>
-          <p style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 'clamp(13px, 1.5vw, 16px)', letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 20, opacity: 0.85, animationDelay: '0.2s' }}>
-            {config.nomSalon}
-          </p>
-          <h1 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 'clamp(36px, 6vw, 80px)', fontWeight: 300, lineHeight: 1.1, marginBottom: 32 }}>
-            {config.slogan.split(' ').map((mot, i, arr) => (
-              i === arr.length - 1
-                ? <em key={i} style={{ fontStyle: 'italic' }}>{mot}</em>
-                : <span key={i}>{mot} </span>
-            ))}
-          </h1>
-          <p style={{ fontSize: 'clamp(14px, 1.6vw, 17px)', opacity: 0.85, marginBottom: 40, lineHeight: 1.7, maxWidth: 560, margin: '0 auto 40px' }}>
-            {config.description}
-          </p>
-          <div style={{ display: 'flex', gap: 16, justifyContent: 'center', flexWrap: 'wrap' }}>
-            <button className="salon-btn-accent" onClick={() => setPage('reservations')}>
-              {config.boutonReservationTexte}
-            </button>
-            <button className="salon-btn-outline" onClick={() => setPage('services')}>
-              Nos services
-            </button>
-          </div>
+    <button type="button" aria-label="Tourner la page" title="Cliquez pour tourner la page" onClick={() => { setAuto(false); setTournee(f => !f); }}
+      style={{ display: 'block', width: '100%', position: 'relative', height: hauteur, cursor: 'pointer', perspective: 1200, background: 'none', border: 'none' }}>
+      <div style={{ ...page, boxShadow: '0 20px 60px rgba(0,0,0,0.15)' }}><Photo src={photo2} /></div>
+      <div className={`vsl-page${tournee ? ' vsl-tournee' : ''}`} style={{ position: 'absolute', inset: 0, zIndex: 2 }}>
+        <div style={{ ...page, backfaceVisibility: 'hidden', boxShadow: '4px 8px 40px rgba(0,0,0,0.2)' }}>
+          <Photo src={photo1} />
+          <span style={{ position: 'absolute', bottom: 20, right: 20, background: ca, borderRadius: 50, padding: '8px 16px', fontSize: 12, fontWeight: 600, color: encre(ca), fontFamily: INTER }}>← Cliquez</span>
         </div>
-
-        {/* Badge circulaire */}
-        <div style={{ position: 'absolute', bottom: 80, right: 60, width: 110, height: 110 }}>
-          <svg viewBox="0 0 110 110" style={{ width: '100%', height: '100%' }}>
-            <defs>
-              <path id="circle-text" d="M55,55 m-40,0 a40,40 0 1,1 80,0 a40,40 0 1,1 -80,0" />
-            </defs>
-            <circle cx="55" cy="55" r="50" fill={ca} />
-            <g className="badge-rotate">
-              <text fill="#1a1a1a" fontSize="9.5" fontWeight="600" fontFamily="Inter,sans-serif" letterSpacing="2.5">
-                <textPath href="#circle-text">RÉSERVER • MAINTENANT • RÉSERVER • MAINTENANT •</textPath>
-              </text>
-            </g>
-            <text x="55" y="50" textAnchor="middle" fill="#1a1a1a" fontSize="13" fontFamily="'Cormorant Garamond',serif" fontStyle="italic">Book</text>
-            <text x="55" y="67" textAnchor="middle" fill="#1a1a1a" fontSize="13" fontFamily="'Cormorant Garamond',serif" fontStyle="italic">Now</text>
-          </svg>
-        </div>
-
-        {/* Texte défilant bas */}
-        <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, overflow: 'hidden', height: 56, background: `${cp}cc`, display: 'flex', alignItems: 'center' }}>
-          <div style={{
-            display: 'flex', gap: isMobile ? 32 : 80, animation: 'marquee 18s linear infinite', whiteSpace: 'nowrap',
-            fontFamily: "'Cormorant Garamond', serif", fontSize: 20, fontStyle: 'italic', color: '#fff', opacity: 0.9,
-          }}>
-            {[...Array(4)].map((_, i) => (
-              <span key={i}>
-                Coupe &amp; Style &nbsp;·&nbsp; Couleur &nbsp;·&nbsp; Soins &nbsp;·&nbsp; Balayage &nbsp;·&nbsp; Kératine &nbsp;·&nbsp;
-              </span>
-            ))}
-          </div>
-          <style>{`@keyframes marquee { from{transform:translateX(0)} to{transform:translateX(-50%)} }`}</style>
-        </div>
-      </section>
-
-      {/* ══ 2. À PROPOS — BOOK FLIP ══════════════════════════════════════════ */}
-      <section style={{ background: cf, padding: '100px 24px' }}>
-        <div style={{ maxWidth: 1200, margin: '0 auto', display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: isMobile ? 32 : 80, alignItems: 'center' }}>
-
-          {/* Texte gauche */}
-          <div ref={rv1.ref} className={`reveal-left${rv1.visible ? ' visible' : ''}`}>
-            <p style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 13, letterSpacing: '0.2em', textTransform: 'uppercase', color: cp, marginBottom: 20 }}>À propos</p>
-            <h2 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 'clamp(32px, 4vw, 54px)', fontWeight: 400, lineHeight: 1.15, marginBottom: 24 }}>
-              {config.aPropsTitre.split(' ').slice(0, 3).join(' ')}{' '}
-              <em style={{ fontStyle: 'italic', color: cp }}>{config.aPropsTitre.split(' ').slice(3).join(' ')}</em>
-            </h2>
-            <p style={{ fontSize: 15, lineHeight: 1.8, color: '#555', marginBottom: 16 }}>{config.aPropsTexte1}</p>
-            <p style={{ fontSize: 15, lineHeight: 1.8, color: cp, fontStyle: 'italic' }}>{config.aPropsTexte2}</p>
-            <div style={{ marginTop: 36 }}>
-              <button className="salon-btn-accent" onClick={() => setPage('reservations')}>
-                Réserver →
-              </button>
-            </div>
-          </div>
-
-          {/* Book flip photos droite */}
-          <div ref={rv2.ref} className={`reveal-right${rv2.visible ? ' visible' : ''}`}>
-            <BookFlip photo1={config.photoAPropos1} photo2={config.photoAPropos2} cp={cp} ca={ca} />
-          </div>
-        </div>
-      </section>
-
-      {/* ══ 3. NOS SERVICES — Slider avec photo ovale ══════════════════════════ */}
-      <section style={{ background: cp, padding: '100px 24px' }}>
-        <div ref={rv3.ref} className={`reveal${rv3.visible ? ' visible' : ''}`} style={{ maxWidth: 1300, margin: '0 auto', display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: isMobile ? 24 : 60, alignItems: 'center' }}>
-
-          {/* Texte */}
-          <div style={{ color: '#fff' }}>
-            <p style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 13, letterSpacing: '0.2em', textTransform: 'uppercase', opacity: 0.7, marginBottom: 20 }}>Ce que nous offrons</p>
-            <h2 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 'clamp(36px, 4vw, 60px)', fontWeight: 300, lineHeight: 1.1, marginBottom: 32 }}>
-              Nos <em style={{ fontStyle: 'italic' }}>services</em>
-            </h2>
-            <p style={{ fontSize: 15, lineHeight: 1.8, opacity: 0.85, marginBottom: 32, maxWidth: 380 }}>
-              Chez {config.nomSalon}, nous prenons soin de chaque client. De la santé de vos cheveux à votre style, nous vous offrons le meilleur.
-            </p>
-            <button className="salon-btn-accent" onClick={() => setPage('services')} style={{ marginBottom: 40 }}>
-              Voir tous les services
-            </button>
-
-            {/* Indicateurs */}
-            <div style={{ display: 'flex', gap: 10 }}>
-              {services.map((_, i) => (
-                <button key={i} onClick={() => setServiceActif(i)} style={{
-                  width: i === serviceActif ? 28 : 10, height: 10,
-                  borderRadius: 5, border: 'none', cursor: 'pointer',
-                  background: i === serviceActif ? ca : 'rgba(255,255,255,0.35)',
-                  transition: 'width 0.3s, background 0.3s',
-                }} />
-              ))}
-            </div>
-          </div>
-
-          {/* Photo ovale + nom service (twist) */}
-          <div style={{ position: 'relative' }}>
-            {services.map((s, i) => (
-              <div key={i} className="twist-photo" style={{
-                position: i === 0 ? 'relative' : 'absolute',
-                top: 0, left: 0,
-                opacity: i === serviceActif ? 1 : 0,
-                transform: i === serviceActif ? 'perspective(800px) rotateY(0deg)' : 'perspective(800px) rotateY(15deg)',
-                transition: 'opacity 0.6s ease, transform 0.6s ease',
-                pointerEvents: i === serviceActif ? 'auto' : 'none',
-              }}>
-                <div style={{
-                  borderRadius: '50% 40% 55% 40% / 50% 45% 55% 50%',
-                  overflow: 'hidden',
-                  width: '100%',
-                  aspectRatio: '3/4',
-                  maxHeight: 520,
-                }}>
-                  <img src={s.photo} alt={s.nom} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                </div>
-                {/* Étiquette nom */}
-                <div style={{
-                  position: 'absolute', bottom: 30, right: -20,
-                  background: ca, borderRadius: 12, padding: '12px 24px',
-                  fontFamily: "'Cormorant Garamond', serif", fontSize: 18, fontStyle: 'italic',
-                  color: '#1a1a1a', fontWeight: 600, boxShadow: '0 8px 30px rgba(0,0,0,0.2)',
-                }}>
-                  {s.nom}<br />
-                  <span style={{ fontSize: 12, fontStyle: 'normal', fontFamily: "'Inter', sans-serif", fontWeight: 400, opacity: 0.8 }}>{s.sousNom}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ══ 4. TRANSFORMATIONS — Galerie scroll horizontal ════════════════════ */}
-      <section style={{ background: cf, padding: '100px 0' }}>
-        <div ref={rv4.ref} className={`reveal${rv4.visible ? ' visible' : ''}`}>
-          <div style={{ textAlign: 'center', marginBottom: 48, padding: '0 24px' }}>
-            <h2 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 'clamp(32px, 4.5vw, 58px)', fontWeight: 400 }}>
-              Hair <em style={{ fontStyle: 'italic', color: cp }}>transformations</em>
-            </h2>
-            <p style={{ fontSize: 14, color: '#888', marginTop: 12, maxWidth: 500, margin: '12px auto 0' }}>
-              Découvrez quelques-unes de nos transformations réalisées par notre équipe de stylistes passionnés.
-            </p>
-          </div>
-
-          {/* Badge scroll */}
-          <div style={{ position: 'relative', marginBottom: 8 }}>
-            <div style={{ position: 'absolute', left: 60, top: '50%', transform: 'translateY(-50%)', zIndex: 10, pointerEvents: 'none' }}>
-              <div style={{ width: 80, height: 80, borderRadius: '50%', background: ca, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 20px rgba(0,0,0,0.15)' }}>
-                <span style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 15, fontStyle: 'italic', color: '#1a1a1a' }}>Scroll</span>
-              </div>
-            </div>
-
-            {/* Galerie */}
-            <div ref={galerieRef} className="galerie-scroll" style={{ display: 'flex', gap: 16, overflowX: 'auto', padding: '0 120px 16px', scrollSnapType: 'x mandatory' }}>
-              {config.galerie.map((url, i) => (
-                <div key={i} className="twist-photo" style={{
-                  flexShrink: 0, width: 280, height: 360,
-                  borderRadius: i % 2 === 0 ? '40% 40% 45% 45% / 50% 50% 55% 55%' : '45% 45% 40% 40% / 55% 55% 50% 50%',
-                  overflow: 'hidden', scrollSnapAlign: 'start',
-                }}>
-                  <img src={url} alt={`transformation ${i + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Bouton navigation */}
-          <div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginTop: 24 }}>
-            <button onClick={() => scrollGalerie(-1)} style={{ width: 48, height: 48, borderRadius: '50%', border: `2px solid ${cp}`, background: 'transparent', cursor: 'pointer', fontSize: 18, color: cp, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>←</button>
-            <button className="salon-btn-accent" onClick={() => setPage('reservations')}>
-              Réserver →
-            </button>
-            <button onClick={() => scrollGalerie(1)} style={{ width: 48, height: 48, borderRadius: '50%', border: `2px solid ${cp}`, background: 'transparent', cursor: 'pointer', fontSize: 18, color: cp, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>→</button>
-          </div>
-        </div>
-      </section>
-
-      {/* ══ 5. L'ESPACE / THE SPACE ══════════════════════════════════════════ */}
-      <section style={{ background: cp, padding: '100px 24px' }}>
-        <div ref={rv5.ref} className={`reveal${rv5.visible ? ' visible' : ''}`} style={{ maxWidth: 1200, margin: '0 auto', display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: isMobile ? 32 : 80, alignItems: 'center' }}>
-          <div style={{ color: '#fff' }}>
-            <p style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 13, letterSpacing: '0.2em', textTransform: 'uppercase', opacity: 0.7, marginBottom: 20 }}>Notre espace</p>
-            <h2 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 'clamp(36px, 4vw, 58px)', fontWeight: 300, lineHeight: 1.1, marginBottom: 24 }}>
-              The <em style={{ fontStyle: 'italic' }}>space</em>
-            </h2>
-            <div style={{ width: '100%', height: 1, background: 'rgba(255,255,255,0.3)', marginBottom: 32 }} />
-            <p style={{ fontSize: 15, lineHeight: 1.8, opacity: 0.85, marginBottom: 16, maxWidth: 420 }}>
-              Notre salon luxueux au cœur de la ville propose des intérieurs chic et modernes avec un mobilier élégant et une atmosphère sereine et accueillante.
-            </p>
-            <p style={{ fontSize: 15, lineHeight: 1.8, opacity: 0.75, maxWidth: 420 }}>
-              L'espace a été pensé pour que chaque client vive une expérience confortable et indulgente lors de sa visite.
-            </p>
-            <div style={{ marginTop: 40 }}>
-              <button className="salon-btn-outline" onClick={() => setPage('reservations')}>
-                Réserver maintenant
-              </button>
-            </div>
-          </div>
-
-          {/* Photos empilées avec twist */}
-          <div style={{ position: 'relative', height: 500 }}>
-            <div className="twist-photo" style={{
-              position: 'absolute', top: 0, left: 0, width: '75%', height: '70%',
-              borderRadius: 20, overflow: 'hidden',
-              boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
-            }}>
-              <img src={config.photoAPropos1} alt="salon" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            </div>
-            <div className="twist-photo" style={{
-              position: 'absolute', bottom: 0, right: 0, width: '65%', height: '65%',
-              borderRadius: 20, overflow: 'hidden',
-              boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
-              border: `4px solid ${cf}`,
-            }}>
-              <img src={config.photoAPropos2} alt="salon intérieur" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            </div>
-            {/* Badge */}
-            <div style={{
-              position: 'absolute', bottom: 40, right: -10, width: 100, height: 100,
-              zIndex: 10,
-            }}>
-              <svg viewBox="0 0 100 100" style={{ width: '100%', height: '100%' }}>
-                <defs><path id="c2" d="M50,50 m-36,0 a36,36 0 1,1 72,0 a36,36 0 1,1 -72,0" /></defs>
-                <circle cx="50" cy="50" r="46" fill={ca} />
-                <g className="badge-rotate">
-                  <text fill="#1a1a1a" fontSize="8.5" fontWeight="600" fontFamily="Inter,sans-serif" letterSpacing="2">
-                    <textPath href="#c2">Book Now • Book Now • Book Now • </textPath>
-                  </text>
-                </g>
-                <text x="50" y="55" textAnchor="middle" fill="#1a1a1a" fontSize="20" fontFamily="'Cormorant Garamond',serif" fontStyle="italic">✂</text>
-              </svg>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ══ 6. ÉQUIPE ════════════════════════════════════════════════════════ */}
-      <section style={{ background: cf, padding: '100px 24px' }}>
-        <div ref={rv6.ref} className={`reveal${rv6.visible ? ' visible' : ''}`} style={{ maxWidth: 1200, margin: '0 auto' }}>
-          <div style={{ textAlign: 'center', marginBottom: 64 }}>
-            <p style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 13, letterSpacing: '0.2em', textTransform: 'uppercase', color: cp, marginBottom: 12 }}>Notre équipe</p>
-            <h2 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 'clamp(32px, 4vw, 54px)', fontWeight: 400 }}>
-              Meet the <em style={{ fontStyle: 'italic', color: cp }}>team</em>
-            </h2>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(config.equipe.length, 3)}, 1fr)`, gap: 32 }}>
-            {config.equipe.map((m, i) => (
-              <div key={i} className="carte-equipe" style={{ borderRadius: 24, overflow: 'hidden', background: '#fff', boxShadow: '0 4px 24px rgba(0,0,0,0.08)', position: 'relative' }}>
-                {/* Badge rôle */}
-                <div style={{ position: 'absolute', top: 20, left: '50%', transform: 'translateX(-50%)', background: ca, borderRadius: 50, padding: '6px 18px', fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#1a1a1a', zIndex: 2, whiteSpace: 'nowrap' }}>
-                  {m.role}
-                </div>
-                {/* Photo */}
-                <div style={{ height: 380, overflow: 'hidden' }}>
-                  <img src={m.photo} alt={m.nom} style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.5s ease' }}
-                    onMouseEnter={e => (e.currentTarget.style.transform = 'scale(1.05)')}
-                    onMouseLeave={e => (e.currentTarget.style.transform = 'scale(1)')}
-                  />
-                </div>
-                {/* Nom */}
-                <div style={{ background: ca, padding: '14px 20px', textAlign: 'center' }}>
-                  <p style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 20, fontStyle: 'italic', color: '#1a1a1a', fontWeight: 600 }}>{m.nom}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ══ 7. CTA RÉSERVATION ═══════════════════════════════════════════════ */}
-      <section ref={rv7.ref} className={`reveal${rv7.visible ? ' visible' : ''}`} style={{ background: ca, padding: '80px 24px', textAlign: 'center' }}>
-        <h2 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 'clamp(28px, 4vw, 52px)', fontWeight: 400, color: '#1a1a1a', marginBottom: 16 }}>
-          Prêt(e) à vivre l'expérience <em style={{ fontStyle: 'italic' }}>{config.nomSalon}</em> ?
-        </h2>
-        <p style={{ fontSize: 15, color: '#333', marginBottom: 36, maxWidth: 500, margin: '0 auto 36px' }}>
-          {config.messageReservation}
-        </p>
-        <button onClick={() => setPage('reservations')} style={{
-          background: '#1a1a1a', color: ca, border: 'none', borderRadius: 50, padding: '18px 48px',
-          fontSize: 15, fontWeight: 700, cursor: 'pointer', letterSpacing: '0.08em',
-          fontFamily: "'Inter', sans-serif",
-          transition: 'transform 0.2s, box-shadow 0.2s',
-        }}
-          onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.transform = 'scale(1.04)'; }}
-          onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.transform = 'scale(1)'; }}>
-          {config.boutonReservationTexte}
-        </button>
-      </section>
-
-      {/* ══ 8. FOOTER ════════════════════════════════════════════════════════ */}
-      <footer style={{ background: ca, padding: '60px 40px 30px' }}>
-        {/* Nom géant */}
-        <div className="footer-nom" style={{
-          fontFamily: "'Cormorant Garamond', serif", fontWeight: 700,
-          color: '#1a1a1a', marginBottom: 48, lineHeight: 1,
-          letterSpacing: '-0.02em',
-        }}>
-          {config.nomSalon.toUpperCase()}
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 40, borderTop: '1px solid rgba(0,0,0,0.15)', paddingTop: 40, marginBottom: 32 }}>
-          {/* Description */}
-          <div>
-            <p style={{ fontSize: 14, lineHeight: 1.7, color: '#333', maxWidth: 260 }}>{config.aPropsTexte1}</p>
-          </div>
-          {/* Horaires */}
-          <div>
-            <h4 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 20, fontStyle: 'italic', color: '#1a1a1a', marginBottom: 12 }}>Opening Hours</h4>
-            <p style={{ fontSize: 14, color: '#333', marginBottom: 6 }}>{config.adresse}</p>
-            <p style={{ fontSize: 14, color: '#333', marginBottom: 6 }}>{config.ville}</p>
-            <p style={{ fontSize: 14, color: '#333' }}>{config.horaires}</p>
-          </div>
-          {/* Contact */}
-          <div>
-            <h4 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 20, fontStyle: 'italic', color: '#1a1a1a', marginBottom: 12 }}>Contact</h4>
-            <p style={{ fontSize: 14, color: '#333', marginBottom: 6 }}>{config.email}</p>
-            <p style={{ fontSize: 14, color: '#333' }}>{config.telephone}</p>
-          </div>
-          {/* Suivre */}
-          <div>
-            <h4 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 20, fontStyle: 'italic', color: '#1a1a1a', marginBottom: 12 }}>Follow</h4>
-            <p style={{ fontSize: 14, color: '#333' }}>{config.instagramHandle}</p>
-          </div>
-        </div>
-
-        <div style={{ borderTop: '1px solid rgba(0,0,0,0.1)', paddingTop: 20, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-          <p style={{ fontSize: 12, color: '#555' }}>© {new Date().getFullYear()} by {config.nomSalon}</p>
-          <div style={{ display: 'flex', gap: 24 }}>
-            <span style={{ fontSize: 12, color: '#555', cursor: 'pointer' }}>Politique de confidentialité</span>
-            <span style={{ fontSize: 12, color: '#555', cursor: 'pointer' }}>Conditions d'utilisation</span>
-          </div>
-        </div>
-      </footer>
-    </div>
-  );
-}
-
-// ─── COMPOSANT BOOK FLIP ──────────────────────────────────────────────────────
-
-function BookFlip({ photo1, photo2, cp, ca }: { photo1: string; photo2: string; cp: string; ca: string }) {
-  const { isMobile } = useIsMobile();
-  const [flipped, setFlipped] = useState(false);
-  const [autoFlip, setAutoFlip] = useState(true);
-
-  useEffect(() => {
-    if (!autoFlip) return;
-    const id = setInterval(() => setFlipped(f => !f), 3500);
-    return () => clearInterval(id);
-  }, [autoFlip]);
-
-  return (
-    <div
-      className="book-container"
-      style={{ position: 'relative', height: 500, cursor: 'pointer' }}
-      onClick={() => { setAutoFlip(false); setFlipped(f => !f); }}
-      title="Cliquez pour tourner la page"
-    >
-      {/* Page fond (photo 2) — toujours visible dessous */}
-      <div style={{ position: 'absolute', inset: 0, borderRadius: 24, overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,0.15)' }}>
-        <img src={photo2} alt="salon 2" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        <div style={{ ...page, backfaceVisibility: 'hidden', transform: 'rotateY(180deg)', background: cp }}><Photo src={photo2} style={{ transform: 'scaleX(-1)' }} /></div>
       </div>
-
-      {/* Page avant (photo 1) — tourne comme un livre */}
-      <div className={`book-page${flipped ? ' flipped' : ''}`} style={{ position: 'absolute', inset: 0, zIndex: 2 }}>
-        {/* Face avant */}
-        <div className="book-page-front" style={{ position: 'absolute', inset: 0, borderRadius: 24, overflow: 'hidden', boxShadow: '4px 8px 40px rgba(0,0,0,0.2)' }}>
-          <img src={photo1} alt="salon 1" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          {/* Hint */}
-          <div style={{ position: 'absolute', bottom: 20, right: 20, background: ca, borderRadius: 50, padding: '8px 16px', fontSize: 12, fontWeight: 600, color: '#1a1a1a', fontFamily: "'Inter', sans-serif" }}>
-            ← Cliquez
-          </div>
-        </div>
-        {/* Face arrière */}
-        <div className="book-page-back" style={{ position: 'absolute', inset: 0, borderRadius: 24, overflow: 'hidden', background: cp }}>
-          <img src={photo2} alt="salon 2 dos" style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }} />
-        </div>
-      </div>
-
-      {/* Ombre de reliure */}
       <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 6, background: 'linear-gradient(to right, rgba(0,0,0,0.2), transparent)', zIndex: 3, borderRadius: '24px 0 0 24px' }} />
-    </div>
+    </button>
   );
 }
 
-// ─── PAGE À PROPOS ────────────────────────────────────────────────────────────
-
-function PageAPropos({ config, setPage }: { config: ConfigSalon; setPage: (p: string) => void }) {
-  const { isMobile } = useIsMobile();
-  const cp = config.couleurPrimaire;
-  const ca = config.couleurAccent;
-  const cf = config.couleurFond;
-  const rv1 = useScrollReveal(0.05);
-  const rv2 = useScrollReveal(0.05);
-
+// Pastille ronde au texte qui tourne
+function Pastille({ taille, ca, tour, centre }: { taille: number; ca: string; tour: string; centre: React.ReactNode }) {
+  const [id] = useState(() => `vsl-c${Math.random().toString(36).slice(2, 8)}`);
   return (
-    <div style={{ background: cf, minHeight: '100vh', paddingTop: 100, fontFamily: "'Inter', sans-serif" }}>
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&family=Inter:wght@300;400;500;600&display=swap');`}</style>
-
-      {/* Hero about */}
-      <div style={{ maxWidth: 1200, margin: '0 auto', padding: '60px 24px 80px', display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: isMobile ? 32 : 80, alignItems: 'center' }}>
-        <div ref={rv1.ref} className={`reveal-left${rv1.visible ? ' visible' : ''}`}>
-          <style>{`.reveal-left{opacity:0;transform:translateX(-60px);transition:opacity .8s ease,transform .8s ease}.reveal-left.visible{opacity:1;transform:translateX(0)}`}</style>
-          <p style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 13, letterSpacing: '0.2em', textTransform: 'uppercase', color: cp, marginBottom: 16 }}>Notre histoire</p>
-          <h1 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 'clamp(36px, 4vw, 60px)', fontWeight: 400, lineHeight: 1.1, marginBottom: 28 }}>
-            {config.aPropsTitre.split(' ').slice(0, 3).join(' ')}{' '}
-            <em style={{ fontStyle: 'italic', color: cp }}>{config.aPropsTitre.split(' ').slice(3).join(' ')}</em>
-          </h1>
-          <p style={{ fontSize: 15, lineHeight: 1.9, color: '#555', marginBottom: 20 }}>{config.aPropsTexte1}</p>
-          <p style={{ fontSize: 15, lineHeight: 1.9, color: '#666', fontStyle: 'italic', marginBottom: 36 }}>{config.aPropsTexte2}</p>
-          <button
-            className="salon-btn-accent"
-            onClick={() => setPage('reservations')}
-            style={{ background: ca, color: '#1a1a1a', border: 'none', borderRadius: 50, padding: '16px 40px', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: "'Inter', sans-serif", letterSpacing: '0.08em' }}
-          >
-            Réserver maintenant
-          </button>
-        </div>
-        <div ref={rv2.ref} style={{ opacity: rv2.visible ? 1 : 0, transform: rv2.visible ? 'none' : 'translateX(60px)', transition: 'all 0.8s ease' }}>
-          <BookFlip photo1={config.photoAPropos1} photo2={config.photoAPropos2} cp={cp} ca={ca} />
-        </div>
-      </div>
-
-      {/* Valeurs */}
-      <div style={{ background: cp, padding: '80px 24px' }}>
-        <div style={{ maxWidth: 1000, margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 40, textAlign: 'center' }}>
-          {[
-            { icon: '✂️', titre: 'Expertise', texte: 'Stylistes certifiés avec des années d\'expérience et une passion pour leur métier.' },
-            { icon: '🌿', titre: 'Produits premium', texte: 'Nous utilisons uniquement des produits respectueux de vos cheveux et de l\'environnement.' },
-            { icon: '💛', titre: 'Expérience client', texte: 'Chaque visite est une expérience personnalisée du début à la fin.' },
-          ].map((v, i) => (
-            <div key={i} style={{ color: '#fff' }}>
-              <div style={{ fontSize: 36, marginBottom: 16 }}>{v.icon}</div>
-              <h3 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 24, fontStyle: 'italic', marginBottom: 12 }}>{v.titre}</h3>
-              <p style={{ fontSize: 14, lineHeight: 1.7, opacity: 0.85 }}>{v.texte}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Équipe */}
-      <div style={{ maxWidth: 1200, margin: '0 auto', padding: '80px 24px' }}>
-        <div style={{ textAlign: 'center', marginBottom: 56 }}>
-          <h2 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 'clamp(28px, 4vw, 50px)', fontWeight: 400 }}>
-            Meet the <em style={{ fontStyle: 'italic', color: cp }}>team</em>
-          </h2>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(config.equipe.length, 3)}, 1fr)`, gap: 28 }}>
-          {config.equipe.map((m, i) => (
-            <div key={i} style={{ borderRadius: 20, overflow: 'hidden', background: '#fff', boxShadow: '0 4px 20px rgba(0,0,0,0.08)', position: 'relative', transition: 'transform 0.3s', cursor: 'default' }}
-              onMouseEnter={e => (e.currentTarget as HTMLDivElement).style.transform = 'translateY(-6px)'}
-              onMouseLeave={e => (e.currentTarget as HTMLDivElement).style.transform = 'translateY(0)'}
-            >
-              <div style={{ position: 'absolute', top: 16, left: '50%', transform: 'translateX(-50%)', background: ca, borderRadius: 50, padding: '5px 14px', fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#1a1a1a', zIndex: 2, whiteSpace: 'nowrap' }}>
-                {m.role}
-              </div>
-              <div style={{ height: 320, overflow: 'hidden' }}>
-                <img src={m.photo} alt={m.nom} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              </div>
-              <div style={{ background: ca, padding: '12px 16px', textAlign: 'center' }}>
-                <p style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 18, fontStyle: 'italic', color: '#1a1a1a', fontWeight: 600 }}>{m.nom}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ─── PAGE SERVICES ────────────────────────────────────────────────────────────
-
-function PageServices({ config, setPage }: { config: ConfigSalon; setPage: (p: string) => void }) {
-  const cp = config.couleurPrimaire;
-  const ca = config.couleurAccent;
-  const cf = config.couleurFond;
-
-  const categories = Array.from(new Set(['Tous', ...config.services.map(s => s.categorie)]));
-  const [catActive, setCatActive] = useState('Tous');
-  const servicesFiltres = catActive === 'Tous' ? config.services : config.services.filter(s => s.categorie === catActive);
-
-  return (
-    <div style={{ background: cf, minHeight: '100vh', paddingTop: 100, fontFamily: "'Inter', sans-serif" }}>
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;1,400;1,600&family=Inter:wght@400;500;600&display=swap');`}</style>
-
-      {/* Hero services */}
-      <div style={{ textAlign: 'center', padding: '60px 24px 48px' }}>
-        <h1 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 'clamp(36px, 5vw, 72px)', fontWeight: 400 }}>
-          Book in your <em style={{ fontStyle: 'italic', color: cp }}>service</em>
-        </h1>
-        <p style={{ fontSize: 14, color: '#888', marginTop: 12 }}>Réservez votre prestation directement depuis notre agenda.</p>
-      </div>
-
-      {/* Filtres catégories */}
-      <div style={{ display: 'flex', justifyContent: 'center', gap: 12, flexWrap: 'wrap', padding: '0 24px 48px' }}>
-        {categories.map(c => (
-          <button key={c} onClick={() => setCatActive(c)} style={{
-            padding: '8px 22px', borderRadius: 50,
-            border: `2px solid ${catActive === c ? cp : '#ddd'}`,
-            background: catActive === c ? cp : 'transparent',
-            color: catActive === c ? '#fff' : '#555',
-            fontSize: 14, fontWeight: 500, cursor: 'pointer',
-            transition: 'all 0.2s', fontFamily: "'Inter', sans-serif",
-          }}>
-            {c}
-          </button>
-        ))}
-      </div>
-
-      {/* Liste services */}
-      <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 24px 80px' }}>
-        {servicesFiltres.map((s, i) => (
-          <div key={i} style={{
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            borderBottom: '1px solid #e5e0d8', padding: '24px 0',
-            gap: 20,
-          }}>
-            <div style={{ flex: 1 }}>
-              <h3 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 22, fontWeight: 400, color: '#1a1a1a' }}>{s.nom}</h3>
-              <p style={{ fontSize: 13, color: '#888', marginTop: 4 }}>{s.description}</p>
-            </div>
-            <div style={{ textAlign: 'center', minWidth: 80 }}>
-              <p style={{ fontSize: 14, color: '#666' }}>{s.duree}</p>
-              <p style={{ fontSize: 14, color: '#666', fontStyle: 'italic' }}>{s.prix}</p>
-            </div>
-            <button
-              onClick={() => setPage('reservations')}
-              style={{
-                background: cp, color: '#fff', border: 'none', borderRadius: 50, padding: '10px 24px',
-                fontSize: 14, fontWeight: 500, cursor: 'pointer', fontFamily: "'Inter', sans-serif",
-                transition: 'filter 0.2s',
-              }}
-              onMouseEnter={e => (e.currentTarget as HTMLButtonElement).style.filter = 'brightness(0.9)'}
-              onMouseLeave={e => (e.currentTarget as HTMLButtonElement).style.filter = 'brightness(1)'}
-            >
-              Réserver
-            </button>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// ─── PAGE CONTACT ─────────────────────────────────────────────────────────────
-
-function PageContact({ config }: { config: ConfigSalon }) {
-  const { isMobile } = useIsMobile();
-  const cp = config.couleurPrimaire;
-  const ca = config.couleurAccent;
-  const cf = config.couleurFond;
-
-  const [form, setForm] = useState({ prenom: '', nom: '', email: '', telephone: '', message: '' });
-  const [envoye, setEnvoye] = useState(false);
-  const [loading, setLoading] = useState(false);
-
-  const handleSubmit = async () => {
-    setLoading(true);
-    try {
-      await fetch('/api/studio/contact', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, salonNom: config.nomSalon, type: 'salon', vendeur_id: config.vendeurId || 0 }),
-      });
-    } catch {}
-    setEnvoye(true);
-    setLoading(false);
-  };
-
-  return (
-    <div style={{ background: ca, minHeight: '100vh', paddingTop: 80, fontFamily: "'Inter', sans-serif" }}>
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;1,400;1,600&family=Inter:wght@400;500;600&display=swap');`}</style>
-
-      {/* Hero contact */}
-      <div style={{ maxWidth: 1200, margin: '0 auto', padding: '40px 24px', display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 40, alignItems: 'start', minHeight: '50vh' }}>
-        {/* Photo avec overlay texte */}
-        <div style={{ borderRadius: 24, overflow: 'hidden', position: 'relative', height: 420 }}>
-          <img src={config.photoHero} alt="contact" style={{ width: '100%', height: '100%', objectFit: 'cover', filter: 'brightness(0.6)' }} />
-          <div style={{ position: 'absolute', bottom: 40, left: 40 }}>
-            <h1 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 'clamp(32px, 3vw, 48px)', fontWeight: 400, color: '#fff', lineHeight: 1.1 }}>
-              Contact <em style={{ fontStyle: 'italic' }}>Us</em>
-            </h1>
-          </div>
-        </div>
-
-        {/* Infos */}
-        <div style={{ background: cf, borderRadius: 24, padding: 48, display: 'flex', flexDirection: 'column', justifyContent: 'center', height: 420, boxSizing: 'border-box' }}>
-          <h2 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 32, fontStyle: 'italic', color: '#1a1a1a', marginBottom: 24 }}>
-            Get in touch
-          </h2>
-          <p style={{ fontSize: 14, color: cp, marginBottom: 6 }}>{config.email}</p>
-          <p style={{ fontSize: 14, color: '#555', marginBottom: 24 }}>{config.telephone}</p>
-          <p style={{ fontSize: 14, color: '#555', marginBottom: 4 }}>{config.adresse}</p>
-          <p style={{ fontSize: 14, color: '#555', marginBottom: 32 }}>{config.ville}</p>
-          <h3 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 24, fontStyle: 'italic', color: '#1a1a1a', marginBottom: 12 }}>
-            Opening Hours
-          </h3>
-          <p style={{ fontSize: 14, color: '#555' }}>{config.horaires}</p>
-        </div>
-      </div>
-
-      {/* Formulaire contact */}
-      <div style={{ background: cf, margin: '0 24px 0', borderRadius: 24, maxWidth: 1200 - 48, marginLeft: 'auto', marginRight: 'auto' }}>
-        <div style={{ padding: isMobile ? '48px 20px' : '60px 48px' }}>
-          <h2 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 'clamp(28px, 3vw, 44px)', fontWeight: 400, textAlign: 'center', marginBottom: 12, color: '#1a1a1a' }}>
-            Contact Form
-          </h2>
-          <p style={{ textAlign: 'center', fontSize: 14, color: cp, marginBottom: 40 }}>
-            Remplissez le formulaire et nous vous répondrons dans les plus brefs délais.
-          </p>
-
-          {envoye ? (
-            <div style={{ textAlign: 'center', padding: '60px 0' }}>
-              <div style={{ fontSize: 56, marginBottom: 20 }}>✅</div>
-              <h3 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 28, color: '#1a1a1a' }}>Message envoyé!</h3>
-              <p style={{ color: '#666', marginTop: 12 }}>Nous vous répondrons bientôt.</p>
-            </div>
-          ) : (
-            <div style={{ maxWidth: 700, margin: '0 auto' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 20, marginBottom: 20 }}>
-                <div>
-                  <label style={{ fontSize: 12, fontWeight: 600, color: '#555', display: 'block', marginBottom: 6 }}>Prénom</label>
-                  <input value={form.prenom} onChange={e => setForm({ ...form, prenom: e.target.value })} placeholder="Prénom"
-                    style={{ width: '100%', padding: '12px 16px', border: '1.5px solid #ddd', borderRadius: 10, fontSize: 14, outline: 'none', boxSizing: 'border-box' as any, fontFamily: "'Inter', sans-serif" }} />
-                </div>
-                <div>
-                  <label style={{ fontSize: 12, fontWeight: 600, color: '#555', display: 'block', marginBottom: 6 }}>Nom</label>
-                  <input value={form.nom} onChange={e => setForm({ ...form, nom: e.target.value })} placeholder="Nom"
-                    style={{ width: '100%', padding: '12px 16px', border: '1.5px solid #ddd', borderRadius: 10, fontSize: 14, outline: 'none', boxSizing: 'border-box' as any, fontFamily: "'Inter', sans-serif" }} />
-                </div>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 20, marginBottom: 20 }}>
-                <div>
-                  <label style={{ fontSize: 12, fontWeight: 600, color: '#555', display: 'block', marginBottom: 6 }}>Courriel *</label>
-                  <input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder="votre@email.com"
-                    style={{ width: '100%', padding: '12px 16px', border: '1.5px solid #ddd', borderRadius: 10, fontSize: 14, outline: 'none', boxSizing: 'border-box' as any, fontFamily: "'Inter', sans-serif" }} />
-                </div>
-                <div>
-                  <label style={{ fontSize: 12, fontWeight: 600, color: '#555', display: 'block', marginBottom: 6 }}>Téléphone</label>
-                  <input type="tel" value={form.telephone} onChange={e => setForm({ ...form, telephone: e.target.value })} placeholder="(514) 555-0000"
-                    style={{ width: '100%', padding: '12px 16px', border: '1.5px solid #ddd', borderRadius: 10, fontSize: 14, outline: 'none', boxSizing: 'border-box' as any, fontFamily: "'Inter', sans-serif" }} />
-                </div>
-              </div>
-              <div style={{ marginBottom: 32 }}>
-                <label style={{ fontSize: 12, fontWeight: 600, color: '#555', display: 'block', marginBottom: 6 }}>Message *</label>
-                <textarea value={form.message} onChange={e => setForm({ ...form, message: e.target.value })} placeholder="Votre message..." rows={5}
-                  style={{ width: '100%', padding: '12px 16px', border: '1.5px solid #ddd', borderRadius: 10, fontSize: 14, outline: 'none', resize: 'vertical' as any, fontFamily: "'Inter', sans-serif", boxSizing: 'border-box' as any }} />
-              </div>
-              <button
-                onClick={handleSubmit}
-                disabled={loading || !form.email || !form.message}
-                style={{
-                  width: '100%', padding: '16px', background: cp, color: '#fff', border: 'none', borderRadius: 10,
-                  fontSize: 15, fontWeight: 600, cursor: loading ? 'default' : 'pointer', fontFamily: "'Inter', sans-serif",
-                  opacity: !form.email || !form.message ? 0.5 : 1,
-                  transition: 'filter 0.2s',
-                }}
-              >
-                {loading ? 'Envoi...' : 'Envoyer le message'}
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div style={{ height: 60 }} />
-    </div>
-  );
-}
-
-// ─── PAGE RÉSERVATIONS ────────────────────────────────────────────────────────
-
-function PageReservations({ config, vendeurId }: { config: ConfigSalon; vendeurId?: string }) {
-  const { isMobile } = useIsMobile();
-  const cp = config.couleurPrimaire;
-  const ca = config.couleurAccent;
-  const cf = config.couleurFond;
-
-  const [etape, setEtape] = useState<'service' | 'horaire' | 'info' | 'confirm'>('service');
-  const [serviceChoisi, setServiceChoisi] = useState<ServiceSalon | null>(null);
-  const [creneaux, setCreneaux] = useState<{ date: string; heure: string; id: number }[]>([]);
-  const [creneauChoisi, setCreneauChoisi] = useState<{ date: string; heure: string; id: number } | null>(null);
-  const [form, setForm] = useState({ prenom: '', nom: '', email: '', telephone: '', note: '' });
-  const [loading, setLoading] = useState(false);
-  const [confirme, setConfirme] = useState(false);
-  const [erreur, setErreur] = useState('');
-  const [mois, setMois] = useState(new Date());
-
-  // Charger les créneaux disponibles via l'API GestionReservations
-  useEffect(() => {
-    if (etape !== 'horaire' || !vendeurId) return;
-    setLoading(true);
-    const debut = new Date(mois.getFullYear(), mois.getMonth(), 1).toISOString().split('T')[0];
-    const fin = new Date(mois.getFullYear(), mois.getMonth() + 1, 0).toISOString().split('T')[0];
-    fetch(`/api/studio/reservations/creneaux?vendeurId=${vendeurId}&debut=${debut}&fin=${fin}`)
-      .then(r => r.ok ? r.json() : [])
-      .then(data => { setCreneaux(data); setLoading(false); })
-      .catch(() => { setCreneaux([]); setLoading(false); });
-  }, [etape, vendeurId, mois]);
-
-  const confirmerReservation = async () => {
-    if (!serviceChoisi || !creneauChoisi) return;
-    setLoading(true);
-    try {
-      const res = await fetch('/api/studio/reservations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          vendeurId, service: serviceChoisi.nom, creneauId: creneauChoisi.id,
-          date: creneauChoisi.date, heure: creneauChoisi.heure,
-          clientPrenom: form.prenom, clientNom: form.nom,
-          clientEmail: form.email, clientTelephone: form.telephone,
-          note: form.note,
-        }),
-      });
-      if (res.ok) { setConfirme(true); setEtape('confirm'); }
-      else { const d = await res.json(); setErreur(d.message || 'Erreur'); }
-    } catch { setErreur('Erreur réseau'); }
-    setLoading(false);
-  };
-
-  // Créneaux groupés par date
-  const creneauxParDate = creneaux.reduce<Record<string, typeof creneaux>>((acc, c) => {
-    if (!acc[c.date]) acc[c.date] = [];
-    acc[c.date].push(c);
-    return acc;
-  }, {});
-
-  const inputStyle = { width: '100%', padding: '12px 16px', border: '1.5px solid #ddd', borderRadius: 10, fontSize: 14, outline: 'none', boxSizing: 'border-box' as any, fontFamily: "'Inter', sans-serif", marginBottom: 16 };
-
-  return (
-    <div style={{ background: cf, minHeight: '100vh', paddingTop: 100, fontFamily: "'Inter', sans-serif" }}>
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;1,400;1,600&family=Inter:wght@400;500;600&display=swap');`}</style>
-
-      <div style={{ maxWidth: 860, margin: '0 auto', padding: '40px 24px' }}>
-        {/* Titre */}
-        <div style={{ textAlign: 'center', marginBottom: 48 }}>
-          <h1 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 'clamp(32px, 4vw, 56px)', fontWeight: 400 }}>
-            Réservez votre <em style={{ fontStyle: 'italic', color: cp }}>service</em>
-          </h1>
-          <p style={{ fontSize: 14, color: '#888', marginTop: 12 }}>{config.messageReservation}</p>
-        </div>
-
-        {/* Étapes */}
-        <div style={{ display: 'flex', gap: 0, marginBottom: 48, borderBottom: `2px solid ${cp}20` }}>
-          {[
-            { key: 'service', label: '1. Service' },
-            { key: 'horaire', label: '2. Horaire' },
-            { key: 'info', label: '3. Vos infos' },
-            { key: 'confirm', label: '4. Confirmation' },
-          ].map((e, i) => {
-            const actif = e.key === etape;
-            const passe = ['service', 'horaire', 'info', 'confirm'].indexOf(etape) > i;
-            return (
-              <div key={e.key} style={{ flex: 1, padding: '12px 0', textAlign: 'center', borderBottom: actif ? `3px solid ${cp}` : '3px solid transparent', color: actif ? cp : passe ? '#888' : '#ccc', fontSize: 13, fontWeight: actif ? 600 : 400, transition: 'all 0.2s', cursor: passe ? 'pointer' : 'default' }}
-                onClick={() => { if (passe) setEtape(e.key as any); }}>
-                {e.label}
-              </div>
-            );
-          })}
-        </div>
-
-        {/* ÉTAPE 1 : Choisir un service */}
-        {etape === 'service' && (
-          <div>
-            <h2 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 28, fontWeight: 400, marginBottom: 28 }}>Choisissez votre service</h2>
-            <div style={{ display: 'grid', gap: 16 }}>
-              {config.services.map((s, i) => (
-                <div key={i} onClick={() => { setServiceChoisi(s); setEtape('horaire'); }}
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: 20, padding: '20px 24px',
-                    border: `2px solid ${serviceChoisi?.nom === s.nom ? cp : '#e5e0d8'}`,
-                    borderRadius: 14, cursor: 'pointer', background: '#fff',
-                    transition: 'border-color 0.2s, box-shadow 0.2s',
-                    boxShadow: serviceChoisi?.nom === s.nom ? `0 0 0 4px ${cp}15` : 'none',
-                  }}
-                  onMouseEnter={e => (e.currentTarget as HTMLDivElement).style.borderColor = cp}
-                  onMouseLeave={e => { if (serviceChoisi?.nom !== s.nom) (e.currentTarget as HTMLDivElement).style.borderColor = '#e5e0d8'; }}>
-                  <div style={{ width: 60, height: 60, borderRadius: 12, overflow: 'hidden', flexShrink: 0 }}>
-                    <img src={s.photo} alt={s.nom} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  </div>
-                  <div style={{ flex: 1 }}>
-                    <h3 style={{ fontSize: 16, fontWeight: 600, color: '#1a1a1a', marginBottom: 2 }}>{s.nom}</h3>
-                    <p style={{ fontSize: 12, color: '#888', fontStyle: 'italic' }}>{s.sousNom}</p>
-                  </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <p style={{ fontSize: 14, color: '#666' }}>{s.duree}</p>
-                    <p style={{ fontSize: 14, fontWeight: 600, color: cp }}>{s.prix}</p>
-                  </div>
-                  <div style={{ width: 20, height: 20, borderRadius: '50%', border: `2px solid ${serviceChoisi?.nom === s.nom ? cp : '#ddd'}`, background: serviceChoisi?.nom === s.nom ? cp : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: '#fff', fontSize: 12 }}>
-                    {serviceChoisi?.nom === s.nom ? '✓' : ''}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* ÉTAPE 2 : Choisir un créneau */}
-        {etape === 'horaire' && (
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 28 }}>
-              <h2 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 28, fontWeight: 400 }}>Choisissez un horaire</h2>
-              <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                <button onClick={() => setMois(new Date(mois.getFullYear(), mois.getMonth() - 1))} style={{ width: 36, height: 36, borderRadius: '50%', border: `1px solid ${cp}`, background: 'transparent', cursor: 'pointer', color: cp, fontSize: 16 }}>←</button>
-                <span style={{ fontSize: 15, fontWeight: 600, color: '#333', minWidth: 140, textAlign: 'center' }}>
-                  {mois.toLocaleDateString('fr-CA', { month: 'long', year: 'numeric' })}
-                </span>
-                <button onClick={() => setMois(new Date(mois.getFullYear(), mois.getMonth() + 1))} style={{ width: 36, height: 36, borderRadius: '50%', border: `1px solid ${cp}`, background: 'transparent', cursor: 'pointer', color: cp, fontSize: 16 }}>→</button>
-              </div>
-            </div>
-
-            {loading ? (
-              <div style={{ textAlign: 'center', padding: 60, color: '#888' }}>Chargement des disponibilités...</div>
-            ) : Object.keys(creneauxParDate).length === 0 ? (
-              <div style={{ textAlign: 'center', padding: 60, background: '#fff', borderRadius: 16, color: '#888' }}>
-                <div style={{ fontSize: 40, marginBottom: 16 }}>📅</div>
-                <p>Aucun créneau disponible ce mois-ci.</p>
-                <p style={{ fontSize: 13, marginTop: 8 }}>Essayez le mois suivant ou contactez-nous directement.</p>
-              </div>
-            ) : (
-              <div style={{ display: 'grid', gap: 20 }}>
-                {Object.entries(creneauxParDate).sort().map(([date, crs]) => (
-                  <div key={date} style={{ background: '#fff', borderRadius: 16, padding: 24 }}>
-                    <h3 style={{ fontSize: 15, fontWeight: 600, color: '#333', marginBottom: 16 }}>
-                      {new Date(date).toLocaleDateString('fr-CA', { weekday: 'long', day: 'numeric', month: 'long' })}
-                    </h3>
-                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                      {crs.map(c => (
-                        <button key={c.id} onClick={() => setCreneauChoisi(c)} style={{
-                          padding: '8px 18px', borderRadius: 50,
-                          border: `2px solid ${creneauChoisi?.id === c.id ? cp : '#ddd'}`,
-                          background: creneauChoisi?.id === c.id ? cp : '#fff',
-                          color: creneauChoisi?.id === c.id ? '#fff' : '#555',
-                          fontSize: 14, cursor: 'pointer', fontFamily: "'Inter', sans-serif",
-                          transition: 'all 0.2s',
-                        }}>
-                          {c.heure}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 32, gap: 12 }}>
-              <button onClick={() => setEtape('service')} style={{ padding: '12px 28px', border: `1px solid #ddd`, borderRadius: 10, background: 'transparent', cursor: 'pointer', fontSize: 14, fontFamily: "'Inter', sans-serif" }}>← Retour</button>
-              <button onClick={() => setEtape('info')} disabled={!creneauChoisi} style={{ padding: '12px 28px', border: 'none', borderRadius: 10, background: creneauChoisi ? cp : '#ddd', color: '#fff', cursor: creneauChoisi ? 'pointer' : 'default', fontSize: 14, fontFamily: "'Inter', sans-serif" }}>
-                Continuer →
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* ÉTAPE 3 : Infos client */}
-        {etape === 'info' && (
-          <div>
-            <h2 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 28, fontWeight: 400, marginBottom: 28 }}>Vos informations</h2>
-
-            {/* Récap */}
-            <div style={{ background: `${cp}15`, border: `1px solid ${cp}40`, borderRadius: 12, padding: '16px 20px', marginBottom: 32 }}>
-              <p style={{ fontSize: 14, color: cp, fontWeight: 600 }}>{serviceChoisi?.nom}</p>
-              <p style={{ fontSize: 13, color: '#666', marginTop: 4 }}>
-                {creneauChoisi && `${new Date(creneauChoisi.date).toLocaleDateString('fr-CA', { weekday: 'long', day: 'numeric', month: 'long' })} à ${creneauChoisi.heure}`}
-              </p>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 16 }}>
-              <div>
-                <label style={{ fontSize: 12, fontWeight: 600, color: '#555', display: 'block', marginBottom: 6 }}>Prénom *</label>
-                <input value={form.prenom} onChange={e => setForm({ ...form, prenom: e.target.value })} placeholder="Prénom" style={inputStyle} />
-              </div>
-              <div>
-                <label style={{ fontSize: 12, fontWeight: 600, color: '#555', display: 'block', marginBottom: 6 }}>Nom *</label>
-                <input value={form.nom} onChange={e => setForm({ ...form, nom: e.target.value })} placeholder="Nom" style={inputStyle} />
-              </div>
-            </div>
-            <div>
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#555', display: 'block', marginBottom: 6 }}>Courriel *</label>
-              <input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder="votre@email.com" style={inputStyle} />
-            </div>
-            <div>
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#555', display: 'block', marginBottom: 6 }}>Téléphone</label>
-              <input type="tel" value={form.telephone} onChange={e => setForm({ ...form, telephone: e.target.value })} placeholder="(514) 555-0000" style={inputStyle} />
-            </div>
-            <div>
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#555', display: 'block', marginBottom: 6 }}>Note (optionnel)</label>
-              <textarea value={form.note} onChange={e => setForm({ ...form, note: e.target.value })} placeholder="Allergies, préférences, infos supplémentaires..." rows={3}
-                style={{ ...inputStyle, resize: 'vertical' as any }} />
-            </div>
-
-            {erreur && <p style={{ color: '#dc2626', fontSize: 13, marginBottom: 16 }}>⚠️ {erreur}</p>}
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 12, gap: 12 }}>
-              <button onClick={() => setEtape('horaire')} style={{ padding: '12px 28px', border: '1px solid #ddd', borderRadius: 10, background: 'transparent', cursor: 'pointer', fontSize: 14, fontFamily: "'Inter', sans-serif" }}>← Retour</button>
-              <button onClick={confirmerReservation} disabled={loading || !form.prenom || !form.nom || !form.email}
-                style={{ padding: '12px 32px', border: 'none', borderRadius: 10, background: (!form.prenom || !form.nom || !form.email) ? '#ddd' : cp, color: '#fff', cursor: (!form.prenom || !form.nom || !form.email) ? 'default' : 'pointer', fontSize: 14, fontWeight: 600, fontFamily: "'Inter', sans-serif" }}>
-                {loading ? 'Réservation...' : 'Confirmer ma réservation'}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* ÉTAPE 4 : Confirmation */}
-        {etape === 'confirm' && (
-          <div style={{ textAlign: 'center', padding: '60px 0' }}>
-            {/* Confettis simples */}
-            <div style={{ fontSize: 64, marginBottom: 24, animation: 'bounce 0.6s ease' }}>✅</div>
-            <style>{`@keyframes bounce { 0%{transform:scale(0)} 60%{transform:scale(1.2)} 100%{transform:scale(1)} }`}</style>
-            <h2 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 'clamp(28px, 3vw, 44px)', fontWeight: 400, color: '#1a1a1a', marginBottom: 16 }}>
-              Réservation <em style={{ fontStyle: 'italic', color: cp }}>confirmée!</em>
-            </h2>
-            <div style={{ background: `${ca}40`, borderRadius: 16, padding: 32, maxWidth: 480, margin: '0 auto 32px' }}>
-              <p style={{ fontSize: 15, color: '#333', lineHeight: 1.7 }}>
-                <strong>{serviceChoisi?.nom}</strong><br />
-                {creneauChoisi && `${new Date(creneauChoisi.date).toLocaleDateString('fr-CA', { weekday: 'long', day: 'numeric', month: 'long' })} à ${creneauChoisi.heure}`}<br />
-                <br />
-                Un courriel de confirmation a été envoyé à <strong>{form.email}</strong>.
-              </p>
-            </div>
-            <p style={{ fontSize: 14, color: '#666', maxWidth: 500, margin: '0 auto' }}>{config.messageReservation}</p>
-          </div>
-        )}
-      </div>
-    </div>
+    <svg viewBox="0 0 110 110" width={taille} height={taille} aria-hidden="true">
+      <defs><path id={id} d="M55,55 m-40,0 a40,40 0 1,1 80,0 a40,40 0 1,1 -80,0" /></defs>
+      <circle cx="55" cy="55" r="50" fill={ca} />
+      <g className="vsl-tourne">
+        <text fill={encre(ca)} fontSize="9.5" fontWeight="600" fontFamily="Inter,sans-serif" letterSpacing="1.5"><textPath href={`#${id}`} textLength="248">{tour}</textPath></text>
+      </g>
+      <g fill={encre(ca)} fontFamily="'Cormorant Garamond',serif" fontStyle="italic" textAnchor="middle">{centre}</g>
+    </svg>
   );
 }
 
 // ─── COMPOSANT PRINCIPAL ──────────────────────────────────────────────────────
 
-export interface TemplateSalonProps {
-  config?: Partial<ConfigSalon>;
-  vendeurId?: string;
+type Vue = 'accueil' | 'apropos' | 'contact' | 'services' | 'reservations';
+
+export interface TemplateSalonProps extends PropsReservationVitrine {
+  config?: any;
+  vendeurId?: number | string;
+  pubActive?: boolean;
   isPreview?: boolean;
 }
 
-export default function TemplateSalon({ config: configPartiel, vendeurId, isPreview }: TemplateSalonProps) {
-  const config: ConfigSalon = { ...CONFIG_SALON_DEFAUT, ...configPartiel };
+export default function TemplateSalon({ config: configProp, vendeurId, pubActive, isPreview, siteId, reservationActive, abonnementActif }: TemplateSalonProps) {
+  const config = completerSalon(configProp);
+  const vid = Number(vendeurId || 0);
+  const cp = config.couleurPrimaire;
+  const ca = config.couleurAccent;
+  const cf = config.couleurFond;
+  const surCp = encre(cp);
+  const surCa = encre(ca);
+  // La couleur de texte choisie est gardée si elle se lit sur le fond
+  const txt = encre(cf) === encre(config.couleurTexte) ? encre(cf) : config.couleurTexte;
+  const doux = voile(txt, 'b3');
+  const carte = texteSur(cf) === '#fff' ? voile('#ffffff', '14') : '#ffffff';
+  const txtCarte = texteSur(cf) === '#fff' ? txt : '#1a1a1a';
 
-  // Fusionner les tableaux si fournis
-  if (configPartiel?.services && configPartiel.services.length > 0) config.services = configPartiel.services;
-  if (configPartiel?.equipe && configPartiel.equipe.length > 0) config.equipe = configPartiel.equipe;
-  if (configPartiel?.galerie && configPartiel.galerie.length > 0) config.galerie = configPartiel.galerie;
+  const [vue, setVue] = useState<Vue>('accueil');
+  const [menuOuvert, setMenuOuvert] = useState(false);
+  const [descendu, setDescendu] = useState(false);
+  const [decalage, setDecalage] = useState(0);
+  const [serviceActif, setServiceActif] = useState(0);
+  const [categorie, setCategorie] = useState('Tous');
+  const { racine, largeur } = useLargeur();
+  const isMobile = largeur < 900;
+  const petit = largeur < 600;
+  const cacherBadge = useCacherBadge(vid);
+  const galerieRef = useRef<HTMLDivElement>(null);
+  useScrollReveal(racine);
 
-  const [page, setPage] = useState<'accueil' | 'a-propos' | 'contact' | 'services' | 'reservations'>('accueil');
+  useEffect(() => {
+    if (isPreview) return;
+    const surDefilement = () => { setDescendu(window.scrollY > 60); setDecalage(Math.min(window.scrollY, 1200) * 0.4); };
+    window.addEventListener('scroll', surDefilement, { passive: true });
+    return () => window.removeEventListener('scroll', surDefilement);
+  }, [isPreview]);
 
-  const handleSetPage = (p: string) => {
-    setPage(p as any);
-    if (!isPreview) window.scrollTo({ top: 0, behavior: 'smooth' });
+  const services = config.services;
+  useEffect(() => {
+    if (services.length < 2) return;
+    const id = setInterval(() => setServiceActif(s => (s + 1) % services.length), 4000);
+    return () => clearInterval(id);
+  }, [services.length]);
+  const actif = services.length ? serviceActif % services.length : 0;
+
+  const aller = (v: Vue) => {
+    setMenuOuvert(false); setVue(v);
+    if (isPreview) racine.current?.scrollIntoView({ block: 'start' });
+    else window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const ancre = (id: string) => {
+    setMenuOuvert(false); setVue('reservations');
+    setTimeout(() => racine.current?.querySelector(`#${id}`)?.scrollIntoView({ behavior: 'smooth' }), 60);
   };
 
+  const avecResa = !!reservationActive && !!siteId;
+  const avecAbo = !!abonnementActif && !!siteId;
+  // Sans l'add-on, on ne promet pas une confirmation immédiate
+  const messageResa = !avecResa && config.messageReservation === CONFIG_SALON_DEFAUT.messageReservation
+    ? 'Choisissez votre service et votre styliste préféré(e). Le salon vous contactera pour confirmer votre rendez-vous.'
+    : config.messageReservation;
+
+  const liens: { nom: string; actif: boolean; clic: () => void; ici?: boolean }[] = [
+    { nom: 'Accueil', actif: true, clic: () => aller('accueil'), ici: vue === 'accueil' },
+    { nom: 'À propos', actif: true, clic: () => aller('apropos'), ici: vue === 'apropos' },
+    { nom: 'Contact', actif: true, clic: () => aller('contact'), ici: vue === 'contact' },
+    { nom: 'Services', actif: services.length > 0, clic: () => aller('services'), ici: vue === 'services' },
+    { nom: 'Réservations', actif: true, clic: () => aller('reservations'), ici: vue === 'reservations' },
+    { nom: 'Abonnements', actif: avecAbo, clic: () => ancre('vsl-abonnements') },
+  ].filter(l => l.actif);
+  const avecMenu = largeur < 1000;
+
+  const dedans: React.CSSProperties = { maxWidth: 1200, margin: '0 auto' };
+  const marge: React.CSSProperties = { padding: isMobile ? '60px 18px' : '100px 24px' };
+  const deux: React.CSSProperties = { display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))', gap: isMobile ? 36 : 80, alignItems: 'center' };
+  const taille = (min: number, part: number, max: number) => Math.round(Math.max(min, Math.min(max, largeur * part)));
+  const surtitre: React.CSSProperties = { fontFamily: SERIF, fontSize: 13, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 20 };
+  const titre: React.CSSProperties = { fontFamily: SERIF, fontSize: taille(32, 0.042, 58), fontWeight: 400, lineHeight: 1.15 };
+  const em = (t: React.ReactNode, couleur?: string) => <em style={{ fontStyle: 'italic', color: couleur }}>{t}</em>;
+  const bouton: React.CSSProperties = { display: 'inline-block', background: ca, color: surCa, border: `2px solid ${ca}`, borderRadius: 50, padding: '14px 34px', fontFamily: INTER, fontSize: 14, fontWeight: 600, letterSpacing: '0.08em', cursor: 'pointer' };
+  const contour = (c: string): React.CSSProperties => ({ ...bouton, background: 'transparent', color: c, border: `2px solid ${c}`, fontWeight: 500 });
+  const btn = (libelle: string, clic: () => void, style: React.CSSProperties = bouton) => <button type="button" className="vsl-btn" onClick={clic} style={style}>{libelle}</button>;
+  const themeAddon = { primary: cp, bg: cf, cardBg: carte, border: voile(txt, '26'), text: txt, textDim: doux, fontTitre: SERIF, fontTexte: INTER };
+
+  const titreAPropos = (Balise: 'h1' | 'h2') => {
+    const mots = config.aPropsTitre.split(' ');
+    return <Balise style={{ ...titre, marginBottom: 24 }}>{mots.slice(0, 3).join(' ')}{' '}{em(mots.slice(3).join(' '), cp)}</Balise>;
+  };
+
+  // ── Accueil ──
+  const mots = config.slogan.split(' ');
+  const bande = config.bandeau.split(',').map(x => x.trim()).filter(Boolean);
+  const hero = (
+    <section style={{ position: 'relative', height: isPreview ? 660 : '100vh', minHeight: petit ? 640 : 600, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#222', color: '#fff' }}>
+      <div style={{ position: 'absolute', inset: 0, backgroundImage: fondImage(config.photoHero), backgroundSize: 'cover', backgroundPosition: 'center', transform: `translateY(${decalage}px)`, filter: 'brightness(0.55)' }} />
+      <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(to bottom, ${voile(cp, '33')}, transparent 40%, ${voile(cp, '66')})` }} />
+      <div className="vsl-monte" style={{ position: 'relative', textAlign: 'center', padding: petit ? '40px 18px 110px' : '0 24px', maxWidth: 800 }}>
+        <p style={{ fontFamily: SERIF, fontSize: 15, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 20, opacity: 0.85 }}>{config.nomSalon}</p>
+        <h1 style={{ fontFamily: SERIF, fontSize: taille(36, 0.06, 80), fontWeight: 300, lineHeight: 1.1, marginBottom: 28 }}>
+          {mots.slice(0, -1).join(' ')} {em(mots[mots.length - 1])}
+        </h1>
+        <p style={{ fontSize: 16, opacity: 0.85, lineHeight: 1.7, maxWidth: 560, margin: '0 auto 34px' }}>{config.description}</p>
+        <div style={{ display: 'flex', gap: 16, justifyContent: 'center', flexWrap: 'wrap' }}>
+          {btn(config.boutonReservationTexte, () => aller('reservations'))}
+          {services.length > 0 && btn(config.boutonServicesTexte, () => aller('services'), contour('#ffffff'))}
+        </div>
+      </div>
+      <button type="button" aria-label="Réserver maintenant" onClick={() => aller('reservations')} style={{ position: 'absolute', bottom: petit ? 62 : 80, right: petit ? 12 : 60, background: 'none', border: 'none', cursor: 'pointer' }}>
+        <Pastille taille={petit ? 80 : 110} ca={ca} tour="RÉSERVER • MAINTENANT •" centre={<><text x="55" y="52" fontSize="14">Prendre</text><text x="55" y="68" fontSize="14">RDV</text></>} />
+      </button>
+      {bande.length > 0 && (
+        <div aria-hidden="true" style={{ position: 'absolute', bottom: 0, left: 0, right: 0, overflow: 'hidden', height: 52, background: voile(cp, 'cc'), color: surCp, display: 'flex', alignItems: 'center' }}>
+          <div className="vsl-bande" style={{ display: 'flex', whiteSpace: 'pre', fontFamily: SERIF, fontSize: 20, fontStyle: 'italic' }}>
+            {[0, 1].map(m => <span key={m}>{Array.from({ length: 4 }, () => bande.map(b => `${b}   ·   `).join('')).join('')}</span>)}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+
+  const apercuAPropos = (
+    <section style={{ background: cf, ...marge }}>
+      <div style={{ ...dedans, ...deux }}>
+        <div className="vsl-rev vsl-g">
+          <p style={{ ...surtitre, color: cp }}>{config.aproposSurtitre}</p>
+          {titreAPropos('h2')}
+          <p style={{ fontSize: 15, lineHeight: 1.8, color: doux, marginBottom: 16 }}>{config.aPropsTexte1}</p>
+          <p style={{ fontSize: 15, lineHeight: 1.8, color: cp, fontStyle: 'italic', marginBottom: 36 }}>{config.aPropsTexte2}</p>
+          {btn('Réserver →', () => aller('reservations'))}
+        </div>
+        <div className="vsl-rev vsl-d" style={{ minWidth: 0 }}>
+          <BookFlip photo1={config.photoAPropos1} photo2={config.photoAPropos2} cp={cp} ca={ca} hauteur={petit ? 360 : 500} />
+        </div>
+      </div>
+    </section>
+  );
+
+  const sliderServices = services.length > 0 && (
+    <section style={{ background: cp, color: surCp, overflow: 'hidden', ...marge }}>
+      <div className="vsl-rev" style={{ ...dedans, ...deux }}>
+        <div style={{ minWidth: 0 }}>
+          <p style={{ ...surtitre, opacity: 0.7 }}>{config.servicesSurtitre}</p>
+          <h2 style={{ ...titre, fontWeight: 300, marginBottom: 28 }}>{config.servicesTitre} {em(config.servicesTitreAccent)}</h2>
+          <p style={{ fontSize: 15, lineHeight: 1.8, opacity: 0.85, marginBottom: 32, maxWidth: 380 }}>{config.servicesTexte.split('{nom}').join(config.nomSalon)}</p>
+          {btn('Voir tous les services', () => aller('services'))}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 36 }}>
+            {services.map((s, i) => (
+              <button key={i} type="button" aria-label={`Service : ${s.nom}`} onClick={() => setServiceActif(i)} style={{ width: i === actif ? 28 : 10, height: 10, borderRadius: 5, border: 'none', cursor: 'pointer', background: i === actif ? ca : voile(surCp, '59'), transition: 'all .3s' }} />
+            ))}
+          </div>
+        </div>
+        <div style={{ display: 'grid', justifyItems: 'center', minWidth: 0 }}>
+          {services.map((s, i) => (
+            <div key={i} aria-hidden={i !== actif} style={{ gridArea: '1 / 1', position: 'relative', width: '100%', maxWidth: 390, opacity: i === actif ? 1 : 0, transform: `perspective(800px) rotateY(${i === actif ? 0 : 15}deg)`, transition: 'opacity .6s ease, transform .6s ease', pointerEvents: i === actif ? 'auto' : 'none' }}>
+              <div className="vsl-twist" style={{ borderRadius: '50% 40% 55% 40% / 50% 45% 55% 50%', overflow: 'hidden', width: '100%', aspectRatio: '3 / 4' }}><Photo src={s.photo} alt={s.nom} /></div>
+              <div style={{ position: 'absolute', bottom: 30, right: 0, maxWidth: '90%', background: ca, color: surCa, borderRadius: 12, padding: '12px 22px', fontFamily: SERIF, fontSize: 18, fontStyle: 'italic', fontWeight: 600, boxShadow: '0 8px 30px rgba(0,0,0,0.2)' }}>
+                {s.nom}<br /><span style={{ fontSize: 12, fontStyle: 'normal', fontFamily: INTER, fontWeight: 400, opacity: 0.8 }}>{s.sousNom}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+
+  const galerie = config.galerie.filter(u => u.trim());
+  const defiler = (sens: number) => galerieRef.current?.scrollBy({ left: sens * 296, behavior: 'smooth' });
+  const rond: React.CSSProperties = { width: 48, height: 48, borderRadius: '50%', border: `2px solid ${cp}`, background: 'transparent', cursor: 'pointer', fontSize: 18, color: cp, flexShrink: 0 };
+  const transformations = galerie.length > 0 && (
+    <section style={{ background: cf, padding: isMobile ? '60px 0' : '100px 0' }}>
+      <div className="vsl-rev">
+        <div style={{ textAlign: 'center', marginBottom: 48, padding: '0 18px' }}>
+          <h2 style={titre}>{config.galerieTitre} {em(config.galerieTitreAccent, cp)}</h2>
+          <p style={{ fontSize: 14, color: doux, maxWidth: 500, margin: '12px auto 0' }}>{config.galerieTexte}</p>
+        </div>
+        <div style={{ position: 'relative', marginBottom: 8 }}>
+          {!petit && (
+            <div aria-hidden="true" style={{ position: 'absolute', left: 60, top: '50%', transform: 'translateY(-50%)', zIndex: 10, pointerEvents: 'none', width: 80, height: 80, borderRadius: '50%', background: ca, color: surCa, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 20px rgba(0,0,0,0.15)', fontFamily: SERIF, fontSize: 15, fontStyle: 'italic' }}>Défiler</div>
+          )}
+          <div ref={galerieRef} className="vsl-galerie" style={{ display: 'flex', gap: 16, overflowX: 'auto', padding: petit ? '0 18px 16px' : '0 120px 16px', scrollSnapType: 'x mandatory' }}>
+            {galerie.map((url, i) => (
+              <div key={i} className="vsl-twist" style={{ flexShrink: 0, width: petit ? 230 : 280, height: petit ? 300 : 360, borderRadius: i % 2 === 0 ? '40% 40% 45% 45% / 50% 50% 55% 55%' : '45% 45% 40% 40% / 55% 55% 50% 50%', overflow: 'hidden', scrollSnapAlign: 'start' }}>
+                <Photo src={url} alt={`Transformation ${i + 1}`} />
+              </div>
+            ))}
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 12, justifyContent: 'center', alignItems: 'center', marginTop: 24, padding: '0 12px' }}>
+          <button type="button" aria-label="Photos précédentes" onClick={() => defiler(-1)} style={rond}>←</button>
+          {btn('Réserver →', () => aller('reservations'))}
+          <button type="button" aria-label="Photos suivantes" onClick={() => defiler(1)} style={rond}>→</button>
+        </div>
+      </div>
+    </section>
+  );
+
+  const espace = (
+    <section style={{ background: cp, color: surCp, overflow: 'hidden', ...marge }}>
+      <div className="vsl-rev" style={{ ...dedans, ...deux }}>
+        <div style={{ minWidth: 0 }}>
+          <p style={{ ...surtitre, opacity: 0.7 }}>{config.espaceSurtitre}</p>
+          <h2 style={{ ...titre, fontWeight: 300, marginBottom: 24 }}>{config.espaceTitre}{/[’']$/.test(config.espaceTitre) ? '' : ' '}{em(config.espaceTitreAccent)}</h2>
+          <div style={{ height: 1, background: voile(surCp, '4d'), marginBottom: 32 }} />
+          <p style={{ fontSize: 15, lineHeight: 1.8, opacity: 0.85, marginBottom: 16, maxWidth: 420 }}>{config.espaceTexte1}</p>
+          <p style={{ fontSize: 15, lineHeight: 1.8, opacity: 0.75, maxWidth: 420, marginBottom: 40 }}>{config.espaceTexte2}</p>
+          {btn('Réserver maintenant', () => aller('reservations'), contour(surCp))}
+        </div>
+        <div style={{ position: 'relative', height: petit ? 380 : 500, minWidth: 0 }}>
+          <div className="vsl-twist" style={{ position: 'absolute', top: 0, left: 0, width: '75%', height: '70%', borderRadius: 20, overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' }}><Photo src={config.photoAPropos1} /></div>
+          <div className="vsl-twist" style={{ position: 'absolute', bottom: 0, right: 0, width: '65%', height: '65%', borderRadius: 20, overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,0.3)', border: `4px solid ${cf}` }}><Photo src={config.photoAPropos2} /></div>
+          <div style={{ position: 'absolute', bottom: 40, right: 0, zIndex: 10 }}>
+            <Pastille taille={100} ca={ca} tour="RÉSERVEZ • RÉSERVEZ •" centre={<text x="55" y="62" fontSize="22">✂</text>} />
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+
+  const equipe = (grande: boolean) => config.equipe.length > 0 && (
+    <section style={{ background: cf, ...marge }}>
+      <div className="vsl-rev" style={dedans}>
+        <div style={{ textAlign: 'center', marginBottom: 56 }}>
+          <p style={{ ...surtitre, color: cp, marginBottom: 12 }}>{config.equipeSurtitre}</p>
+          <h2 style={titre}>{config.equipeTitre} {em(config.equipeTitreAccent, cp)}</h2>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 32 }}>
+          {config.equipe.map((m, i) => (
+            <div key={i} className="vsl-membre" style={{ flex: '0 1 360px', minWidth: 0, borderRadius: 24, overflow: 'hidden', background: carte, boxShadow: '0 4px 24px rgba(0,0,0,0.08)', position: 'relative' }}>
+              {m.role && <div style={{ position: 'absolute', top: 18, left: '50%', transform: 'translateX(-50%)', width: 'max-content', maxWidth: '90%', textAlign: 'center', background: ca, color: surCa, borderRadius: 50, padding: '6px 16px', fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', zIndex: 2 }}>{m.role}</div>}
+              <div className="vsl-zoom" style={{ height: grande ? 380 : 320, overflow: 'hidden', background: voile(cp, '22') }}><Photo src={m.photo} alt={m.nom} /></div>
+              <div style={{ background: ca, color: surCa, padding: '14px 20px', textAlign: 'center' }}>
+                <p style={{ fontFamily: SERIF, fontSize: 20, fontStyle: 'italic', fontWeight: 600 }}>{m.nom}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+
+  const appel = (
+    <section className="vsl-rev" style={{ background: ca, color: surCa, padding: isMobile ? '56px 18px' : '80px 24px', textAlign: 'center' }}>
+      <h2 style={{ ...titre, marginBottom: 16 }}>{config.ctaTitre} {em(config.nomSalon)} ?</h2>
+      <p style={{ fontSize: 15, opacity: 0.85, maxWidth: 500, margin: '0 auto 36px', lineHeight: 1.7 }}>{messageResa}</p>
+      {btn(config.boutonReservationTexte, () => aller('reservations'), { ...bouton, background: surCa, border: `2px solid ${surCa}`, color: ca, fontWeight: 700, padding: '16px 40px' })}
+    </section>
+  );
+
+  // ── Page À propos ──
+  const pageAPropos = (
+    <>
+      <section style={{ background: cf, ...marge }}>
+        <div style={{ ...dedans, ...deux }}>
+          <div className="vsl-rev vsl-g">
+            <p style={{ ...surtitre, color: cp }}>{config.histoireSurtitre}</p>
+            {titreAPropos('h1')}
+            <p style={{ fontSize: 15, lineHeight: 1.9, color: doux, marginBottom: 20 }}>{config.aPropsTexte1}</p>
+            <p style={{ fontSize: 15, lineHeight: 1.9, color: doux, fontStyle: 'italic', marginBottom: 36 }}>{config.aPropsTexte2}</p>
+            {btn('Réserver maintenant', () => aller('reservations'))}
+          </div>
+          <div className="vsl-rev vsl-d" style={{ minWidth: 0 }}>
+            <BookFlip photo1={config.photoAPropos1} photo2={config.photoAPropos2} cp={cp} ca={ca} hauteur={petit ? 360 : 500} />
+          </div>
+        </div>
+      </section>
+      {config.valeurs.length > 0 && (
+        <section style={{ background: cp, color: surCp, ...marge }}>
+          <div style={{ maxWidth: 1000, margin: '0 auto', display: 'grid', gridTemplateColumns: petit ? 'minmax(0, 1fr)' : `repeat(${Math.min(config.valeurs.length, 3)}, minmax(0, 1fr))`, gap: 40, textAlign: 'center' }}>
+            {config.valeurs.map((v, i) => (
+              <div key={i}>
+                <div aria-hidden="true" style={{ fontSize: 36, marginBottom: 16 }}>{v.icone}</div>
+                <h3 style={{ fontFamily: SERIF, fontSize: 24, fontStyle: 'italic', marginBottom: 12 }}>{v.titre}</h3>
+                <p style={{ fontSize: 14, lineHeight: 1.7, opacity: 0.85 }}>{v.texte}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      {equipe(false)}
+    </>
+  );
+
+  // ── Page Services ──
+  const categories = Array.from(new Set(['Tous', ...services.map(s => s.categorie).filter(Boolean)]));
+  const cat = categories.includes(categorie) ? categorie : 'Tous';
+  const pageServices = (
+    <section style={{ background: cf, minHeight: 500, ...marge }}>
+      <div style={{ textAlign: 'center', marginBottom: 44 }}>
+        <h1 style={{ ...titre, fontSize: taille(36, 0.05, 72) }}>{config.pageServicesTitre} {em(config.pageServicesTitreAccent, cp)}</h1>
+        <p style={{ fontSize: 14, color: doux, marginTop: 12 }}>{avecResa ? 'Réservez votre prestation directement depuis notre agenda.' : 'Faites votre demande de rendez-vous en ligne.'}</p>
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 44 }}>
+        {categories.map(c => (
+          <button key={c} type="button" aria-pressed={cat === c} onClick={() => setCategorie(c)} style={{ padding: '9px 22px', borderRadius: 50, border: `2px solid ${cat === c ? cp : voile(txt, '26')}`, background: cat === c ? cp : 'transparent', color: cat === c ? surCp : doux, fontSize: 14, fontWeight: 500, cursor: 'pointer', fontFamily: INTER }}>{c}</button>
+        ))}
+      </div>
+      <div style={{ maxWidth: 1100, margin: '0 auto' }}>
+        {services.filter(s => cat === 'Tous' || s.categorie === cat).map((s, i) => (
+          <div key={i} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: petit ? 'center' : 'space-between', textAlign: petit ? 'center' : 'left', borderBottom: `1px solid ${voile(txt, '1a')}`, padding: '24px 0', gap: petit ? 12 : 20 }}>
+            <div style={{ flex: petit ? '1 1 100%' : '1 1 260px', minWidth: 0 }}>
+              <h3 style={{ fontFamily: SERIF, fontSize: 22, fontWeight: 400 }}>{s.nom}</h3>
+              <p style={{ fontSize: 13, color: doux, marginTop: 4, lineHeight: 1.6 }}>{s.description}</p>
+            </div>
+            <div style={{ textAlign: 'center', minWidth: 80, fontSize: 14, color: doux }}>
+              <p>{s.duree}</p>
+              <p style={{ fontStyle: 'italic' }}>{s.prix}</p>
+            </div>
+            {btn('Réserver', () => aller('reservations'), { ...bouton, background: cp, border: `2px solid ${cp}`, color: surCp, padding: '9px 24px', fontWeight: 500 })}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+
+  // ── Formulaires ──
+  const stylistes = config.equipe.map(m => m.nom.trim()).filter(Boolean);
+  const formulaire = (rendezVous: boolean) => {
+    const champs: ChampFormulaire[] = [
+      { id: 'prenom', type: 'text', label: 'Prénom' },
+      { id: 'nom', type: 'text', label: 'Nom', requis: true },
+      { id: 'email', type: 'email', label: 'Courriel', requis: true },
+      { id: 'telephone', type: 'tel', label: 'Téléphone' },
+      ...(rendezVous ? [
+        { id: 'service', type: 'select', label: 'Service', requis: true, options: services.length ? services.map(s => s.nom).filter(Boolean) : ['À préciser'] },
+        { id: 'styliste', type: 'select', label: 'Styliste', defaut: 'Peu importe', options: ['Peu importe', ...stylistes] },
+        { id: 'date', type: 'date', label: 'Date souhaitée', largeurPleine: true },
+        { id: 'special', type: 'textarea', label: 'Note (facultatif)', largeurPleine: true, placeholder: 'Allergies, préférences, infos supplémentaires...' },
+      ] as ChampFormulaire[] : [
+        { id: 'message', type: 'textarea', label: 'Message', requis: true, largeurPleine: true, placeholder: 'Votre message...' },
+      ] as ChampFormulaire[]),
+    ];
+    return (
+      <AddonContactVitrine
+        key={rendezVous ? 'rdv' : 'contact'}
+        isMobile={petit}
+        theme={{ primary: cp, primaryText: surCp, bg: carte, text: txtCarte, textDim: voile(txtCarte, 'b3'), border: voile(txtCarte, '26'), secondary: carte, fontTitre: SERIF, fontTexte: INTER }}
+        data={{
+          titre: rendezVous ? 'Demande de rendez-vous' : 'Formulaire de contact',
+          sousTitre: rendezVous ? undefined : 'Remplissez le formulaire et nous vous répondrons dans les plus brefs délais.',
+          champs,
+          boutonTexte: rendezVous ? 'Envoyer ma demande' : 'Envoyer le message',
+          messageSuccesTitre: rendezVous ? 'Demande envoyée' : 'Message envoyé!',
+          messageSuccesTexte: rendezVous ? 'Votre rendez-vous n’est pas encore confirmé : le salon vous contactera.' : 'Nous vous répondrons bientôt.',
+          endpoint: '/api/vitrines-contact',
+          vendeurId: vid,
+          templateId: 'salon-coiffure',
+          composerMessage: rendezVous ? f => ({
+            sujet: 'Demande de rendez-vous',
+            message: `Demande de rendez-vous : ${f.service}${f.date ? `, le ${f.date}` : ''}. Styliste : ${f.styliste || 'Peu importe'}.`,
+          }) : undefined,
+        }}
+      />
+    );
+  };
+
+  const pageContact = (
+    <div style={{ background: ca, ...marge }}>
+      <div style={{ ...dedans, ...deux, gap: 32, alignItems: 'stretch', marginBottom: 32 }}>
+        <div style={{ borderRadius: 24, overflow: 'hidden', position: 'relative', minHeight: petit ? 260 : 420, background: '#222' }}>
+          <Photo src={config.photoHero} style={{ position: 'absolute', inset: 0, filter: 'brightness(0.6)' }} />
+          <h1 style={{ position: 'absolute', bottom: 30, left: 30, fontFamily: SERIF, fontSize: taille(32, 0.033, 48), fontWeight: 400, color: '#fff', lineHeight: 1.1 }}>Contactez-{em('nous')}</h1>
+        </div>
+        <div style={{ background: cf, borderRadius: 24, padding: petit ? 26 : 48, overflowWrap: 'anywhere' }}>
+          <h2 style={{ fontFamily: SERIF, fontSize: 32, fontStyle: 'italic', marginBottom: 24 }}>Restons en contact</h2>
+          {config.email && <p style={{ marginBottom: 6 }}><a href={`mailto:${config.email}`} style={{ fontSize: 14, color: cp }}>{config.email}</a></p>}
+          {config.telephone && <p style={{ marginBottom: 24 }}><a href={`tel:${config.telephone.replace(/[^0-9+]/g, '')}`} style={{ fontSize: 14, color: doux }}>{config.telephone}</a></p>}
+          <p style={{ fontSize: 14, color: doux, marginBottom: 4 }}>{config.adresse}</p>
+          <p style={{ fontSize: 14, color: doux, marginBottom: 32 }}>{config.ville}</p>
+          {config.horaires && (
+            <>
+              <h3 style={{ fontFamily: SERIF, fontSize: 24, fontStyle: 'italic', marginBottom: 12 }}>Heures d’ouverture</h3>
+              <p style={{ fontSize: 14, color: doux }}>{config.horaires}</p>
+            </>
+          )}
+        </div>
+      </div>
+      <div style={{ maxWidth: 760, margin: '0 auto' }}>{formulaire(false)}</div>
+    </div>
+  );
+
+  const pageReservations = (
+    <div style={{ background: cf }}>
+      <div style={{ textAlign: 'center', padding: isMobile ? '56px 18px 30px' : '80px 24px 40px' }}>
+        <h1 style={titre}>Réservez votre {em('service', cp)}</h1>
+        <p style={{ fontSize: 14, color: doux, marginTop: 12, maxWidth: 560, marginLeft: 'auto', marginRight: 'auto', lineHeight: 1.7 }}>{messageResa}</p>
+      </div>
+      {!avecResa && (
+        <div style={{ maxWidth: 760, margin: '0 auto', padding: '0 14px 60px' }}>
+          {formulaire(true)}
+        </div>
+      )}
+      <AddonsReservationVitrine siteId={siteId} reservationActive={reservationActive} abonnementActif={abonnementActif}
+        idReservation="vsl-reserver" idAbonnement="vsl-abonnements" theme={themeAddon} choix={{ label: 'Styliste', options: stylistes }} />
+    </div>
+  );
+
+  const colonne = (nom: string, contenu: React.ReactNode) => (
+    <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+      <h4 style={{ fontFamily: SERIF, fontSize: 20, fontStyle: 'italic', marginBottom: 12 }}>{nom}</h4>
+      <div style={{ fontSize: 14, lineHeight: 1.9, opacity: 0.85 }}>{contenu}</div>
+    </div>
+  );
+
+  const logo = config.logoUrl
+    ? <img src={config.logoUrl} alt={config.nomSalon} style={{ height: 40, maxWidth: petit ? 170 : 220, objectFit: 'contain' }} />
+    : <span style={{ fontFamily: SERIF, fontSize: petit ? 18 : 22, fontWeight: 600, letterSpacing: '0.1em', textAlign: 'left', lineHeight: 1.2 }}>{config.nomSalon.toUpperCase()}</span>;
+  // Barre transparente sur la photo du haut seulement ; pleine ailleurs ou après défilement
+  const transparente = vue === 'accueil' && !descendu;
+
   return (
-    <div style={{ margin: 0, padding: 0 }}>
-      <Nav config={config} page={page} setPage={handleSetPage} />
-      {page === 'accueil' && <PageAccueil config={config} setPage={handleSetPage} />}
-      {page === 'a-propos' && <PageAPropos config={config} setPage={handleSetPage} />}
-      {page === 'contact' && <PageContact config={config} />}
-      {page === 'services' && <PageServices config={config} setPage={handleSetPage} />}
-      {page === 'reservations' && <PageReservations config={config} vendeurId={vendeurId} />}
+    <div ref={racine} className="vsl" style={{ position: 'relative', background: cf, color: txt, fontFamily: INTER, overflowX: 'clip', overflowWrap: 'break-word' }}>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;0,700;1,300;1,400;1,600;1,700&family=Inter:wght@300;400;500;600;700&display=swap" />
+      {/* :where() = priorité nulle, pour ne pas écraser le style des add-ons */}
+      <style>{`
+        :where(.vsl) *, :where(.vsl) { box-sizing: border-box; margin: 0; padding: 0; }
+        :where(.vsl) img { display: block; max-width: 100%; }
+        .vsl [id^="vsl-"] { scroll-margin-top: 72px; }
+        .vsl-rev { opacity: 0; transform: translateY(50px); transition: opacity .8s ease, transform .8s ease; }
+        .vsl-rev.vsl-g { transform: translateX(-60px); } .vsl-rev.vsl-d { transform: translateX(60px); }
+        .vsl-rev.vsl-vu { opacity: 1; transform: none; }
+        @keyframes vsl-monte { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+        .vsl-monte { animation: vsl-monte 1.1s cubic-bezier(.22,1,.36,1) both; }
+        .vsl-page { transform-style: preserve-3d; transform-origin: left center; transition: transform .9s cubic-bezier(.45,.05,.55,.95); }
+        .vsl-page.vsl-tournee { transform: rotateY(-160deg); }
+        .vsl-twist { transition: transform .8s cubic-bezier(.34,1.56,.64,1), box-shadow .4s; }
+        .vsl-twist:hover { transform: perspective(800px) rotateY(-8deg) rotateX(4deg) scale(1.04); box-shadow: 20px 20px 50px rgba(0,0,0,0.25); }
+        .vsl-membre { transition: transform .4s cubic-bezier(.34,1.56,.64,1), box-shadow .3s; }
+        .vsl-membre:hover { transform: translateY(-8px) rotate(-1deg); }
+        .vsl-zoom img { transition: transform .5s ease; } .vsl-zoom:hover img { transform: scale(1.05); }
+        .vsl-btn { transition: transform .2s, filter .2s; } .vsl-btn:hover { transform: scale(1.04); filter: brightness(1.05); }
+        .vsl-lien { transition: color .2s, border-color .2s; } .vsl-lien:hover { border-bottom-color: ${ca} !important; }
+        @keyframes vsl-bande { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+        .vsl-bande { animation: vsl-bande 30s linear infinite; }
+        @keyframes vsl-tourne { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .vsl-tourne { animation: vsl-tourne 10s linear infinite; transform-origin: 55px 55px; }
+        .vsl-galerie::-webkit-scrollbar { height: 4px; }
+        .vsl-galerie::-webkit-scrollbar-thumb { background: ${voile(cp, '60')}; border-radius: 2px; }
+        .vsl select option { background: #fff; color: #111; }
+        @media (prefers-reduced-motion: reduce) { .vsl-rev { opacity: 1; transform: none; transition: none; } .vsl-monte, .vsl-bande, .vsl-tourne { animation: none; } }
+      `}</style>
+
+      {/* ── NAVBAR ── */}
+      <nav style={{ position: 'sticky', top: 0, zIndex: 100, height: 72, marginBottom: vue === 'accueil' ? -72 : 0, background: transparente ? 'transparent' : cp, color: transparente ? '#fff' : surCp, borderRadius: descendu ? '0 0 20px 20px' : 0, transition: 'background .4s', padding: avecMenu ? '0 14px' : '0 32px' }}>
+        <div style={{ maxWidth: 1300, margin: '0 auto', height: 72, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+          <button type="button" aria-label="Accueil" onClick={() => aller('accueil')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', minWidth: 0 }}>{logo}</button>
+          {avecMenu ? (
+            <button type="button" aria-label="Ouvrir le menu" aria-expanded={menuOuvert} onClick={() => setMenuOuvert(true)} style={{ background: 'none', border: 'none', fontSize: 24, cursor: 'pointer', color: 'inherit', width: 44, height: 44, flexShrink: 0 }}>☰</button>
+          ) : (
+            <div style={{ display: 'flex', gap: 28 }}>
+              {liens.map(l => <button key={l.nom} type="button" className="vsl-lien" onClick={l.clic} style={{ background: 'none', border: 'none', borderBottom: `2px solid ${l.ici ? ca : 'transparent'}`, padding: '6px 4px', cursor: 'pointer', fontFamily: INTER, fontSize: 14, fontWeight: 500, letterSpacing: '0.05em', color: 'inherit', whiteSpace: 'nowrap' }}>{l.nom}</button>)}
+            </div>
+          )}
+        </div>
+      </nav>
+
+      {avecMenu && menuOuvert && (
+        <>
+          <div onClick={() => setMenuOuvert(false)} style={{ position: isPreview ? 'absolute' : 'fixed', inset: 0, background: 'rgba(0,0,0,.55)', zIndex: 200 }} />
+          <div role="dialog" aria-modal="true" aria-label="Menu" style={{ position: isPreview ? 'absolute' : 'fixed', top: 0, right: 0, bottom: isPreview ? undefined : 0, minHeight: isPreview ? 520 : undefined, width: 'min(290px, 85%)', background: cf, color: txt, padding: '70px 24px 32px', display: 'flex', flexDirection: 'column', zIndex: 201, overflowY: 'auto' }}>
+            <button type="button" aria-label="Fermer le menu" onClick={() => setMenuOuvert(false)} style={{ position: 'absolute', top: 12, right: 12, width: 44, height: 44, background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: 'inherit' }}>✕</button>
+            {liens.map(l => (
+              <button key={l.nom} type="button" onClick={l.clic} style={{ background: 'none', border: 'none', borderBottom: `1px solid ${voile(txt, '1a')}`, textAlign: 'left', padding: '13px 0', fontFamily: SERIF, fontSize: 22, color: l.ici ? cp : 'inherit', cursor: 'pointer' }}>{l.nom}</button>
+            ))}
+            <div style={{ marginTop: 20, display: 'grid' }}>{btn(config.boutonReservationTexte, () => aller('reservations'))}</div>
+          </div>
+        </>
+      )}
+
+      {/* ── CONTENU ── */}
+      {vue === 'accueil' && <>{hero}{apercuAPropos}{sliderServices}{transformations}{espace}{equipe(true)}{appel}</>}
+      {vue === 'apropos' && pageAPropos}
+      {vue === 'services' && pageServices}
+      {vue === 'contact' && pageContact}
+      {vue === 'reservations' && pageReservations}
+
+      {pubActive && !!vid && (
+        <AddonPubSponsor theme={themeAddon}
+          data={{ siteId: vid, gestionnaireId: vid, pubActive, categorieSite: 'general', titreLabel: 'Nos partenaires' }} />
+      )}
+      {!!vid && (
+        <div style={{ padding: isMobile ? '0 18px' : '0 40px' }}>
+          <div style={dedans}>
+            <BoutiqueInfolettre gestionnaireId={vid} couleur={cp}
+              theme={{ titre: txt, doux, bord: voile(txt, '1a'), champFond: '#ffffff', champBord: voile(cp, '88'), champTexte: '#111111', boutonTexte: surCp }} />
+          </div>
+        </div>
+      )}
+
+      {/* ── PIED DE PAGE ── */}
+      <footer style={{ background: ca, color: surCa, padding: isMobile ? '44px 18px 26px' : '60px 40px 30px' }}>
+        <div style={{ fontFamily: SERIF, fontWeight: 700, fontSize: taille(36, 0.08, 110), lineHeight: 1, letterSpacing: '-0.02em', marginBottom: 48, overflowWrap: 'anywhere' }}>{config.nomSalon.toUpperCase()}</div>
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${petit ? 1 : isMobile ? 2 : 4}, minmax(0, 1fr))`, gap: 36, borderTop: `1px solid ${voile(surCa, '26')}`, paddingTop: 40, marginBottom: 32 }}>
+          <p style={{ fontSize: 14, lineHeight: 1.7, opacity: 0.85, maxWidth: 260 }}>{config.aPropsTexte1}</p>
+          {colonne('Heures d’ouverture', <><p>{config.adresse}</p><p>{config.ville}</p><p>{config.horaires}</p></>)}
+          {colonne('Contact', <><p>{config.email}</p><p>{config.telephone}</p></>)}
+          {config.instagramHandle && colonne('Suivez-nous', <p>{config.instagramHandle}</p>)}
+        </div>
+        <div style={{ borderTop: `1px solid ${voile(surCa, '1a')}`, paddingTop: 20, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, fontSize: 12, opacity: 0.8 }}>
+          <p>© {new Date().getFullYear()} {config.nomSalon}</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24 }}>
+            <span>Politique de confidentialité</span>
+            <span>Conditions d’utilisation</span>
+          </div>
+          {!cacherBadge && <p>Propulsé par <strong>e-Vend Studio</strong></p>}
+        </div>
+      </footer>
     </div>
   );
 }

@@ -1092,7 +1092,7 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
             { id: 'vitrine-pro-beaute',       titre: 'Pro Beauté ⭐',           desc: 'Pétales animés, papillons, fleur rotative configurable. Beauté, cosmétique. 25$.',                                               icone: '🌸',  couleur: '#f4a5a0', disponible: true, prix: '25$' },
             { id: 'vitrine-paysager',         titre: 'Entretien Paysager',      desc: 'Style sombre vert citron bold. Formulaire devis, galerie masonry, avis défilement auto, compteurs animés. Gratuit.',             icone: '🌿',  couleur: '#b5e24a', disponible: true },
             { id: 'vitrine-avocat',           titre: "Bureau d'Avocat",        desc: 'Marine & or, FAQ accordéon, formulaire consultation, Google Maps, sections réordonnables. Gratuit.',                             icone: '⚖️', couleur: '#c9a84c', disponible: true },
-            { id: 'salon-coiffure',           titre: 'Salon de Coiffure ⭐',    desc: 'Réservation en ligne, galerie transformations, équipe stylistes, formulaire contact. Effet page de livre + photos twist 3D. 25$.', icone: '✂️', couleur: '#7b7cb6', disponible: true, prix: '25$' },
+            { id: 'salon-coiffure',           titre: 'Salon de Coiffure ⭐',    desc: 'Galerie transformations, équipe stylistes, formulaire contact et demande de rendez-vous. Réservation en ligne avec l’add-on Réservation. Effet page de livre + photos twist 3D. 25$.', icone: '✂️', couleur: '#7b7cb6', disponible: true, prix: '25$' },
           ]
         },
         {

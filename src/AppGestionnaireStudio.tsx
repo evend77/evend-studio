@@ -157,6 +157,7 @@ import VitrineFavicon              from './pages/gestionnaire/VitrineFavicon';
 import VitrinePwa                  from './pages/gestionnaire/VitrinePwa';
 import VitrineEffets             from './pages/gestionnaire/VitrineEffets';
 import VitrineMessagerie         from './pages/gestionnaire/VitrineMessagerie';
+import SmtpVitrine               from './pages/gestionnaire/SmtpVitrine';
 import { TEMPLATES, CATEGORIES, templatesDeCategorie } from './pages/PageTemplates';
 
 // =====================================================================
@@ -1368,7 +1369,6 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
       {
         id: 'commandes', label: 'RÉSERVATIONS', icon: '📅',
         sousMenu: [
-          { id: 'commandes-reservations', label: 'Gestion des réservations', icon: '📅' },
           { id: 'commandes-paiements',    label: 'Paiements reçus',          icon: '💰' },
           { id: 'commandes-documents',    label: 'Documents',                icon: '📄' },
         ]
@@ -1702,7 +1702,7 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
         { id: 'vitrine-plan', label: 'Mon plan & add-ons', icon: '📊' },
         ...(options?.verificateur_age ? [itemVerificateurAge] : []),
         ...(options?.popup_annonce ? [itemPopupAnnonce] : []),
-        ...(options?.reservation_ecole ? [{ id: 'mes-reservations', label: 'Vitrine Réservation', icon: '📅' }] : []),
+        ...(options?.reservation_ecole ? [{ id: 'mes-reservations', label: 'Vitrine Réservation', icon: '📅' }, { id: 'vitrine-smtp', label: 'Serveur de courriel (SMTP)', icon: '📮' }] : []),
         ...(options?.abonnement_ecole ? [{ id: 'abonnements-clients', label: 'Vitrine Abonnement', icon: '💳' }] : []),
         ...(options?.pub_sponsor ? [{ id: 'mes-sponsors', label: 'Mes sponsors', icon: '⭐' }] : []),
         ...(options?.analytique ? [{ id: 'mes-analytique', label: 'Analytique', icon: '📈' }] : []),
@@ -1928,6 +1928,7 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
     if (pageActive === 'messagerie-admin') return <MessagerieAdministration />;
     if (pageActive === 'messagerie-notifications') return <MessagerieNotifications />;
     if (pageActive === 'messagerie-contact' && estSiteVitrine) return <VitrineMessagerie />;
+    if (pageActive === 'vitrine-smtp' && estSiteVitrine) return <SmtpVitrine gestionnaireId={gestionnaire.id} />;
     if (pageActive === 'messagerie-contact') return <MessagerieFormulaireContact gestionnaireId={gestionnaire.id} />;
     if (pageActive === 'profil-forfait') return <MonForfait />;
     if (pageActive === 'mes-services')   return <MesServices gestionnaireId={gestionnaire.id} />;

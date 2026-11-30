@@ -69,7 +69,7 @@ function lirePrix(texte) {
 const TEMPLATES_ADDON_RESERVATION = new Set([
   'cours-danse', 'cours-peinture', 'vitrine-portfolio', 'vitrine-cv', 'vitrine-carte', 'vitrine-evenementiel',
   'vitrine-retro', 'vitrine-bureau92', 'vitrine-gameretro', 'vitrine-pro-entrepreneur',
-  'vitrine-pro-tech', 'vitrine-pro-beaute', 'vitrine-pro-mariage', 'vitrine-pro-sante', 'vitrine-paysager', 'vitrine-avocat', 'vitrine-resto',
+  'vitrine-pro-tech', 'vitrine-pro-beaute', 'vitrine-pro-mariage', 'vitrine-pro-sante', 'vitrine-paysager', 'vitrine-avocat', 'vitrine-resto', 'salon-coiffure',
 ]);
 
 // ── Construit le bloc de détails, n'affiche que ce qui s'applique au type de réservation ──
@@ -164,10 +164,22 @@ function templateFallback(type, couleur, nomSite, detailsHtml, reservation, lien
 // ── Point d'entrée principal : envoie le courriel de confirmation ou d'annulation ──
 // Utilise le modèle personnalisé du gestionnaire (configSite.modeles_courriel) s'il
 // existe et est actif; sinon, repli sur le HTML codé en dur ci-dessus.
+// Sites vitrine : les courriels partent UNIQUEMENT du serveur SMTP du gestionnaire. Sans SMTP actif, aucun courriel.
+// Les autres sites gardent l'envoi de la plateforme. Retourne { envoye }.
 async function envoyerCourrielReservation(type, reservation, configSite, options = {}) {
   try {
+    const site = (await pool.query('SELECT template_id, gestionnaire_id FROM sites WHERE id = $1', [reservation.site_id])).rows[0];
+    let envoyer = async (a, s, h) => { await envoyerSES(a, s, h); return { envoye: true }; };
+    let nomSmtp = null;
+    if (site && TEMPLATES_ADDON_RESERVATION.has(site.template_id)) {
+      const courriels = require('../services/studio_courriels');
+      const smtp = await courriels.chargerSmtp(site.gestionnaire_id);
+      if (!smtp || !smtp.actif) return { envoye: false };
+      nomSmtp = smtp.expediteur_nom;
+      envoyer = (a, s, h) => courriels.envoyerDirect({ gestionnaireId: site.gestionnaire_id, a, sujet: s, html: h });
+    }
     const couleur = configSite?.couleurPrincipale || '#c9a96e';
-    const nomSite = configSite?.nomEntreprise || 'Notre service';
+    const nomSite = configSite?.nomEntreprise || nomSmtp || 'Notre service';
     const dispo = await recupererDispoAssociee(reservation.site_id, reservation.date_debut);
     const detailsHtml = construireDetailsReservationHtml(reservation, dispo);
     const lienAnnulation = type === 'confirmation' && reservation.token_annulation
@@ -209,7 +221,7 @@ async function envoyerCourrielReservation(type, reservation, configSite, options
       html  = fallback.html;
     }
 
-    await envoyerSES(reservation.email_client, sujet, html);
+    const resultat = await envoyer(reservation.email_client, sujet, html);
 
     // Notification interne au gestionnaire — seulement pour une nouvelle confirmation
     if (type === 'confirmation' && configSite?.gestionnaireEmail) {
@@ -219,12 +231,14 @@ async function envoyerCourrielReservation(type, reservation, configSite, options
         <div style="margin:12px 0">${detailsHtml}</div>
         ${reservation.notes ? `<p><strong>Notes:</strong> ${echapper(reservation.notes)}</p>` : ''}
       </div>`;
-      await envoyerSES(configSite.gestionnaireEmail, `🔔 Nouvelle réservation — ${reservation.nom_client}`, htmlVendeur);
+      await envoyer(configSite.gestionnaireEmail, `🔔 Nouvelle réservation — ${reservation.nom_client}`, htmlVendeur);
     }
 
-    console.log(`✅ Courriel ${type} envoyé pour réservation #${reservation.id}`);
+    if (resultat.envoye) console.log(`✅ Courriel ${type} envoyé pour réservation #${reservation.id}`);
+    return { envoye: resultat.envoye };
   } catch (err) {
     console.error(`❌ Erreur envoi courriel ${type}:`, err.message);
+    return { envoye: false };
   }
 }
 
@@ -434,11 +448,12 @@ router.post('/', async (req, res) => {
     };
 
     // Envoyer le courriel de confirmation (modèle personnalisé, sinon repli par défaut)
-    await envoyerCourrielReservation('confirmation', reservation, configSite);
+    const courriel = await envoyerCourrielReservation('confirmation', reservation, configSite);
 
     res.status(201).json({
       success: true,
-      message: 'Réservation confirmée! Un email de confirmation vous a été envoyé.',
+      courriel_envoye: courriel.envoye,
+      message: courriel.envoye ? 'Réservation confirmée! Un email de confirmation vous a été envoyé.' : 'Réservation confirmée!',
       reservation: {
         id:         reservation.id,
         date_debut: reservation.date_debut,
