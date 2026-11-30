@@ -19,7 +19,7 @@ import MesEncheresSite                 from './MesEncheresSite';
 import MesAnnoncesSite                 from './MesAnnoncesSite';
 import ConfigTemplateSalon              from '../studio/ConfigTemplateSalon';
 import ConfigTemplatePaysager           from './ConfigTemplatePaysager';
-import ConfigTemplateAvocat             from '../studio/ConfigTemplateAvocat';
+import ConfigTemplateAvocat             from './ConfigTemplateAvocat';
 import ConfigTemplateResto              from '../studio/ConfigTemplateResto';
 import ConfigTemplateBistro             from '../studio/ConfigTemplateBistro';
 import ConfigTemplatePiano              from '../studio/ConfigTemplatePiano';
