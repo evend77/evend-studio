@@ -9,6 +9,7 @@ import AddonContactVitrine, { ChampFormulaire } from '../addons/contact/AddonCon
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
 import AddonsReservationVitrine, { PropsReservationVitrine } from '../addons/vitrine/AddonsReservationVitrine';
 import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
+import PolitiquesVitrine from '../components/PolitiquesVitrine';
 import { completer, lienWeb, texteSur, useCacherBadge, useLargeur, voile } from './communVitrine';
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
@@ -742,7 +743,7 @@ export default function TemplateResto({ config: configProp, vendeurId, pubActive
       )}
       <footer style={{ background: co, color: surCo, padding: isMobile ? '20px 18px' : '16px 40px' }}>
         <div style={{ ...dedans, display: 'flex', justifyContent: isMobile ? 'center' : 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, textAlign: 'center' }}>
-          <p style={{ fontSize: 13, opacity: 0.85 }}>Politique de confidentialité</p>
+          <div style={{ fontSize: 13, opacity: 0.85 }}><PolitiquesVitrine gestionnaireId={vendeurId} toujours={[{ slug: 'confidentialite', nom: 'Politique de confidentialité' }]} /></div>
           <p style={{ fontFamily: OSWALD, fontSize: 15, fontWeight: 700 }}>© {new Date().getFullYear()} {config.nomResto} — Tous droits réservés</p>
           <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', justifyContent: 'center' }}>
             {liens.filter(l => ['Accueil', 'Menu', 'Réservation'].includes(l.nom)).map(l => <button key={l.nom} type="button" onClick={l.clic} style={{ background: 'none', border: 'none', padding: '4px 0', fontFamily: INTER, fontSize: 13, color: 'inherit', cursor: 'pointer' }}>{l.nom}</button>)}

@@ -11,6 +11,7 @@ import AddonContactVitrine, { ChampFormulaire } from '../addons/contact/AddonCon
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
 import AddonsReservationVitrine, { PropsReservationVitrine } from '../addons/vitrine/AddonsReservationVitrine';
 import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
+import PolitiquesVitrine from '../components/PolitiquesVitrine';
 import { completer, texteSur, useCacherBadge, useLargeur, voile } from './communVitrine';
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
@@ -745,10 +746,7 @@ export default function TemplateSalon({ config: configProp, vendeurId, pubActive
         </div>
         <div style={{ borderTop: `1px solid ${voile(surCa, '1a')}`, paddingTop: 20, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, fontSize: 12, opacity: 0.8 }}>
           <p>© {new Date().getFullYear()} {config.nomSalon}</p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24 }}>
-            <span>Politique de confidentialité</span>
-            <span>Conditions d’utilisation</span>
-          </div>
+          <PolitiquesVitrine gestionnaireId={vid} toujours={[{ slug: 'confidentialite', nom: 'Politique de confidentialité' }, { slug: 'conditions-service', nom: 'Conditions d’utilisation' }]} />
           {!cacherBadge && <p>Propulsé par <strong>e-Vend Studio</strong></p>}
         </div>
       </footer>

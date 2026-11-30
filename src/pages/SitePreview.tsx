@@ -14,6 +14,7 @@ import BoutiqueChatbotWidget           from '../components/BoutiqueChatbotWidget
 import BoutiquePopupAnnonce            from '../components/BoutiquePopupAnnonce';
 import VerificateurAge                from '../components/VerificateurAge';
 import VitrineBoutonInstallerApp       from '../components/VitrineBoutonInstallerApp';
+import PolitiquesVitrine from '../components/PolitiquesVitrine';
 import EffetsVitrine                   from '../components/EffetsVitrine';   // add-on vitrine « Effets de boutique »
 import PopupAnnonce                    from '../components/PopupAnnonce';   // add-on « Popup Annonce » des sites vitrine
 import { TEMPLATES, CATEGORIES, templatesDeCategorie } from './PageTemplates';
@@ -2050,6 +2051,9 @@ const DEMO_CONFIG_GENERIQUE = {
 };
 
 // Templates de la catégorie « Sites Vitrine » (même liste que le menu VITRINE du tableau de bord)
+// Ces vitrines affichent les politiques directement dans leur pied de page
+const VITRINES_POLITIQUES_INTEGREES = new Set(['salon-coiffure', 'vitrine-resto']);
+
 const IDS_SITES_VITRINE = new Set(
   templatesDeCategorie(CATEGORIES.find(c => c.id === 'vitrines')!, TEMPLATES).map(t => t.id)
 );
@@ -2566,6 +2570,8 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
       {/* Contenu */}
       <div style={{ paddingBottom: 44 }}>
         {renderTemplate()}
+        {/* Sites vitrine : liens vers les politiques rédigées dans « Mes politiques » (rien si aucune) */}
+        {!isDemo && vendeurId && IDS_SITES_VITRINE.has(templateId) && !VITRINES_POLITIQUES_INTEGREES.has(templateId) && <PolitiquesVitrine bande gestionnaireId={vendeurId} />}
         {/* Sites vitrine : bouton « Installer l'app » (n'apparaît que si le serveur a ajouté la PWA vitrine, sur mobile) */}
         {!isDemo && <VitrineBoutonInstallerApp />}
       </div>
