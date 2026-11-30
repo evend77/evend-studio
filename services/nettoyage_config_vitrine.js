@@ -10,7 +10,7 @@
 
 const { nettoyerTexte } = require('../utils/sanitize');
 
-const CLES_VITRINES = ['portfolio', 'cv', 'carte', 'evenement', 'vitrineRetro', 'bureau92', 'gameretro', 'proEntrepreneur', 'proTech'];
+const CLES_VITRINES = ['portfolio', 'cv', 'carte', 'evenement', 'vitrineRetro', 'bureau92', 'gameretro', 'proEntrepreneur', 'proTech', 'proBeaute'];
 const CLES_INTERDITES = ['__proto__', 'constructor', 'prototype'];
 const MAX_TEXTE = 20000;
 const MAX_ELEMENTS = 500;

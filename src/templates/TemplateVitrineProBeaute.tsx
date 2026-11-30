@@ -1,147 +1,166 @@
 // src/templates/TemplateVitrineProBeaute.tsx
 // e-Vend Studio — Template PREMIUM 25$ — Vitrine Pro Beauté / Cosmétique
 // Inspiré SkinGlow Wix — 100% original
+// Contenu enregistré dans config.proBeaute du site (les anciens réglages « à plat » sont encore lus).
+// Add-ons branchés ici : Contact, Infolettre, Pub sponsor, Réservation, Abonnement, « Cacher Propulsé par ».
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
+import AddonContact from '../addons/contact/AddonContact';
+import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
+import AddonsReservationVitrine, { PropsReservationVitrine } from '../addons/vitrine/AddonsReservationVitrine';
+import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
+import { completer, lienReseau, texteSur, useCacherBadge, useLargeur, voile } from './communVitrine';
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
 
-export interface CaracteristiqueProduit {
-  label: string;
-}
-
-export interface TemoignageBeaute {
-  texte:  string;
-  auteur: string;
-}
+export interface CaracteristiqueProduit { label: string; }
+export interface TemoignageBeaute { texte: string; auteur: string; }
 
 export interface ConfigVitrineProBeaute {
-  // Identité
-  nomBoutique:         string;
-  logoUrl:             string;
-  couleurPrimaire:     string;   // rose pêche: '#f4a5a0'
-  couleurSecondaire:   string;   // lavande: '#d8b4fe'
-  couleurFond:         string;   // crème: '#fff5f5'
-  couleurTexte:        string;   // prune foncé: '#3d1a4a'
-  police:              'manuscrite' | 'elegant' | 'moderne';
+  nomBoutique:          string;
+  logoUrl:              string;
+  couleurPrimaire:      string;
+  couleurSecondaire:    string;
+  couleurFond:          string;
+  couleurTexte:         string;
+  police:               'manuscrite' | 'elegant' | 'moderne';
 
-  // Hero
-  heroBgGradient:      string;   // ex: 'linear-gradient(135deg, #fce4dc, #f9d5e5)'
-  heroTitreLigne1:     string;
-  heroTitreLigne2:     string;
-  heroBouton:          string;
-  heroProduitPhoto:    string;   // photo produit principal (PNG fond transparent idéal)
+  heroBgGradient:       string;
+  heroTitreLigne1:      string;
+  heroTitreLigne2:      string;
+  heroBouton:           string;
+  heroProduitPhoto:     string;
 
-  // Animations
-  petalesActifs:       boolean;
-  petalesVitesse:      number;   // 3-12 secondes
-  petalesCouleur:      string;   // '#d8b4fe'
-  papillonsActifs:     boolean;
-  papillonsNb:         number;   // 2-6
-  papillonsVitesse:    number;   // 1-4 secondes battements
-  papillonsPhoto:      string;   // URL image papillon PNG transparent
+  petalesActifs:        boolean;
+  petalesVitesse:       number;
+  petalesCouleur:       string;
+  papillonsActifs:      boolean;
+  papillonsNb:          number;
+  papillonsVitesse:     number;
+  papillonsPhoto:       string;
 
-  // Section À propos / titre central
-  sousTitreSection:    string;
-  textePresentation:   string;
+  sousTitreSection:     string;
+  textePresentation:    string;
 
-  // Section caractéristiques (badges autour du produit)
-  caracteristiques:    CaracteristiqueProduit[];   // max 6
-  produitCentrePhoto:  string;  // photo produit (fond transparent)
-  fondCaracteristiques:string;  // couleur fond dégradé section
+  caracteristiques:     CaracteristiqueProduit[];
+  produitCentrePhoto:   string;
+  fondCaracteristiques: string;
 
-  // Section collection / CTA
-  collectionTitre:     string;
-  collectionTexte:     string;
-  collectionPhoto:     string;
-  collectionBouton:    string;
-  collectionFond:      string;   // '#c4b5fd' lavande
+  collectionTitre:      string;
+  collectionTexte:      string;
+  collectionPhoto:      string;
+  collectionBouton:     string;
+  collectionFond:       string;
 
-  // Témoignages
-  temoignagesFond:     string;   // photo ou couleur fond
-  temoignages:         TemoignageBeaute[];
+  temoignagesFond:      string;
+  temoignages:          TemoignageBeaute[];
 
-  // Fleur décorative (rotation)
-  fleurActif:          boolean;
-  fleurPhoto:          string;   // URL rose/fleur PNG
-  fleurVitesse:        number;   // 5-60 secondes pour 1 tour
-  fleurTaille:         number;   // px (200-500)
+  fleurActif:           boolean;
+  fleurPhoto:           string;
+  fleurVitesse:         number;
+  fleurTaille:          number;
 
-  // Footer
-  instagram:           string;
-  facebook:            string;
-  tiktok:              string;
-  email:               string;
-  telephone:           string;
-  adresse:             string;
-  copyright:           string;
+  contactTitre:         string;
+  contactTexte:         string;
+
+  instagram:            string;
+  facebook:             string;
+  tiktok:               string;
+  email:                string;
+  telephone:            string;
+  adresse:              string;
+  copyright:            string;
 }
 
 // ─── CONFIG DÉFAUT ────────────────────────────────────────────────────────────
 
+const pex = (id: number, w: number) => `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=${w}`;
+
 export const CONFIG_VITRINE_PRO_BEAUTE_DEFAUT: ConfigVitrineProBeaute = {
-  nomBoutique:         'LunaGlow',
-  logoUrl:             '',
-  couleurPrimaire:     '#f4a5a0',
-  couleurSecondaire:   '#d8b4fe',
-  couleurFond:         '#fff8f8',
-  couleurTexte:        '#3d1a4a',
-  police:              'manuscrite',
+  nomBoutique:       'LunaGlow',
+  logoUrl:           '',
+  couleurPrimaire:   '#f4a5a0',
+  couleurSecondaire: '#d8b4fe',
+  couleurFond:       '#fff8f8',
+  couleurTexte:      '#3d1a4a',
+  police:            'manuscrite',
 
-  heroBgGradient:      'linear-gradient(135deg, #fce4dc 0%, #f9d5e5 40%, #fde8c8 100%)',
-  heroTitreLigne1:     'Illuminate Your',
-  heroTitreLigne2:     'Natural Glow',
-  heroBouton:          'Découvrir →',
-  heroProduitPhoto:    'https://images.pexels.com/photos/3685530/pexels-photo-3685530.jpeg?auto=compress&cs=tinysrgb&w=600',
+  heroBgGradient:    'linear-gradient(135deg, #fce4dc 0%, #f9d5e5 40%, #fde8c8 100%)',
+  heroTitreLigne1:   'Révélez votre',
+  heroTitreLigne2:   'éclat naturel',
+  heroBouton:        'Découvrir →',
+  heroProduitPhoto:  pex(3685530, 600),
 
-  petalesActifs:       true,
-  petalesVitesse:      7,
-  petalesCouleur:      '#d8b4fe',
-  papillonsActifs:     true,
-  papillonsNb:         4,
-  papillonsVitesse:    2,
-  papillonsPhoto:      '',
+  petalesActifs:     true,
+  petalesVitesse:    7,
+  petalesCouleur:    '#d8b4fe',
+  papillonsActifs:   true,
+  papillonsNb:       4,
+  papillonsVitesse:  2,
+  papillonsPhoto:    '',
 
-  sousTitreSection:    'Your Perfect Daily Essential',
-  textePresentation:   'Bienvenue chez LunaGlow, où les soins rencontrent la simplicité. Notre crème hydratante signature avec FPS est conçue pour nourrir votre peau tout en la protégeant. Découvrez le secret d\'un teint radieux et en bonne santé.',
+  sousTitreSection:  'Votre essentiel de tous les jours',
+  textePresentation: "Bienvenue chez LunaGlow, où les soins riment avec simplicité. Notre crème hydratante signature avec FPS nourrit votre peau tout en la protégeant. Découvrez le secret d'un teint radieux et en santé.",
 
-  caracteristiques:    [
-    { label: 'Légèreté' },
-    { label: 'Vegan' },
-    { label: 'SPF protection' },
-    { label: 'Sans parabens' },
-    { label: 'Tous types de peau' },
-    { label: 'Éco-emballage' },
-  ],
-  produitCentrePhoto:  'https://images.pexels.com/photos/3685530/pexels-photo-3685530.jpeg?auto=compress&cs=tinysrgb&w=600',
-  fondCaracteristiques:'linear-gradient(160deg, #fce4dc 0%, #e8d5c4 40%, #d4c5e2 80%, #c9d5f0 100%)',
+  caracteristiques:  ['Légèreté', 'Végane', 'Protection FPS', 'Sans parabènes', 'Tous types de peau', 'Éco-emballage'].map(label => ({ label })),
+  produitCentrePhoto: pex(3685530, 600),
+  fondCaracteristiques: 'linear-gradient(160deg, #fce4dc 0%, #e8d5c4 40%, #d4c5e2 80%, #c9d5f0 100%)',
 
-  collectionTitre:     'Explorer la Collection Complète',
-  collectionTexte:     'Des solutions de soins multifonctionnelles et de haute qualité qui subliment votre beauté naturelle et protègent contre les agressions du quotidien.',
-  collectionPhoto:     'https://images.pexels.com/photos/3735641/pexels-photo-3735641.jpeg?auto=compress&cs=tinysrgb&w=800',
-  collectionBouton:    'Découvrir →',
-  collectionFond:      '#c4b5fd',
+  collectionTitre:   'Explorez toute la collection',
+  collectionTexte:   'Des soins multifonctions de grande qualité qui subliment votre beauté naturelle et protègent contre les agressions du quotidien.',
+  collectionPhoto:   pex(3735641, 800),
+  collectionBouton:  'Découvrir →',
+  collectionFond:    '#c4b5fd',
 
-  temoignagesFond:     'https://images.pexels.com/photos/1084188/pexels-photo-1084188.jpeg?auto=compress&cs=tinysrgb&w=1600',
+  temoignagesFond:   pex(1084188, 1600),
   temoignages: [
-    { texte: '"LunaGlow a transformé ma routine. La crème hydratante est si légère sur ma peau, et j\'adore savoir que je suis protégée du soleil toute la journée."', auteur: '— Sarah M.' },
-    { texte: '"J\'utilise LunaGlow depuis 3 mois, et ma peau n\'a jamais été aussi douce et lumineuse. Un produit incontournable!"', auteur: '— Marie-Claire B.' },
-    { texte: '"Formule vegan, légère et efficace. Exactement ce que je cherchais pour une routine beauté responsable."', auteur: '— Emma L.' },
+    { texte: "« LunaGlow a transformé ma routine. La crème hydratante est si légère, et j'adore me savoir protégée du soleil toute la journée. »", auteur: '— Sarah M.' },
+    { texte: "« J'utilise LunaGlow depuis 3 mois et ma peau n'a jamais été aussi douce et lumineuse. Un incontournable ! »", auteur: '— Marie-Claire B.' },
+    { texte: '« Formule végane, légère et efficace. Exactement ce que je cherchais pour une routine beauté responsable. »', auteur: '— Emma L.' },
   ],
 
-  fleurActif:          true,
-  fleurPhoto:          'https://images.pexels.com/photos/931177/pexels-photo-931177.jpeg?auto=compress&cs=tinysrgb&w=400',
-  fleurVitesse:        20,
-  fleurTaille:         320,
+  fleurActif:        true,
+  fleurPhoto:        pex(931177, 400),
+  fleurVitesse:      20,
+  fleurTaille:       320,
 
-  instagram:           'lunaglow',
-  facebook:            'lunaglow',
-  tiktok:              'lunaglow',
-  email:               'info@lunaglow.ca',
-  telephone:           '514-555-0212',
-  adresse:             '500 rue Ste-Catherine, Montréal, QC',
-  copyright:           '© 2026 LunaGlow. Tous droits réservés.',
+  contactTitre:      'Écrivez-nous',
+  contactTexte:      'Une question sur nos produits ou nos soins ? Nous vous répondons rapidement.',
+
+  instagram:         'lunaglow',
+  facebook:          'lunaglow',
+  tiktok:            'lunaglow',
+  email:             'info@lunaglow.ca',
+  telephone:         '514-555-0212',
+  adresse:           '500 rue Ste-Catherine, Montréal, QC',
+  copyright:         `© ${new Date().getFullYear()} LunaGlow. Tous droits réservés.`,
 };
+
+// ─── LECTURE DE LA CONFIG ─────────────────────────────────────────────────────
+
+const texte = (v: any) => (typeof v === 'string' ? v : '');
+const objets = (l: any[]) => l.filter(x => x && typeof x === 'object');
+const borne = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+
+export function completerProBeaute(c: any): ConfigVitrineProBeaute {
+  const r = completer(CONFIG_VITRINE_PRO_BEAUTE_DEFAUT, c);
+  return {
+    ...r,
+    caracteristiques: objets(r.caracteristiques).map(x => ({ label: texte(x.label) })),
+    temoignages:      objets(r.temoignages).map(t => ({ texte: texte(t.texte), auteur: texte(t.auteur) })),
+    petalesVitesse:   borne(r.petalesVitesse, 3, 15),
+    papillonsNb:      borne(Math.round(r.papillonsNb), 1, 6),
+    papillonsVitesse: borne(r.papillonsVitesse, 0.5, 5),
+    fleurVitesse:     borne(r.fleurVitesse, 5, 120),
+    fleurTaille:      borne(r.fleurTaille, 100, 500),
+  };
+}
+
+// config.proBeaute, sinon les anciens réglages enregistrés directement à la racine
+export function lireConfigProBeaute(config: any) {
+  if (config?.proBeaute) return config.proBeaute;
+  return typeof config?.heroTitreLigne1 === 'string' && Array.isArray(config?.caracteristiques) ? config : undefined;
+}
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 
@@ -151,136 +170,64 @@ function getPolice(p: string) {
   return "'Inter', system-ui, sans-serif";
 }
 
-// ─── PÉTALE ───────────────────────────────────────────────────────────────────
+const estAdresse = (v: string) => /^(https?:\/\/|\/|data:image\/)/i.test(v.trim());
 
-function Petales({ config, cp, cs }: { config: ConfigVitrineProBeaute; cp: string; cs: string }) {
-  const petales = Array.from({ length: 12 }, (_, i) => ({
-    id: i,
-    left:  `${5 + (i * 8) % 90}%`,
-    delay: `${(i * 0.7) % config.petalesVitesse}s`,
-    size:  8 + (i * 3) % 16,
-    drift: -30 + (i * 7) % 60,
-    duration: config.petalesVitesse + (i % 4) * 1.5,
-    color: i % 3 === 0 ? config.petalesCouleur : i % 3 === 1 ? cp : cs,
-    shape: i % 3, // 0=rond, 1=ellipse, 2=coeur
-  }));
+// ─── DÉCORATIONS ──────────────────────────────────────────────────────────────
 
+function Petales({ vitesse, couleurs }: { vitesse: number; couleurs: string[] }) {
   return (
-    <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden', zIndex: 3 }}>
-      <style>{`
-        @keyframes petale-fall {
-          0%   { transform: translateY(-20px) translateX(0) rotate(0deg); opacity: 0; }
-          10%  { opacity: 0.8; }
-          90%  { opacity: 0.6; }
-          100% { transform: translateY(110vh) translateX(var(--drift)) rotate(var(--rot)); opacity: 0; }
-        }
-        @keyframes papillon-vol {
-          0%,100% { transform: scaleX(1) rotate(-5deg); }
-          50%     { transform: scaleX(0.3) rotate(5deg); }
-        }
-        @keyframes papillon-drift {
-          0%   { transform: translate(0, 0); }
-          25%  { transform: translate(30px, -20px); }
-          50%  { transform: translate(-20px, 10px); }
-          75%  { transform: translate(15px, -30px); }
-          100% { transform: translate(0, 0); }
-        }
-      `}</style>
-      {petales.map(p => (
-        <div key={p.id} style={{
-          position: 'absolute', top: 0, left: p.left,
-          width: p.size, height: p.shape === 1 ? p.size * 1.6 : p.size,
-          borderRadius: p.shape === 0 ? '50%' : p.shape === 1 ? '50% 50% 50% 0' : '50%',
-          background: p.color,
-          opacity: 0.6,
-          animation: `petale-fall ${p.duration}s ${p.delay} ease-in infinite`,
-          ['--drift' as any]: `${p.drift}px`,
-          ['--rot' as any]: `${180 + p.drift * 2}deg`,
-        }} />
-      ))}
+    <div aria-hidden="true" className="vpb-deco" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden', zIndex: 3 }}>
+      {Array.from({ length: 12 }, (_, i) => {
+        const taille = 8 + (i * 3) % 16;
+        const derive = -30 + (i * 7) % 60;
+        return (
+          <div key={i} style={{
+            position: 'absolute', top: 0, left: `${5 + (i * 8) % 90}%`,
+            width: taille, height: i % 3 === 1 ? taille * 1.6 : taille,
+            borderRadius: i % 3 === 1 ? '50% 50% 50% 0' : '50%',
+            background: couleurs[i % couleurs.length], opacity: 0,
+            animation: `vpb-chute ${vitesse + (i % 4) * 1.5}s ${(i * 0.7) % vitesse}s ease-in infinite`,
+            ['--derive' as any]: `${derive}px`,
+            ['--tour' as any]: `${180 + derive * 2}deg`,
+          }} />
+        );
+      })}
     </div>
   );
 }
 
-// ─── PAPILLON ─────────────────────────────────────────────────────────────────
-
-function Papillons({ config, cp, cs }: { config: ConfigVitrineProBeaute; cp: string; cs: string }) {
-  const positions = [
-    { top: '15%', left: '8%',  couleur: cs },
-    { top: '40%', left: '85%', couleur: cp },
-    { top: '60%', left: '12%', couleur: '#fbbf24' },
-    { top: '25%', left: '70%', couleur: cs },
-    { top: '70%', left: '80%', couleur: cp },
-    { top: '50%', left: '45%', couleur: cs },
-  ].slice(0, config.papillonsNb);
-
+export function PapillonSvg({ largeur, aile, corps, duree, delai = 0 }: { largeur: number; aile: string; corps: string; duree: number; delai?: number }) {
   return (
-    <>
-      {positions.map((pos, i) => (
-        <div key={i} style={{
-          position: 'absolute', top: pos.top, left: pos.left,
-          zIndex: 4, pointerEvents: 'none',
-          animation: `papillon-drift ${8 + i * 2}s ease-in-out ${i * 1.5}s infinite`,
-        }}>
-          {config.papillonsPhoto ? (
-            <img src={config.papillonsPhoto} alt="" style={{ width: 40 + i * 8, height: 'auto', animation: `papillon-vol ${config.papillonsVitesse}s ease-in-out ${i * 0.3}s infinite` }} />
-          ) : (
-            // Papillon SVG dessiné
-            <svg width={40 + i * 8} height={32 + i * 6} viewBox="0 0 60 48" style={{ animation: `papillon-vol ${config.papillonsVitesse}s ease-in-out ${i * 0.3}s infinite`, filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.1))' }}>
-              {/* Aile gauche */}
-              <ellipse cx="18" cy="18" rx="16" ry="12" fill={pos.couleur} opacity="0.75" transform="rotate(-20 18 18)" />
-              <ellipse cx="15" cy="34" rx="12" ry="8" fill={pos.couleur} opacity="0.6" transform="rotate(15 15 34)" />
-              {/* Aile droite */}
-              <ellipse cx="42" cy="18" rx="16" ry="12" fill={pos.couleur} opacity="0.75" transform="rotate(20 42 18)" />
-              <ellipse cx="45" cy="34" rx="12" ry="8" fill={pos.couleur} opacity="0.6" transform="rotate(-15 45 34)" />
-              {/* Corps */}
-              <ellipse cx="30" cy="24" rx="2.5" ry="10" fill={config.couleurTexte} opacity="0.7" />
-              {/* Antennes */}
-              <line x1="28" y1="15" x2="22" y2="6" stroke={config.couleurTexte} strokeWidth="1.2" opacity="0.6" />
-              <line x1="32" y1="15" x2="38" y2="6" stroke={config.couleurTexte} strokeWidth="1.2" opacity="0.6" />
-              <circle cx="22" cy="6" r="1.5" fill={config.couleurTexte} opacity="0.6" />
-              <circle cx="38" cy="6" r="1.5" fill={config.couleurTexte} opacity="0.6" />
-            </svg>
-          )}
-        </div>
-      ))}
-    </>
+    <svg aria-hidden="true" width={largeur} height={largeur * 0.8} viewBox="0 0 60 48" style={{ animation: `vpb-ailes ${duree}s ease-in-out ${delai}s infinite`, filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.1))' }}>
+      <ellipse cx="18" cy="18" rx="16" ry="12" fill={aile} opacity="0.75" transform="rotate(-20 18 18)" />
+      <ellipse cx="15" cy="34" rx="12" ry="8" fill={aile} opacity="0.6" transform="rotate(15 15 34)" />
+      <ellipse cx="42" cy="18" rx="16" ry="12" fill={aile} opacity="0.75" transform="rotate(20 42 18)" />
+      <ellipse cx="45" cy="34" rx="12" ry="8" fill={aile} opacity="0.6" transform="rotate(-15 45 34)" />
+      <ellipse cx="30" cy="24" rx="2.5" ry="10" fill={corps} opacity="0.7" />
+      <line x1="28" y1="15" x2="22" y2="6" stroke={corps} strokeWidth="1.2" opacity="0.6" />
+      <line x1="32" y1="15" x2="38" y2="6" stroke={corps} strokeWidth="1.2" opacity="0.6" />
+      <circle cx="22" cy="6" r="1.5" fill={corps} opacity="0.6" />
+      <circle cx="38" cy="6" r="1.5" fill={corps} opacity="0.6" />
+    </svg>
   );
 }
 
-// ─── FLEUR ROTATIVE ───────────────────────────────────────────────────────────
-
-function FleurRotative({ config }: { config: ConfigVitrineProBeaute }) {
-  if (!config.fleurActif) return null;
+function Fleur({ photo, taille, vitesse, couleurs }: { photo: string; taille: number; vitesse: number; couleurs: [string, string, string] }) {
+  const [echec, setEchec] = useState('');
+  const tourne = { animation: `vpb-tour ${vitesse}s linear infinite` };
   return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '60px 0' }}>
-      <style>{`@keyframes fleur-rotation { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
-      <div style={{
-        width: config.fleurTaille, height: config.fleurTaille,
-        borderRadius: '50%',
-        overflow: 'hidden',
-        animation: `fleur-rotation ${config.fleurVitesse}s linear infinite`,
-        boxShadow: '0 8px 32px rgba(0,0,0,0.08)',
-      }}>
-        <img src={config.fleurPhoto} alt="fleur décorative"
-          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-          onError={e => {
-            const el = e.target as HTMLImageElement;
-            el.style.display = 'none';
-            // Fallback SVG rose
-          }}
-        />
-      </div>
-      {/* SVG rose de secours si pas de photo */}
-      {!config.fleurPhoto && (
-        <svg width={config.fleurTaille} height={config.fleurTaille} viewBox="0 0 200 200"
-          style={{ animation: `fleur-rotation ${config.fleurVitesse}s linear infinite`, position: 'absolute' }}>
-          {[0,45,90,135,180,225,270,315].map((angle, i) => (
-            <ellipse key={i} cx="100" cy="55" rx="18" ry="32" fill={i % 2 === 0 ? '#f4a5a0' : '#d8b4fe'} opacity="0.8"
-              transform={`rotate(${angle} 100 100)`} />
+    <div style={{ display: 'flex', justifyContent: 'center', padding: '60px 0' }}>
+      {photo && echec !== photo ? (
+        <div style={{ ...tourne, width: taille, height: taille, borderRadius: '50%', overflow: 'hidden', boxShadow: '0 8px 32px rgba(0,0,0,0.08)' }}>
+          <img src={photo} alt="" loading="lazy" onError={() => setEchec(photo)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        </div>
+      ) : (
+        <svg aria-hidden="true" width={taille} height={taille} viewBox="0 0 200 200" style={tourne}>
+          {[0, 45, 90, 135, 180, 225, 270, 315].map((angle, i) => (
+            <ellipse key={angle} cx="100" cy="55" rx="18" ry="32" fill={couleurs[i % 2]} opacity="0.8" transform={`rotate(${angle} 100 100)`} />
           ))}
-          <circle cx="100" cy="100" r="22" fill="#fde8c8" />
-          <circle cx="100" cy="100" r="14" fill="#f4a5a0" opacity="0.6" />
+          <circle cx="100" cy="100" r="22" fill={couleurs[2]} />
+          <circle cx="100" cy="100" r="14" fill={couleurs[0]} opacity="0.6" />
         </svg>
       )}
     </div>
@@ -289,349 +236,321 @@ function FleurRotative({ config }: { config: ConfigVitrineProBeaute }) {
 
 // ─── COMPOSANT PRINCIPAL ──────────────────────────────────────────────────────
 
-interface Props {
-  config?: Partial<ConfigVitrineProBeaute>;
-  siteId?: number;
+interface Props extends PropsReservationVitrine {
+  config?: any;
   vendeurId?: number;
+  pubActive?: boolean;
+  isPreview?: boolean;
 }
 
-export default function TemplateVitrineProBeaute({ config: configProp }: Props) {
-  const config = { ...CONFIG_VITRINE_PRO_BEAUTE_DEFAUT, ...configProp };
-  const cp   = config.couleurPrimaire;
-  const cs   = config.couleurSecondaire;
-  const ct   = config.couleurTexte;
+export default function TemplateVitrineProBeaute({ config: configProp, vendeurId, pubActive, isPreview, siteId, reservationActive, abonnementActif }: Props) {
+  const config = completerProBeaute(configProp);
+  const cp = config.couleurPrimaire;
+  const cs = config.couleurSecondaire;
+  const ct = config.couleurTexte;
+  const fond = config.couleurFond;
   const police = getPolice(config.police);
-  const policeCorps = "'Inter', system-ui, sans-serif";
+  const corps = "'Inter', system-ui, sans-serif";
+  const doux = voile(ct, 'bf');
 
-  const [menuOuvert, setMenuOuvert]     = useState(false);
-  const [temoinActif, setTemoinActif]   = useState(0);
-  const [isMobile, setIsMobile]         = useState(false);
+  const [menuOuvert, setMenuOuvert] = useState(false);
+  const [temoin, setTemoin] = useState(0);
+  // Largeur du conteneur : l'aperçu « téléphone » de l'éditeur se comporte comme un vrai téléphone
+  const { racine, largeur } = useLargeur();
+  const isMobile = largeur < 768;
+  const cacherBadge = useCacherBadge(vendeurId);
 
+  const nb = config.temoignages.length;
+  const actif = nb ? temoin % nb : 0;
   useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth < 768);
-    check(); window.addEventListener('resize', check);
-    return () => window.removeEventListener('resize', check);
-  }, []);
+    if (nb < 2) return;
+    const minuterie = setTimeout(() => setTemoin(p => (p + 1) % nb), 6000);
+    return () => clearTimeout(minuterie);
+  }, [nb, temoin]);
+  // Sur grand écran : le témoignage actif au centre, ses voisins de chaque côté
+  const visibles = largeur >= 1000 && nb >= 3 ? [(actif - 1 + nb) % nb, actif, (actif + 1) % nb] : nb ? [actif] : [];
 
-  useEffect(() => {
-    const t = setInterval(() => setTemoinActif(p => (p + 1) % config.temoignages.length), 5000);
-    return () => clearInterval(t);
-  }, [config.temoignages.length]);
+  const aller = (id: string) => { setMenuOuvert(false); racine.current?.querySelector(`#${id}`)?.scrollIntoView({ behavior: 'smooth' }); };
 
-  const scrollTo = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
-    setMenuOuvert(false);
-  };
+  const liens = [
+    { id: 'vpb-apropos', nom: 'À propos', actif: true },
+    { id: 'vpb-collection', nom: 'Collection', actif: true },
+    { id: 'vpb-temoignages', nom: 'Témoignages', actif: nb > 0 },
+    { id: 'vpb-reserver', nom: 'Réserver', actif: !!reservationActive },
+    { id: 'vpb-abonnements', nom: 'Abonnements', actif: !!abonnementActif },
+    { id: 'vpb-contact', nom: 'Contact', actif: true },
+  ].filter(l => l.actif);
+
+  const taille = (min: number, part: number, max: number) => Math.round(Math.max(min, Math.min(max, largeur * part)));
+  const titre = { fontFamily: police, fontSize: taille(28, 0.045, 52), fontWeight: 700, color: ct, lineHeight: 1.2 } as const;
+  const boutonContour = { background: 'transparent', color: ct, border: `1.5px solid ${ct}`, borderRadius: 40, padding: '13px 32px', fontWeight: 600, fontSize: 15, cursor: 'pointer', fontFamily: corps } as const;
+  const fleche = { width: 44, height: 44, borderRadius: '50%', border: `1px solid ${cp}`, background: voile(fond, 'eb'), cursor: 'pointer', fontSize: 18, color: ct } as const;
+  const themeAddon = { primary: cp, bg: fond, cardBg: '#ffffff', border: '#eadfe6', text: ct, textDim: voile(ct, 'a6'), fontTitre: police, fontTexte: corps };
+  const badges = [config.caracteristiques.slice(0, 3), config.caracteristiques.slice(3, 6)].map(l => l.filter(c => c.label.trim()));
+  const reseaux = [
+    { nom: 'Instagram', court: 'IG', href: lienReseau(config.instagram, 'https://instagram.com/') },
+    { nom: 'Facebook', court: 'FB', href: lienReseau(config.facebook, 'https://facebook.com/') },
+    { nom: 'TikTok', court: 'TK', href: lienReseau(config.tiktok, 'https://tiktok.com/@') },
+  ].filter(r => r.href);
+  const photoTemoins = estAdresse(config.temoignagesFond);
+
+  const colonneBadges = (liste: CaracteristiqueProduit[]) => liste.length > 0 && (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, width: isMobile ? '100%' : 220, minWidth: 0 }}>
+      {liste.map((c, i) => (
+        <div key={i} style={{ background: voile(fond, 'd9'), borderRadius: 30, padding: '12px 20px', fontWeight: 600, fontSize: 15, textAlign: 'center', boxShadow: '0 2px 12px rgba(0,0,0,0.06)', border: `1px solid ${voile(cp, '33')}` }}>{c.label}</div>
+      ))}
+    </div>
+  );
 
   return (
-    <div style={{ fontFamily: policeCorps, background: config.couleurFond, color: ct, overflowX: 'hidden', minHeight: '100vh' }}>
+    <div ref={racine} className="vpb" style={{ position: 'relative', fontFamily: corps, background: fond, color: ct, overflowX: isPreview ? 'clip' : 'hidden', minHeight: isPreview ? undefined : '100vh', overflowWrap: 'break-word' }}>
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Inter:wght@300;400;500;600;700&display=swap" />
+      {/* :where() = priorité nulle, pour ne pas écraser le style des add-ons */}
       <style>{`
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        img { display: block; }
-        .temoignage-card { transition: all 0.3s ease; }
-        .temoignage-card:hover { transform: translateY(-4px); box-shadow: 0 16px 40px rgba(0,0,0,0.12) !important; }
-        ::-webkit-scrollbar { width: 4px; } ::-webkit-scrollbar-thumb { background: ${cp}; border-radius: 2px; }
-        @keyframes float-gentle { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
-        .hero-produit { animation: float-gentle 4s ease-in-out infinite; }
-        @keyframes fade-in-up { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
-        .fade-in { animation: fade-in-up 0.8s ease both; }
-        .fade-in-2 { animation: fade-in-up 0.8s ease 0.2s both; }
-        .fade-in-3 { animation: fade-in-up 0.8s ease 0.4s both; }
+        :where(.vpb) *, :where(.vpb) { box-sizing: border-box; margin: 0; padding: 0; }
+        :where(.vpb) img { display: block; max-width: 100%; }
+        .vpb [id^="vpb-"] { scroll-margin-top: 64px; }
+        @keyframes vpb-chute { 0% { transform: translateY(-20px) translateX(0) rotate(0); opacity: 0; } 10% { opacity: .8; } 90% { opacity: .6; } 100% { transform: translateY(110vh) translateX(var(--derive)) rotate(var(--tour)); opacity: 0; } }
+        @keyframes vpb-ailes { 0%, 100% { transform: scaleX(1) rotate(-5deg); } 50% { transform: scaleX(.3) rotate(5deg); } }
+        @keyframes vpb-vol { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(30px, -20px); } 50% { transform: translate(-20px, 10px); } 75% { transform: translate(15px, -30px); } }
+        @keyframes vpb-tour { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+        @keyframes vpb-flotte { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+        @keyframes vpb-monte { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        @media (prefers-reduced-motion: reduce) { .vpb-deco { display: none; } .vpb * { animation: none !important; } }
       `}</style>
 
-      {/* ── NAVBAR ──────────────────────────────────────────────────────────── */}
-      <nav style={{ position: 'fixed', top: 0, width: '100%', zIndex: 100, background: 'rgba(255,248,248,0.92)', backdropFilter: 'blur(10px)', borderBottom: `1px solid ${cp}22` }}>
-        <div style={{ maxWidth: 1280, margin: '0 auto', padding: '0 28px', height: 64, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          {/* Logo */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      {/* ── NAVBAR ── */}
+      <nav style={{ position: isPreview ? 'sticky' : 'fixed', top: 0, left: 0, width: '100%', zIndex: 100, background: voile(fond, 'eb'), backdropFilter: 'blur(10px)', borderBottom: `1px solid ${voile(cp, '22')}` }}>
+        <div style={{ maxWidth: 1280, margin: '0 auto', padding: isMobile ? '0 14px' : '0 28px', height: 64, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
             {config.logoUrl
-              ? <img src={config.logoUrl} alt="logo" style={{ height: 36, objectFit: 'contain' }} />
-              : <>
-                  <svg width="32" height="32" viewBox="0 0 32 32">
-                    <circle cx="16" cy="16" r="14" fill={cp + '33'} stroke={cp} strokeWidth="1.5" />
+              ? <img src={config.logoUrl} alt={config.nomBoutique} style={{ height: 36, maxWidth: 200, objectFit: 'contain' }} />
+              : (
+                <>
+                  <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" style={{ flexShrink: 0 }}>
+                    <circle cx="16" cy="16" r="14" fill={voile(cp, '33')} stroke={cp} strokeWidth="1.5" />
                     <text x="16" y="21" textAnchor="middle" fill={ct} fontSize="14" fontWeight="bold">✿</text>
                   </svg>
-                  <span style={{ fontFamily: police, fontWeight: 700, fontSize: 22, color: ct, letterSpacing: '0.02em' }}>{config.nomBoutique}</span>
+                  <span style={{ fontFamily: police, fontWeight: 700, fontSize: isMobile ? 19 : 22, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{config.nomBoutique}</span>
                 </>
-            }
+              )}
           </div>
-
-          {/* Burger */}
-          <button onClick={() => setMenuOuvert(!menuOuvert)}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 22, color: ct, display: 'flex', flexDirection: 'column', gap: 5, padding: 4 }}>
-            <span style={{ display: 'block', width: 22, height: 1.5, background: ct, transition: 'all 0.3s', transform: menuOuvert ? 'rotate(45deg) translateY(5px)' : 'none' }} />
-            <span style={{ display: 'block', width: 22, height: 1.5, background: ct, opacity: menuOuvert ? 0 : 1, transition: 'all 0.3s' }} />
-            <span style={{ display: 'block', width: 22, height: 1.5, background: ct, transition: 'all 0.3s', transform: menuOuvert ? 'rotate(-45deg) translateY(-5px)' : 'none' }} />
+          <button type="button" aria-label="Ouvrir le menu" aria-expanded={menuOuvert} onClick={() => setMenuOuvert(true)}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', width: 44, height: 44, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 5, flexShrink: 0 }}>
+            {[0, 1, 2].map(i => <span key={i} style={{ display: 'block', width: 22, height: 1.5, background: ct }} />)}
           </button>
         </div>
-
-        {/* Menu slide-in */}
-        {menuOuvert && (
-          <div style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: 260, background: cs + 'f5', backdropFilter: 'blur(12px)', padding: '80px 32px 32px', display: 'flex', flexDirection: 'column', gap: 24, zIndex: 200 }}>
-            <button onClick={() => setMenuOuvert(false)} style={{ position: 'absolute', top: 20, right: 20, background: 'none', border: 'none', fontSize: 24, cursor: 'pointer', color: ct }}>✕</button>
-            {['À propos', 'Collection', 'Témoignages', 'Contact'].map(item => (
-              <span key={item} onClick={() => scrollTo(item.toLowerCase().replace('é', 'e').replace('à', 'a'))} style={{ fontFamily: police, fontSize: 22, fontWeight: 600, color: ct, cursor: 'pointer' }}>{item}</span>
-            ))}
-          </div>
-        )}
       </nav>
 
-      {/* ── HERO ────────────────────────────────────────────────────────────── */}
-      <section style={{ position: 'relative', minHeight: '100vh', background: config.heroBgGradient, paddingTop: 64, overflow: 'hidden', display: 'flex', alignItems: 'center' }}>
+      {/* Menu (hors de la barre : sinon le flou de la barre le coupe à 64 px) */}
+      {menuOuvert && (
+        <>
+          <div onClick={() => setMenuOuvert(false)} style={{ position: isPreview ? 'absolute' : 'fixed', inset: 0, background: 'rgba(0,0,0,.35)', zIndex: 200 }} />
+          <div role="dialog" aria-modal="true" aria-label="Menu" style={{ position: isPreview ? 'absolute' : 'fixed', top: 0, right: 0, bottom: isPreview ? undefined : 0, minHeight: isPreview ? 520 : undefined, width: 'min(280px, 85%)', background: cs, color: texteSur(cs), padding: '76px 28px 32px', display: 'flex', flexDirection: 'column', gap: 18, zIndex: 201, overflowY: 'auto' }}>
+            <button type="button" aria-label="Fermer le menu" onClick={() => setMenuOuvert(false)} style={{ position: 'absolute', top: 12, right: 12, width: 44, height: 44, background: 'none', border: 'none', fontSize: 24, cursor: 'pointer', color: 'inherit' }}>✕</button>
+            {liens.map(l => (
+              <button key={l.id} type="button" onClick={() => aller(l.id)} style={{ background: 'none', border: 'none', textAlign: 'left', fontFamily: police, fontSize: 22, fontWeight: 600, color: 'inherit', cursor: 'pointer' }}>{l.nom}</button>
+            ))}
+          </div>
+        </>
+      )}
 
-        {/* Pétales tombants */}
-        {config.petalesActifs && <Petales config={config} cp={cp} cs={cs} />}
+      {/* ── HERO ── */}
+      <header style={{ position: 'relative', minHeight: isPreview ? 520 : '100vh', background: config.heroBgGradient, padding: `${isPreview ? 0 : 64}px 0 40px`, overflow: 'hidden', display: 'flex', alignItems: 'center' }}>
+        {config.petalesActifs && <Petales vitesse={config.petalesVitesse} couleurs={[config.petalesCouleur, cp, cs]} />}
+        {config.papillonsActifs && [
+          { haut: '15%', gauche: '8%', couleur: cs }, { haut: '40%', gauche: '85%', couleur: cp }, { haut: '66%', gauche: '12%', couleur: '#fbbf24' },
+          { haut: '22%', gauche: '70%', couleur: cs }, { haut: '72%', gauche: '80%', couleur: cp }, { haut: '52%', gauche: '45%', couleur: cs },
+        ].slice(0, config.papillonsNb).map((p, i) => {
+          const l = (40 + i * 8) * (isMobile ? 0.7 : 1);
+          return (
+            <div key={i} className="vpb-deco" style={{ position: 'absolute', top: p.haut, left: p.gauche, zIndex: 4, pointerEvents: 'none', animation: `vpb-vol ${8 + i * 2}s ease-in-out ${i * 1.5}s infinite` }}>
+              {config.papillonsPhoto
+                ? <img src={config.papillonsPhoto} alt="" style={{ width: l, animation: `vpb-ailes ${config.papillonsVitesse}s ease-in-out ${i * 0.3}s infinite` }} />
+                : <PapillonSvg largeur={l} aile={p.couleur} corps={ct} duree={config.papillonsVitesse} delai={i * 0.3} />}
+            </div>
+          );
+        })}
 
-        {/* Papillons */}
-        {config.papillonsActifs && <Papillons config={config} cp={cp} cs={cs} />}
-
-        {/* Contenu hero */}
-        <div style={{ position: 'relative', zIndex: 5, maxWidth: 1280, margin: '0 auto', padding: isMobile ? '60px 24px' : '0 64px', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 40 }}>
-
-          {/* Texte */}
-          <div style={{ flex: '1 1 340px', maxWidth: 520 }}>
-            <h1 className="fade-in" style={{ fontFamily: police, fontSize: `clamp(42px, 7vw, 88px)`, fontWeight: 700, color: ct, lineHeight: 1.1, marginBottom: 28 }}>
+        <div style={{ position: 'relative', zIndex: 5, maxWidth: 1280, margin: '0 auto', padding: isMobile ? '56px 20px' : '40px 64px', width: '100%', display: 'grid', gridTemplateColumns: isMobile || !config.heroProduitPhoto ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) minmax(0, 1fr)', gap: 40, alignItems: 'center' }}>
+          <div style={{ minWidth: 0, textAlign: isMobile || !config.heroProduitPhoto ? 'center' : 'left', animation: 'vpb-monte .8s ease both' }}>
+            <h1 style={{ ...titre, fontSize: taille(40, 0.07, 88), lineHeight: 1.1, marginBottom: 28 }}>
               {config.heroTitreLigne1}<br />{config.heroTitreLigne2}
             </h1>
-            <button className="fade-in-2" onClick={() => scrollTo('collection')}
-              style={{ background: 'transparent', color: ct, border: `1.5px solid ${ct}`, borderRadius: 40, padding: '14px 36px', fontWeight: 600, fontSize: 15, cursor: 'pointer', fontFamily: policeCorps, display: 'flex', alignItems: 'center', gap: 10 }}>
-              {config.heroBouton}
-            </button>
+            {config.heroBouton && <button type="button" onClick={() => aller('vpb-collection')} style={boutonContour}>{config.heroBouton}</button>}
           </div>
+          {config.heroProduitPhoto && (
+            <div style={{ animation: 'vpb-flotte 4s ease-in-out infinite', background: 'rgba(255,255,255,0.35)', borderRadius: 24, border: `1px solid ${voile(cp, '44')}`, padding: isMobile ? 14 : 24, display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: 0 }}>
+              <img src={config.heroProduitPhoto} alt={config.nomBoutique} style={{ width: '100%', maxHeight: 380, objectFit: 'contain', borderRadius: 14 }} />
+            </div>
+          )}
+        </div>
 
-          {/* Produit flottant */}
-          <div className="hero-produit fade-in-3" style={{ flex: '1 1 340px', maxWidth: 520, background: 'rgba(255,255,255,0.35)', backdropFilter: 'blur(4px)', borderRadius: 24, border: `1px solid ${cp}44`, padding: 24, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 360 }}>
-            {config.heroProduitPhoto && (
-              <img src={config.heroProduitPhoto} alt={config.nomBoutique}
-                style={{ width: '100%', maxHeight: 380, objectFit: 'contain' }}
-                onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
-              />
+        <svg aria-hidden="true" viewBox="0 0 1440 80" preserveAspectRatio="none" style={{ position: 'absolute', bottom: -1, left: 0, width: '100%', height: taille(30, 0.055, 80) }}>
+          <path d="M0 40 C360 80 720 0 1080 40 C1260 60 1380 20 1440 40 L1440 80 L0 80 Z" fill={fond} />
+        </svg>
+      </header>
+
+      {/* ── PRÉSENTATION ── */}
+      <section id="vpb-apropos" style={{ padding: isMobile ? '48px 20px' : '80px 64px', textAlign: 'center' }}>
+        <div style={{ maxWidth: 700, margin: '0 auto' }}>
+          {config.papillonsActifs && <div className="vpb-deco" style={{ marginBottom: 16, opacity: 0.7 }}><PapillonSvg largeur={56} aile={cs} corps={ct} duree={config.papillonsVitesse * 1.2} /></div>}
+          <h2 style={{ ...titre, marginBottom: 24 }}>{config.sousTitreSection}</h2>
+          <p style={{ fontSize: 16, color: doux, lineHeight: 1.8, whiteSpace: 'pre-line' }}>{config.textePresentation}</p>
+        </div>
+      </section>
+
+      {/* ── CARACTÉRISTIQUES ── */}
+      {(config.produitCentrePhoto || badges[0].length > 0) && (
+        <section style={{ background: config.fondCaracteristiques, padding: isMobile ? '56px 20px' : '96px 40px', position: 'relative', overflow: 'hidden' }}>
+          {config.petalesActifs && <Petales vitesse={config.petalesVitesse * 1.5} couleurs={[config.petalesCouleur, cp, cs]} />}
+          <div style={{ maxWidth: 1100, margin: '0 auto', position: 'relative', zIndex: 4, display: 'flex', flexDirection: isMobile ? 'column' : 'row', alignItems: 'center', justifyContent: 'center', gap: isMobile ? 16 : 32 }}>
+            {colonneBadges(badges[0])}
+            {config.produitCentrePhoto && (
+              <img src={config.produitCentrePhoto} alt="" loading="lazy" style={{ width: isMobile ? '80%' : 320, minWidth: 0, flexShrink: 1, maxHeight: 420, objectFit: 'contain', filter: 'drop-shadow(0 20px 40px rgba(0,0,0,0.2))', order: isMobile ? -1 : 0 }} />
             )}
+            {colonneBadges(badges[1])}
           </div>
-        </div>
+        </section>
+      )}
 
-        {/* Vague bas */}
-        <div style={{ position: 'absolute', bottom: -2, left: 0, right: 0 }}>
-          <svg viewBox="0 0 1440 80" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M0 40 C360 80 720 0 1080 40 C1260 60 1380 20 1440 40 L1440 80 L0 80 Z" fill={config.couleurFond} />
-          </svg>
-        </div>
-      </section>
-
-      {/* ── SECTION PRÉSENTATION ────────────────────────────────────────────── */}
-      <section id="a-propos" style={{ background: config.couleurFond, padding: isMobile ? '48px 24px' : '80px 64px', textAlign: 'center', position: 'relative' }}>
-        {config.papillonsActifs && (
-          <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}>
-            {/* Papillon décoratif centré */}
-            <div style={{ position: 'absolute', top: '20%', left: '50%', transform: 'translateX(-50%)', opacity: 0.7 }}>
-              <svg width="60" height="48" viewBox="0 0 60 48" style={{ animation: `papillon-vol ${config.papillonsVitesse * 1.2}s ease-in-out infinite` }}>
-                <ellipse cx="18" cy="18" rx="16" ry="12" fill={cs} opacity="0.6" transform="rotate(-20 18 18)" />
-                <ellipse cx="15" cy="34" rx="12" ry="8" fill={cs} opacity="0.5" transform="rotate(15 15 34)" />
-                <ellipse cx="42" cy="18" rx="16" ry="12" fill={cs} opacity="0.6" transform="rotate(20 42 18)" />
-                <ellipse cx="45" cy="34" rx="12" ry="8" fill={cs} opacity="0.5" transform="rotate(-15 45 34)" />
-                <ellipse cx="30" cy="24" rx="2.5" ry="10" fill={ct} opacity="0.5" />
-              </svg>
-            </div>
-          </div>
+      {/* ── COLLECTION ── */}
+      <section id="vpb-collection" style={{ background: config.collectionFond, position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: isMobile ? 'column' : 'row', alignItems: 'stretch' }}>
+        {config.collectionPhoto && (
+          <img src={config.collectionPhoto} alt="" loading="lazy" style={isMobile ? { width: '100%', height: 260, objectFit: 'cover' } : { position: 'absolute', top: 0, left: 0, width: '55%', height: '100%', objectFit: 'cover' }} />
         )}
-        <div style={{ maxWidth: 700, margin: '0 auto', position: 'relative', zIndex: 2 }}>
-          <h2 style={{ fontFamily: police, fontSize: `clamp(28px, 5vw, 52px)`, fontWeight: 700, color: ct, lineHeight: 1.2, marginBottom: 24 }}>
-            {config.sousTitreSection}
-          </h2>
-          <p style={{ fontSize: 16, color: ct + 'bb', lineHeight: 1.8 }}>{config.textePresentation}</p>
-        </div>
-
-        {/* Vague transition */}
-        <div style={{ position: 'absolute', bottom: -2, left: 0, right: 0 }}>
-          <svg viewBox="0 0 1440 60" fill="none"><path d="M0 30 C480 60 960 0 1440 30 L1440 60 L0 60 Z" fill={config.fondCaracteristiques.includes('gradient') ? '#fce4dc' : config.fondCaracteristiques} opacity="0.4" /></svg>
-        </div>
-      </section>
-
-      {/* ── SECTION CARACTÉRISTIQUES ─────────────────────────────────────────── */}
-      <section style={{ background: config.fondCaracteristiques, padding: isMobile ? '64px 24px' : '96px 64px', position: 'relative', overflow: 'hidden' }}>
-        {/* Pétales de fond */}
-        {config.petalesActifs && <Petales config={{ ...config, petalesVitesse: config.petalesVitesse * 1.5 }} cp={cp} cs={cs} />}
-
-        <div style={{ maxWidth: 1100, margin: '0 auto', position: 'relative', zIndex: 2 }}>
-          {/* Layout : badges gauche + produit centre + badges droite */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: isMobile ? 24 : 40, flexWrap: isMobile ? 'wrap' : 'nowrap' }}>
-
-            {/* Badges gauche */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16, flex: '0 0 auto', width: isMobile ? '100%' : 220 }}>
-              {config.caracteristiques.slice(0, 3).map((c, i) => (
-                <div key={i} style={{ background: 'rgba(255,255,255,0.85)', backdropFilter: 'blur(4px)', borderRadius: 30, padding: '12px 24px', fontWeight: 600, fontSize: 15, color: ct, textAlign: 'center', boxShadow: '0 2px 12px rgba(0,0,0,0.06)', border: `1px solid ${cp}33` }}>
-                  {c.label}
-                </div>
-              ))}
-            </div>
-
-            {/* Produit centre */}
-            <div style={{ flex: '0 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', width: isMobile ? '80%' : 320, margin: isMobile ? '0 auto' : 0 }}>
-              {config.produitCentrePhoto && (
-                <img src={config.produitCentrePhoto} alt={config.nomBoutique}
-                  style={{ width: '100%', maxHeight: 420, objectFit: 'contain', filter: 'drop-shadow(0 20px 40px rgba(0,0,0,0.2))' }}
-                  onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
-                />
-              )}
-            </div>
-
-            {/* Badges droite */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16, flex: '0 0 auto', width: isMobile ? '100%' : 220 }}>
-              {config.caracteristiques.slice(3, 6).map((c, i) => (
-                <div key={i} style={{ background: 'rgba(255,255,255,0.85)', backdropFilter: 'blur(4px)', borderRadius: 30, padding: '12px 24px', fontWeight: 600, fontSize: 15, color: ct, textAlign: 'center', boxShadow: '0 2px 12px rgba(0,0,0,0.06)', border: `1px solid ${cp}33` }}>
-                  {c.label}
-                </div>
-              ))}
-            </div>
+        <div style={{ position: 'relative', zIndex: 2, width: '100%', padding: isMobile ? '32px 16px 48px' : '80px 64px', minHeight: isMobile ? undefined : 480, display: 'flex', alignItems: 'center', justifyContent: isMobile || !config.collectionPhoto ? 'center' : 'flex-end' }}>
+          <div style={{ background: voile(fond, 'eb'), borderRadius: 20, padding: isMobile ? '28px 20px' : '40px 36px', width: '100%', maxWidth: 400, border: `1.5px solid ${voile(cp, '55')}`, boxShadow: '0 8px 32px rgba(0,0,0,0.1)' }}>
+            <h2 style={{ ...titre, fontSize: taille(26, 0.035, 40), lineHeight: 1.3, marginBottom: 16 }}>{config.collectionTitre}</h2>
+            <p style={{ fontSize: 14, color: doux, lineHeight: 1.7, marginBottom: 24 }}>{config.collectionTexte}</p>
+            {config.collectionBouton && <button type="button" onClick={() => aller('vpb-contact')} style={{ ...boutonContour, fontSize: 14, padding: '12px 28px' }}>{config.collectionBouton}</button>}
           </div>
         </div>
       </section>
 
-      {/* ── SECTION COLLECTION ──────────────────────────────────────────────── */}
-      <section id="collection" style={{ position: 'relative', overflow: 'hidden' }}>
-        <div style={{ background: config.collectionFond, padding: isMobile ? '64px 24px' : '80px 64px', display: 'flex', alignItems: 'center', justifyContent: isMobile ? 'center' : 'flex-end', minHeight: 480, position: 'relative' }}>
-          {/* Photo plein fond */}
-          {config.collectionPhoto && (
-            <div style={{ position: 'absolute', inset: 0 }}>
-              <img src={config.collectionPhoto} alt="collection"
-                style={{ width: '55%', height: '100%', objectFit: 'cover', objectPosition: 'center' }}
-                onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
-              />
-            </div>
-          )}
-
-          {/* Papillons */}
-          {config.papillonsActifs && (
-            <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}>
-              <div style={{ position: 'absolute', top: '40%', left: '35%' }}>
-                <svg width="48" height="38" viewBox="0 0 60 48" style={{ animation: `papillon-vol ${config.papillonsVitesse * 0.8}s ease-in-out 0.5s infinite` }}>
-                  <ellipse cx="18" cy="18" rx="16" ry="12" fill="#4ade80" opacity="0.7" transform="rotate(-20 18 18)" />
-                  <ellipse cx="15" cy="34" rx="12" ry="8" fill="#22c55e" opacity="0.6" transform="rotate(15 15 34)" />
-                  <ellipse cx="42" cy="18" rx="16" ry="12" fill="#4ade80" opacity="0.7" transform="rotate(20 42 18)" />
-                  <ellipse cx="45" cy="34" rx="12" ry="8" fill="#22c55e" opacity="0.6" transform="rotate(-15 45 34)" />
-                  <ellipse cx="30" cy="24" rx="2.5" ry="10" fill="#1a1a1a" opacity="0.5" />
-                </svg>
-              </div>
-            </div>
-          )}
-
-          {/* Carte texte */}
-          <div style={{ position: 'relative', zIndex: 5, background: 'rgba(252,228,220,0.92)', backdropFilter: 'blur(8px)', borderRadius: 20, padding: isMobile ? '28px 20px' : '40px 36px', maxWidth: 400, border: `1.5px solid ${cp}55`, boxShadow: '0 8px 32px rgba(0,0,0,0.1)' }}>
-            <h2 style={{ fontFamily: police, fontSize: `clamp(24px, 3.5vw, 40px)`, fontWeight: 700, color: ct, lineHeight: 1.3, marginBottom: 16 }}>
-              {config.collectionTitre}
-            </h2>
-            <p style={{ fontSize: 14, color: ct + 'aa', lineHeight: 1.7, marginBottom: 24 }}>{config.collectionTexte}</p>
-            <button onClick={() => scrollTo('contact')}
-              style={{ background: 'transparent', color: ct, border: `1.5px solid ${ct}`, borderRadius: 30, padding: '12px 28px', fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: policeCorps }}>
-              {config.collectionBouton}
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* ── TÉMOIGNAGES ─────────────────────────────────────────────────────── */}
-      <section id="temoignages" style={{ position: 'relative', minHeight: 480, overflow: 'hidden' }}>
-        {/* Photo de fond */}
-        {config.temoignagesFond && (
-          <div style={{ position: 'absolute', inset: 0 }}>
-            <img src={config.temoignagesFond} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center top' }} onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }} />
-            <div style={{ position: 'absolute', inset: 0, background: `${config.couleurSecondaire}55` }} />
-          </div>
-        )}
-
-        {/* Vague haut */}
-        <div style={{ position: 'absolute', top: -2, left: 0, right: 0, zIndex: 2 }}>
-          <svg viewBox="0 0 1440 60" fill="none"><path d="M0 0 C480 60 960 0 1440 0 L1440 60 L0 60 Z" fill={config.collectionFond} opacity="0.6" /></svg>
-        </div>
-
-        {/* Carrousel témoignages */}
-        <div style={{ position: 'relative', zIndex: 3, padding: isMobile ? '80px 24px 64px' : '96px 64px 80px' }}>
-          <div style={{ maxWidth: 1100, margin: '0 auto', display: 'flex', gap: 20, overflowX: 'hidden', justifyContent: 'center' }}>
-            {config.temoignages.map((t, i) => (
-              <div key={i} className="temoignage-card"
-                onClick={() => setTemoinActif(i)}
-                style={{ flex: '0 0 auto', width: isMobile ? '85%' : 380, background: 'rgba(255,248,248,0.92)', backdropFilter: 'blur(8px)', borderRadius: 18, padding: '32px 28px', border: `1px solid ${cp}33`, boxShadow: i === temoinActif ? `0 12px 40px ${cp}44` : '0 4px 16px rgba(0,0,0,0.06)', transform: i === temoinActif ? 'scale(1.03)' : 'scale(0.97)', opacity: i === temoinActif ? 1 : 0.65, transition: 'all 0.4s ease', cursor: 'pointer' }}>
-                <p style={{ fontSize: 15, color: ct, lineHeight: 1.8, marginBottom: 20, fontStyle: 'italic' }}>{t.texte}</p>
-                <p style={{ fontFamily: police, fontSize: 18, color: cp, fontWeight: 600 }}>{t.auteur}</p>
-              </div>
-            ))}
-          </div>
-
-          {/* Dots */}
-          <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 28 }}>
-            {config.temoignages.map((_, i) => (
-              <div key={i} onClick={() => setTemoinActif(i)}
-                style={{ width: i === temoinActif ? 24 : 8, height: 8, borderRadius: 4, background: i === temoinActif ? ct : ct + '40', cursor: 'pointer', transition: 'all 0.3s' }} />
-            ))}
-          </div>
-
-          {/* Flèches */}
-          {!isMobile && (
+      {/* ── TÉMOIGNAGES ── */}
+      {nb > 0 && (
+        <section id="vpb-temoignages" style={{ position: 'relative', overflow: 'hidden', background: photoTemoins ? voile(cs, '55') : config.temoignagesFond || voile(cs, '55') }}>
+          {photoTemoins && (
             <>
-              <button onClick={() => setTemoinActif(p => (p - 1 + config.temoignages.length) % config.temoignages.length)}
-                style={{ position: 'absolute', left: 24, top: '50%', transform: 'translateY(-50%)', width: 44, height: 44, borderRadius: '50%', border: `1px solid ${cp}`, background: 'rgba(255,248,248,0.9)', cursor: 'pointer', fontSize: 18, color: ct }}>‹</button>
-              <button onClick={() => setTemoinActif(p => (p + 1) % config.temoignages.length)}
-                style={{ position: 'absolute', right: 24, top: '50%', transform: 'translateY(-50%)', width: 44, height: 44, borderRadius: '50%', border: `1px solid ${cp}`, background: 'rgba(255,248,248,0.9)', cursor: 'pointer', fontSize: 18, color: ct }}>›</button>
+              <img src={config.temoignagesFond} alt="" loading="lazy" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center top' }} />
+              <div style={{ position: 'absolute', inset: 0, background: voile(cs, '55') }} />
             </>
           )}
-        </div>
-      </section>
-
-      {/* ── FLEUR ROTATIVE ──────────────────────────────────────────────────── */}
-      <section style={{ background: `linear-gradient(180deg, ${cp}15 0%, ${cs}25 50%, ${cp}15 100%)`, position: 'relative', overflow: 'hidden' }}>
-        {/* Pétales */}
-        {config.petalesActifs && <Petales config={config} cp={cp} cs={cs} />}
-        <FleurRotative config={config} />
-
-        {/* Vague bas */}
-        <div style={{ position: 'absolute', bottom: -2, left: 0, right: 0 }}>
-          <svg viewBox="0 0 1440 50" fill="none"><path d="M0 50 C480 0 960 50 1440 50 L1440 50 L0 50 Z" fill={config.couleurFond} /></svg>
-        </div>
-      </section>
-
-      {/* ── FOOTER ──────────────────────────────────────────────────────────── */}
-      <footer id="contact" style={{ background: config.couleurFond, padding: isMobile ? '48px 24px 32px' : '56px 64px 32px', borderTop: `1px solid ${cp}22` }}>
-        <div style={{ maxWidth: 1280, margin: '0 auto' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr 1fr', gap: 40, marginBottom: 40 }}>
-
-            {/* Logo + nom */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {config.logoUrl
-                ? <img src={config.logoUrl} alt="logo" style={{ height: 44, objectFit: 'contain', alignSelf: 'flex-start' }} />
-                : <span style={{ fontFamily: police, fontSize: 28, fontWeight: 700, color: ct }}>{config.nomBoutique}</span>
-              }
-              <p style={{ fontSize: 13, color: ct + '88', lineHeight: 1.6, maxWidth: 220 }}>{config.textePresentation.slice(0, 100)}...</p>
+          <div style={{ position: 'relative', zIndex: 2, padding: isMobile ? '56px 16px' : '96px 40px' }}>
+            <div style={{ maxWidth: 1200, margin: '0 auto', display: 'flex', gap: 20, justifyContent: 'center', alignItems: 'center' }}>
+              {visibles.map(i => {
+                const t = config.temoignages[i];
+                const centre = i === actif;
+                return (
+                  <figure key={i} className="vpb-avis" onClick={() => setTemoin(i)}
+                    style={{ flex: '1 1 0', minWidth: 0, maxWidth: 420, background: voile(fond, 'eb'), borderRadius: 18, padding: isMobile ? '28px 20px' : '32px 28px', border: `1px solid ${voile(cp, '33')}`, boxShadow: centre ? `0 12px 40px ${voile(cp, '44')}` : '0 4px 16px rgba(0,0,0,0.06)', opacity: centre ? 1 : 0.7, transform: centre ? 'none' : 'scale(0.95)', cursor: 'pointer' }}>
+                    <blockquote style={{ fontSize: 15, lineHeight: 1.8, marginBottom: 20, fontStyle: 'italic' }}>{t.texte}</blockquote>
+                    <figcaption style={{ fontFamily: police, fontSize: 18, color: ct, fontWeight: 600 }}>{t.auteur}</figcaption>
+                  </figure>
+                );
+              })}
             </div>
-
-            {/* Réseaux */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16, alignItems: isMobile ? 'flex-start' : 'center' }}>
-              <p style={{ fontSize: 13, fontWeight: 700, color: ct + '88', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Suivez-nous</p>
-              <div style={{ display: 'flex', gap: 20 }}>
-                {[
-                  { url: `https://instagram.com/${config.instagram}`, label: 'IG' },
-                  { url: `https://facebook.com/${config.facebook}`,   label: 'FB' },
-                  { url: `https://tiktok.com/@${config.tiktok}`,      label: 'TK' },
-                ].filter(s => s.url.split('/').pop()).map(s => (
-                  <a key={s.label} href={s.url} target="_blank" rel="noopener noreferrer"
-                    style={{ width: 40, height: 40, borderRadius: '50%', background: cp + '20', border: `1px solid ${cp}44`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: ct, fontSize: 12, fontWeight: 800, textDecoration: 'none', transition: 'all 0.2s' }}>
-                    {s.label}
-                  </a>
+            {nb > 1 && (
+              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 12, marginTop: 28 }}>
+                <button type="button" aria-label="Témoignage précédent" onClick={() => setTemoin((actif - 1 + nb) % nb)} style={fleche}>‹</button>
+                {config.temoignages.map((_, i) => (
+                  <button key={i} type="button" aria-label={`Témoignage ${i + 1}`} onClick={() => setTemoin(i)}
+                    style={{ width: i === actif ? 24 : 10, height: 10, borderRadius: 5, border: 'none', background: i === actif ? ct : voile(ct, '66'), cursor: 'pointer' }} />
                 ))}
+                <button type="button" aria-label="Témoignage suivant" onClick={() => setTemoin((actif + 1) % nb)} style={fleche}>›</button>
               </div>
-            </div>
+            )}
+          </div>
+        </section>
+      )}
 
-            {/* Contact */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: isMobile ? 'flex-start' : 'flex-end' }}>
-              {config.email    && <a href={`mailto:${config.email}`}       style={{ fontSize: 13, color: ct + 'aa', textDecoration: 'none' }}>{config.email}</a>}
-              {config.telephone && <span style={{ fontSize: 13, color: ct + 'aa' }}>{config.telephone}</span>}
-              {config.adresse  && <span style={{ fontSize: 13, color: ct + 'aa', textAlign: isMobile ? 'left' : 'right', maxWidth: 200 }}>{config.adresse}</span>}
+      {/* ── FLEUR ROTATIVE ── */}
+      {config.fleurActif && (
+        <section style={{ background: `linear-gradient(180deg, ${voile(cp, '15')} 0%, ${voile(cs, '25')} 50%, ${voile(cp, '15')} 100%)`, position: 'relative', overflow: 'hidden' }}>
+          {config.petalesActifs && <Petales vitesse={config.petalesVitesse} couleurs={[config.petalesCouleur, cp, cs]} />}
+          <Fleur photo={config.fleurPhoto} taille={Math.min(config.fleurTaille, Math.max(160, largeur - 64))} vitesse={config.fleurVitesse} couleurs={[cp, cs, '#fde8c8']} />
+        </section>
+      )}
+
+      {/* ── RÉSERVATION ET ABONNEMENT (add-ons) ── */}
+      <AddonsReservationVitrine siteId={siteId} reservationActive={reservationActive} abonnementActif={abonnementActif}
+        idReservation="vpb-reserver" idAbonnement="vpb-abonnements" theme={themeAddon} />
+
+      {/* ── CONTACT (add-on) ── */}
+      <div id="vpb-contact" style={{ padding: isMobile ? '56px 14px' : '88px 24px' }}>
+        <div style={{ maxWidth: 640, margin: '0 auto' }}>
+          <h2 style={{ ...titre, textAlign: 'center', marginBottom: 12 }}>{config.contactTitre}</h2>
+          <p style={{ fontSize: 15, color: doux, lineHeight: 1.7, textAlign: 'center', marginBottom: 32 }}>{config.contactTexte}</p>
+          <div style={{ background: '#fff', borderRadius: 18, overflow: 'hidden', border: `1px solid ${voile(cp, '55')}` }}>
+            <AddonContact
+              isMobile={isMobile}
+              theme={{ primary: '#3d1a4a', bg: '#ffffff', text: '#2a1a30', textDim: '#6b5a70', border: '#e5d7e2', fontTitre: police, fontTexte: corps }}
+              data={{
+                titre: 'Votre message',
+                champs: [
+                  { id: 'nom', type: 'text', label: 'Nom', requis: true },
+                  { id: 'email', type: 'email', label: 'Courriel', requis: true },
+                  { id: 'telephone', type: 'tel', label: 'Téléphone', largeurPleine: true },
+                  { id: 'message', type: 'textarea', label: 'Message', requis: true, largeurPleine: true },
+                ],
+                boutonTexte: 'Envoyer →',
+                messageSuccesTitre: 'Message envoyé',
+                messageSuccesTexte: 'Merci ! Nous vous répondons dès que possible.',
+                endpoint: '/api/studio/contact',
+                vendeurId: vendeurId || 0,
+                templateId: 'vitrine-pro-beaute',
+              }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {pubActive && !!vendeurId && (
+        <AddonPubSponsor theme={themeAddon}
+          data={{ siteId: vendeurId, gestionnaireId: vendeurId, pubActive, categorieSite: 'general', titreLabel: 'Nos partenaires' }} />
+      )}
+
+      {/* ── FOOTER ── */}
+      <footer style={{ padding: isMobile ? '40px 20px 28px' : '56px 64px 32px', borderTop: `1px solid ${voile(cp, '33')}` }}>
+        <div style={{ maxWidth: 1280, margin: '0 auto' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'repeat(3, minmax(0, 1fr))', gap: 36, marginBottom: 36 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'flex-start', minWidth: 0 }}>
+              {config.logoUrl
+                ? <img src={config.logoUrl} alt={config.nomBoutique} style={{ height: 44, objectFit: 'contain' }} />
+                : <span style={{ fontFamily: police, fontSize: 28, fontWeight: 700 }}>{config.nomBoutique}</span>}
+              <p style={{ fontSize: 13, color: doux, lineHeight: 1.6, maxWidth: 260 }}>
+                {config.textePresentation.length > 100 ? `${config.textePresentation.slice(0, 100).trim()}…` : config.textePresentation}
+              </p>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16, alignItems: isMobile ? 'flex-start' : 'center' }}>
+              {reseaux.length > 0 && (
+                <>
+                  <p style={{ fontSize: 13, fontWeight: 700, color: doux, textTransform: 'uppercase', letterSpacing: '0.1em' }}>Suivez-nous</p>
+                  <div style={{ display: 'flex', gap: 16 }}>
+                    {reseaux.map(r => (
+                      <a key={r.court} href={r.href} target="_blank" rel="noopener noreferrer" aria-label={r.nom}
+                        style={{ width: 44, height: 44, borderRadius: '50%', background: voile(cp, '20'), border: `1px solid ${voile(cp, '66')}`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: ct, fontSize: 12, fontWeight: 800, textDecoration: 'none' }}>{r.court}</a>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: isMobile ? 'flex-start' : 'flex-end', textAlign: isMobile ? 'left' : 'right', fontSize: 13, color: doux, minWidth: 0, overflowWrap: 'anywhere' }}>
+              {config.email && <a href={`mailto:${config.email}`} style={{ color: doux, textDecoration: 'none' }}>{config.email}</a>}
+              {config.telephone && <a href={`tel:${config.telephone}`} style={{ color: doux, textDecoration: 'none' }}>{config.telephone}</a>}
+              {config.adresse && <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(config.adresse)}`} target="_blank" rel="noopener noreferrer" style={{ color: doux, textDecoration: 'none', maxWidth: 220 }}>{config.adresse}</a>}
             </div>
           </div>
 
-          <div style={{ borderTop: `1px solid ${cp}22`, paddingTop: 20, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-            <p style={{ fontSize: 12, color: ct + '66' }}>{config.copyright}</p>
-            <p style={{ fontSize: 11, color: ct + '44' }}>Propulsé par <span style={{ color: cp }}>e-Vend Studio</span></p>
+          {!!vendeurId && (
+            <BoutiqueInfolettre gestionnaireId={vendeurId} couleur={cp}
+              theme={{ titre: ct, doux, bord: voile(cp, '33'), champFond: '#ffffff', champBord: voile(cp, '88'), champTexte: '#2a1a30', boutonTexte: texteSur(cp) }} />
+          )}
+
+          <div style={{ borderTop: `1px solid ${voile(cp, '33')}`, paddingTop: 20, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+            <p style={{ fontSize: 12, color: voile(ct, '99') }}>{config.copyright}</p>
+            {!cacherBadge && <p style={{ fontSize: 11, color: voile(ct, '99') }}>Propulsé par <span style={{ color: ct, fontWeight: 700 }}>e-Vend Studio</span></p>}
           </div>
         </div>
       </footer>
