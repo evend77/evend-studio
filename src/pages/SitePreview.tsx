@@ -86,7 +86,7 @@ import TemplateAnnoncesServices       from '../templates/TemplateAnnoncesService
 import TemplateAnnoncesChalet         from '../templates/TemplateAnnoncesChalet';
 import TemplateEnchereLive            from '../templates/TemplateEnchereLive';
 import TemplateSalon                  from '../templates/TemplateSalon';
-import TemplatePaysager               from '../templates/TemplatePaysager';
+import TemplatePaysager, { lireConfigPaysager } from '../templates/TemplatePaysager';
 import TemplateAvocat                 from '../templates/TemplateAvocat';
 import TemplateResto                  from '../templates/TemplateResto';
 import TemplateBistro                 from '../templates/TemplateBistro';
@@ -2137,7 +2137,7 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
   // ── Rendu du template ─────────────────────────────────────────────────────
   const renderTemplate = () => {
     if (templateId === 'salon-coiffure')           return <TemplateSalon config={config} vendeurId={String(vendeurId || '0')} />;
-    if (templateId === 'vitrine-paysager')         return <TemplatePaysager config={config} />;
+    if (templateId === 'vitrine-paysager')         return <TemplatePaysager config={lireConfigPaysager(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-avocat')           return <TemplateAvocat config={config} />;
     if (templateId === 'vitrine-resto')            return <TemplateResto config={config} />;
     if (templateId === 'vitrine-bistro')           return <TemplateBistro config={config} />;

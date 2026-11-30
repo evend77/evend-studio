@@ -7,6 +7,7 @@ import { useState } from 'react';
 // ─── CONTRAT DE THÈME ─────────────────────────────────────────────────────────
 export interface AddonTheme {
   primary: string;
+  primaryText?: string; // texte du bouton (défaut : blanc)
   secondary?: string;
   bg: string;
   text: string;
@@ -144,7 +145,7 @@ export default function AddonContactVitrine({ theme, data, isMobile = false }: P
           display: block; margin-bottom: 6px;
         }
         .evend-addon-contact .ea-btn {
-          background: ${cp}; color: #fff; border: none;
+          background: ${cp}; color: ${theme.primaryText || '#fff'}; border: none;
           font-family: ${theme.fontTexte}; font-weight: 700; font-size: 13px;
           letter-spacing: 0.05em; padding: 16px; width: 100%;
           cursor: pointer; transition: opacity .2s;

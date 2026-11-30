@@ -1,135 +1,99 @@
 // src/templates/TemplatePaysager.tsx
-import { useContactStudio, HoneypotField } from '../hooks/useContactStudio';
 // e-Vend Studio — Template Entretien Paysager & Aménagement
-// Style : fond sombre #0f1a0f / vert citron #b5e24a / blanc
-// Typo bold condensée Anton — Gratuit (vitrine-contact)
-// Effets : parallax hero, zoom clip-path reveal, compteurs IntersectionObserver,
-//          galerie masonry hover, avis défilement auto, formulaire devis
+// Style : fond sombre #0f1a0f / vert citron #b5e24a, typo condensée Anton — Gratuit (vitrine-contact)
+// Effets : parallax, zoom sur les photos, compteurs animés, galerie, avis en défilement auto, formulaire de soumission
+// Contenu enregistré dans config.paysager du site (les anciens réglages « à plat » sont encore lus).
+// Add-ons branchés ici : Contact (soumission → messagerie), Infolettre, Pub sponsor, Réservation, Abonnement, « Cacher Propulsé par ».
 
 import React, { useState, useEffect, useRef } from 'react';
-import { useIsMobile } from '../hooks/useIsMobile';
+import AddonContactVitrine from '../addons/contact/AddonContactVitrine';
+import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
+import AddonsReservationVitrine, { PropsReservationVitrine } from '../addons/vitrine/AddonsReservationVitrine';
+import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
+import { completer, texteSur, useCacherBadge, useLargeur, voile } from './communVitrine';
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
 
-export interface ServicePaysager {
-  nom: string;
-  description: string;
-  photo: string;
-  icone: string;
-}
-
-export interface AvisPaysager {
-  texte: string;
-  auteur: string;
-  ville: string;
-  photo: string;
-  note: number;
-}
-
-export interface EtapeProcessus {
-  numero: string;
-  titre: string;
-  description: string;
-}
-
-export interface SectionConfig {
-  id: string;
-  actif: boolean;
-  ordre: number;
-  label: string;
-}
+export interface ServicePaysager { nom: string; description: string; photo: string; icone: string; }
+export interface AvisPaysager { texte: string; auteur: string; ville: string; photo: string; note: number; }
+export interface EtapeProcessus { numero: string; titre: string; description: string; }
+export interface SectionConfig { id: string; actif: boolean; ordre: number; label: string; }
 
 export interface ConfigPaysager {
-  nomEntreprise: string;
-  slogan: string;
-  sloganAccent: string; // mot(s) en vert citron dans le slogan
-  description: string;
-  logoUrl: string;
-
+  nomEntreprise: string; logoUrl: string;
+  // Accueil
+  heroSurtitre: string; slogan: string; sloganAccent: string; description: string; boutonsDevis: string; bandeau: string;
   // Photos
-  photoHero: string;
-  photoAPropos: string;
-  photoCTA: string;
-  galerie: string[];
-
+  photoHero: string; photoAPropos: string; photoCTA: string; galerie: string[];
   // Palette
-  couleurFond: string;        // ex: #0f1a0f sombre
-  couleurFondCarte: string;   // ex: #1a2e1a
-  couleurAccent: string;      // ex: #b5e24a vert citron
-  couleurTexte: string;       // ex: #ffffff
-  couleurTexteSombre: string; // ex: #0f1a0f
-
-  // Stats
+  couleurFond: string; couleurFondCarte: string; couleurAccent: string;
+  // À propos
+  aproposSurtitre: string; aproposTitre1: string; aproposTitre2: string; aproposTexte: string;
+  badgeTitre: string; badgeTexte: string;
   stats: { valeur: string; label: string }[];
-
   // Services
-  services: ServicePaysager[];
-
+  servicesSurtitre: string; servicesTitre: string; services: ServicePaysager[];
   // Processus
-  etapes: EtapeProcessus[];
-
+  processusSurtitre: string; processusTitre: string; processusTexte: string; etapes: EtapeProcessus[];
   // Avis
-  avis: AvisPaysager[];
-
-  // Formulaire devis
-  titreDevis: string;
-  sousTitreDevis: string;
-  servicesDevis: string[];
-
+  avisSurtitre: string; avisTitre1: string; avisTitre2: string; avisTexte: string; avis: AvisPaysager[];
+  // Galerie
+  galerieSurtitre: string; galerieTitre1: string; galerieTitre2: string; galerieTexte: string;
+  // Soumission
+  devisSurtitre: string; titreDevis: string; sousTitreDevis: string; formTitre: string; servicesDevis: string[];
   // Contact
-  adresse: string;
-  ville: string;
-  telephone: string;
-  email: string;
-  horaires: string[];
-
-  // CTA
-  titreCTA: string;
-  boutonsDevis: string;
-
-  // Sections — ordre et visibilité
+  adresse: string; ville: string; telephone: string; email: string; horaires: string[];
+  // CTA et pied de page
+  titreCTA: string; footerTexte: string;
   sections: SectionConfig[];
-  vendeurId?: number;
 }
+
+const pex = (id: number, w: number) => `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=${w}`;
 
 export const CONFIG_PAYSAGER_DEFAUT: ConfigPaysager = {
   nomEntreprise: 'VertPro Aménagement',
+  logoUrl: '',
+
+  heroSurtitre: 'Services professionnels',
   slogan: 'Des pelouses magnifiques,',
   sloganAccent: 'sans effort.',
   description: 'Services professionnels d\'entretien de pelouse et d\'aménagement paysager qui gardent votre terrain vert, sain et sans tracas toute l\'année.',
-  logoUrl: '',
+  boutonsDevis: 'Obtenir une soumission gratuite',
+  bandeau: 'Entretien de pelouse, Design paysager, Irrigation, Nettoyage saisonnier',
 
-  photoHero: 'https://images.pexels.com/photos/1453499/pexels-photo-1453499.jpeg?auto=compress&cs=tinysrgb&w=1600',
-  photoAPropos: 'https://images.pexels.com/photos/589840/pexels-photo-589840.jpeg?auto=compress&cs=tinysrgb&w=900',
-  photoCTA: 'https://images.pexels.com/photos/1453499/pexels-photo-1453499.jpeg?auto=compress&cs=tinysrgb&w=1600',
-  galerie: [
-    'https://images.pexels.com/photos/280229/pexels-photo-280229.jpeg?auto=compress&cs=tinysrgb&w=800',
-    'https://images.pexels.com/photos/1453499/pexels-photo-1453499.jpeg?auto=compress&cs=tinysrgb&w=800',
-    'https://images.pexels.com/photos/6231625/pexels-photo-6231625.jpeg?auto=compress&cs=tinysrgb&w=800',
-    'https://images.pexels.com/photos/589840/pexels-photo-589840.jpeg?auto=compress&cs=tinysrgb&w=800',
-    'https://images.pexels.com/photos/1508193/pexels-photo-1508193.jpeg?auto=compress&cs=tinysrgb&w=800',
-    'https://images.pexels.com/photos/2255935/pexels-photo-2255935.jpeg?auto=compress&cs=tinysrgb&w=800',
-  ],
+  photoHero: pex(1453499, 1600),
+  photoAPropos: pex(589840, 900),
+  photoCTA: pex(1453499, 1600),
+  galerie: [280229, 1453499, 6231625, 589840, 1508193, 2255935].map(id => pex(id, 800)),
 
   couleurFond: '#0f1a0f',
   couleurFondCarte: '#1a2e1a',
   couleurAccent: '#b5e24a',
-  couleurTexte: '#ffffff',
-  couleurTexteSombre: '#0f1a0f',
 
+  aproposSurtitre: 'Pourquoi nous choisir',
+  aproposTitre1: 'Pourquoi les propriétaires',
+  aproposTitre2: 'nous font confiance',
+  aproposTexte: 'Nous nous consacrons à la création et à l\'entretien d\'espaces extérieurs magnifiques. Avec notre expertise et notre passion pour la nature, nous donnons vie à la pelouse de vos rêves.',
+  badgeTitre: '',
+  badgeTexte: '',
   stats: [
-    { valeur: '7+',  label: "Années d'expérience" },
+    { valeur: '7+', label: "Années d'expérience" },
     { valeur: '36+', label: 'Projets complétés' },
     { valeur: '40+', label: 'Pelouses heureuses' },
   ],
 
+  servicesSurtitre: 'Ce que nous offrons',
+  servicesTitre: 'Solutions créées pour des paysages luxuriants',
   services: [
-    { nom: 'Entretien de pelouse', description: 'Un entretien régulier est la clé d\'une pelouse saine et verdoyante.', photo: 'https://images.pexels.com/photos/1453499/pexels-photo-1453499.jpeg?auto=compress&cs=tinysrgb&w=800', icone: '🌿' },
-    { nom: 'Design paysager', description: 'Nos experts créent un aménagement sur mesure qui sublime votre propriété.', photo: 'https://images.pexels.com/photos/280229/pexels-photo-280229.jpeg?auto=compress&cs=tinysrgb&w=800', icone: '🎨' },
-    { nom: "Systèmes d'irrigation", description: 'Des solutions d\'arrosage efficaces pour nourrir votre terrain avec précision.', photo: 'https://images.pexels.com/photos/6231625/pexels-photo-6231625.jpeg?auto=compress&cs=tinysrgb&w=800', icone: '💧' },
-    { nom: 'Nettoyage saisonnier', description: 'Transformez votre espace extérieur avec notre service de nettoyage complet.', photo: 'https://images.pexels.com/photos/2255935/pexels-photo-2255935.jpeg?auto=compress&cs=tinysrgb&w=800', icone: '🍂' },
+    { nom: 'Entretien de pelouse', description: 'Un entretien régulier est la clé d\'une pelouse saine et verdoyante.', photo: pex(1453499, 800), icone: '🌿' },
+    { nom: 'Design paysager', description: 'Nos experts créent un aménagement sur mesure qui sublime votre propriété.', photo: pex(280229, 800), icone: '🎨' },
+    { nom: "Systèmes d'irrigation", description: 'Des solutions d\'arrosage efficaces pour nourrir votre terrain avec précision.', photo: pex(6231625, 800), icone: '💧' },
+    { nom: 'Nettoyage saisonnier', description: 'Transformez votre espace extérieur avec notre service de nettoyage complet.', photo: pex(2255935, 800), icone: '🍂' },
   ],
 
+  processusSurtitre: 'Notre approche',
+  processusTitre: 'Comment ça fonctionne',
+  processusTexte: 'Découvrez la différence que la passion, l\'expertise et un service personnalisé peuvent apporter à votre espace extérieur.',
   etapes: [
     { numero: '1', titre: 'Consultation initiale', description: 'Nous commençons par une consultation détaillée pour comprendre votre vision, vos besoins et votre budget.' },
     { numero: '2', titre: 'Planification & Stratégie', description: 'Nous concevons un plan d\'aménagement personnalisé alliant durabilité, innovation et beauté.' },
@@ -137,936 +101,597 @@ export const CONFIG_PAYSAGER_DEFAUT: ConfigPaysager = {
     { numero: '4', titre: 'Réalisation', description: 'Notre équipe expérimentée donne vie au projet avec des matériaux et techniques de première qualité.' },
   ],
 
+  avisSurtitre: 'Ce que disent nos clients',
+  avisTitre1: 'Approuvé par les propriétaires',
+  avisTitre2: 'et les entreprises',
+  avisTexte: '',
+  // Exemples clairement identifiés : jamais de faux avis publiés comme s'ils étaient vrais
   avis: [
-    { texte: 'VertPro a transformé notre cour en véritable oasis. Leur souci du détail est exceptionnel!', auteur: 'Karin M.', ville: 'Laval, QC', photo: 'https://images.pexels.com/photos/3763188/pexels-photo-3763188.jpeg?auto=compress&cs=tinysrgb&w=200', note: 5 },
-    { texte: 'Ils ont pris notre terrain ordinaire et en ont fait un espace extérieur époustouflant. Équipe professionnelle et créative.', auteur: 'Franklin P.', ville: 'Montréal, QC', photo: 'https://images.pexels.com/photos/3757942/pexels-photo-3757942.jpeg?auto=compress&cs=tinysrgb&w=200', note: 5 },
-    { texte: 'L\'équipe était ponctuelle, professionnelle et a livré exactement ce qui était promis. Notre terrain n\'a jamais été aussi beau.', auteur: 'Sarah L.', ville: 'Brossard, QC', photo: 'https://images.pexels.com/photos/3765114/pexels-photo-3765114.jpeg?auto=compress&cs=tinysrgb&w=200', note: 5 },
-    { texte: 'Fiables, professionnels et vraiment créatifs. Je recommande vivement à tous mes voisins!', auteur: 'Mike R.', ville: 'Longueuil, QC', photo: 'https://images.pexels.com/photos/1239291/pexels-photo-1239291.jpeg?auto=compress&cs=tinysrgb&w=200', note: 5 },
-    { texte: 'Service impeccable du début à la fin. Notre nouvelle terrasse et nos plates-bandes sont magnifiques.', auteur: 'Emily T.', ville: 'Saint-Lambert, QC', photo: 'https://images.pexels.com/photos/1130626/pexels-photo-1130626.jpeg?auto=compress&cs=tinysrgb&w=200', note: 5 },
+    { texte: 'Texte d’exemple : remplacez-le par un vrai avis, ou retirez-le pour masquer la section.', auteur: 'Exemple d’avis', ville: 'À remplacer', photo: '', note: 5 },
+    { texte: 'Texte d’exemple : ce paragraphe n’est pas l’avis d’une vraie personne.', auteur: 'Exemple d’avis', ville: 'À remplacer', photo: '', note: 5 },
+    { texte: 'Texte d’exemple : ajoutez ici les commentaires reçus de vos clients.', auteur: 'Exemple d’avis', ville: 'À remplacer', photo: '', note: 5 },
   ],
 
+  galerieSurtitre: 'Notre portfolio',
+  galerieTitre1: 'Découvrez',
+  galerieTitre2: 'nos réalisations',
+  galerieTexte: 'Des jardins intimes aux rénovations extérieures complètes.',
+
+  devisSurtitre: 'Soumission gratuite',
   titreDevis: 'Obtenez une soumission gratuite',
   sousTitreDevis: 'Dites-nous en un peu plus sur votre propriété et le service souhaité. Nous vous contacterons rapidement avec nos tarifs et disponibilités.',
+  formTitre: 'Planifiez votre entretien',
   servicesDevis: ['Entretien de pelouse', 'Design paysager', "Système d'irrigation", 'Nettoyage saisonnier', 'Autre'],
 
   adresse: '123 rue des Érables',
-  ville: 'Laval, QC H7P 3M4',
-  telephone: '(450) 555-0177',
+  ville: 'Laval (Québec) H7P 3M4',
+  telephone: '450 555-0177',
   email: 'info@vertpro.ca',
-  horaires: ['Lun – Ven : 8h – 19h', 'Samedi : 9h – 16h', 'Dimanche : Fermé'],
+  horaires: ['Lun – Ven : 8h – 19h', 'Samedi : 9h – 16h', 'Dimanche : fermé'],
 
   titreCTA: 'Commencez à réaliser la pelouse de vos rêves',
-  boutonsDevis: 'Obtenir une soumission gratuite',
+  footerTexte: 'Dédiés à créer de magnifiques espaces extérieurs.',
 
   sections: [
-    { id: 'hero',       actif: true,  ordre: 1, label: 'Hero (accueil)' },
-    { id: 'apropos',    actif: true,  ordre: 2, label: 'À propos + Stats' },
-    { id: 'services',   actif: true,  ordre: 3, label: 'Nos services' },
-    { id: 'processus',  actif: true,  ordre: 4, label: 'Comment ça fonctionne' },
-    { id: 'avis',       actif: true,  ordre: 5, label: 'Avis clients' },
-    { id: 'galerie',    actif: true,  ordre: 6, label: 'Galerie portfolio' },
-    { id: 'devis',      actif: true,  ordre: 7, label: 'Formulaire de devis' },
-    { id: 'cta',        actif: true,  ordre: 8, label: 'CTA finale' },
+    { id: 'hero', actif: true, ordre: 1, label: 'Hero (accueil)' },
+    { id: 'apropos', actif: true, ordre: 2, label: 'À propos + Stats' },
+    { id: 'services', actif: true, ordre: 3, label: 'Nos services' },
+    { id: 'processus', actif: true, ordre: 4, label: 'Comment ça fonctionne' },
+    { id: 'avis', actif: true, ordre: 5, label: 'Avis clients' },
+    { id: 'galerie', actif: true, ordre: 6, label: 'Galerie portfolio' },
+    { id: 'devis', actif: true, ordre: 7, label: 'Formulaire de soumission' },
+    { id: 'cta', actif: true, ordre: 8, label: 'Appel à l’action final' },
   ],
 };
 
+// ─── LECTURE DES RÉGLAGES ─────────────────────────────────────────────────────
+
+const texte = (v: any) => (typeof v === 'string' ? v : '');
+const objets = (l: any[]) => l.filter(x => x && typeof x === 'object');
+const chaines = (l: any[]) => l.filter(x => typeof x === 'string') as string[];
+
+export function completerPaysager(c: any): ConfigPaysager {
+  const r = completer(CONFIG_PAYSAGER_DEFAUT, c);
+  const recues = objets(r.sections);
+  const sections = CONFIG_PAYSAGER_DEFAUT.sections
+    .map(d => {
+      const s: any = recues.find((x: any) => x.id === d.id);
+      return s ? { ...d, actif: !!s.actif, ordre: Number(s.ordre) || d.ordre } : d;
+    })
+    .sort((a, b) => a.ordre - b.ordre);
+  return {
+    ...r,
+    sections,
+    galerie: chaines(r.galerie),
+    horaires: chaines(r.horaires),
+    servicesDevis: chaines(r.servicesDevis),
+    stats: objets(r.stats).map(s => ({ valeur: texte(s.valeur), label: texte(s.label) })),
+    services: objets(r.services).map(s => ({ nom: texte(s.nom), description: texte(s.description), photo: texte(s.photo), icone: texte(s.icone) })),
+    etapes: objets(r.etapes).map(e => ({ numero: texte(e.numero), titre: texte(e.titre), description: texte(e.description) })),
+    avis: objets(r.avis).map(a => ({ texte: texte(a.texte), auteur: texte(a.auteur), ville: texte(a.ville), photo: texte(a.photo), note: Math.min(5, Math.max(1, Math.round(Number(a.note)) || 5)) })),
+  };
+}
+
+const estSombre = (c: any) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c) && texteSur(c) === '#fff';
+
+// config.paysager, sinon les anciens réglages enregistrés directement à la racine
+export function lireConfigPaysager(config: any) {
+  if (config?.paysager) return config.paysager;
+  if (!(typeof config?.sloganAccent === 'string' || Array.isArray(config?.servicesDevis))) return undefined;
+  // Anciens réglages : comme avant, des couleurs au fond pâle venant d'un autre template sont ignorées
+  const ancien = { ...config };
+  if (!estSombre(ancien.couleurFond)) { delete ancien.couleurFond; delete ancien.couleurFondCarte; delete ancien.couleurAccent; }
+  if (typeof ancien.nomEntreprise === 'string' && ancien.heroSurtitre === undefined) ancien.heroSurtitre = `${ancien.nomEntreprise} — Services professionnels`;
+  return ancien;
+}
+
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 
-function useParallax(factor = 0.4) {
-  const [y, setY] = useState(0);
-  useEffect(() => {
-    const fn = () => setY(window.scrollY * factor);
-    window.addEventListener('scroll', fn, { passive: true });
-    return () => window.removeEventListener('scroll', fn);
-  }, [factor]);
-  return y;
-}
+const ANTON = "'Anton', sans-serif";
+const INTER = "'Inter', system-ui, sans-serif";
+const fondImage = (url: string) => (url ? `url("${url.replace(/["\\\n\r]/g, encodeURIComponent)}")` : undefined);
+const cacherSiCassee = (e: React.SyntheticEvent<HTMLImageElement>) => { e.currentTarget.style.visibility = 'hidden'; };
 
-function useReveal(threshold = 0.12) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [vis, setVis] = useState(false);
+// Apparition au défilement : repasse à chaque rendu (changement de page, ajouts depuis la page config)
+function useScrollReveal(racine: React.RefObject<HTMLDivElement | null>) {
   useEffect(() => {
-    if (!ref.current) return;
-    const obs = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setVis(true); obs.disconnect(); } }, { threshold });
-    obs.observe(ref.current);
+    const el = racine.current;
+    if (!el) return;
+    const caches = Array.from(el.querySelectorAll('.vpg-rev:not(.vpg-vu)'));
+    if (typeof IntersectionObserver === 'undefined') { caches.forEach(x => x.classList.add('vpg-vu')); return; }
+    const obs = new IntersectionObserver(
+      entrees => entrees.forEach(e => { if (e.isIntersecting) { e.target.classList.add('vpg-vu'); obs.unobserve(e.target); } }),
+      { threshold: 0.05 }
+    );
+    caches.forEach(x => obs.observe(x));
     return () => obs.disconnect();
-  }, [threshold]);
-  return { ref, vis };
+  });
 }
 
-function useCounter(cible: number, actif: boolean, duree = 1400) {
-  const [val, setVal] = useState(0);
+function useParallax(actif: boolean, facteur: number) {
+  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!actif) return;
-    let start: number | null = null;
-    const step = (ts: number) => {
-      if (!start) start = ts;
-      const prog = Math.min((ts - start) / duree, 1);
-      setVal(Math.floor(prog * cible));
-      if (prog < 1) requestAnimationFrame(step);
+    const el = ref.current;
+    if (!el || !actif) { if (el) el.style.transform = ''; return; }
+    const defiler = () => {
+      const haut = el.parentElement ? el.parentElement.getBoundingClientRect().top : 0;
+      el.style.transform = `translateY(${Math.max(-60, Math.min(160, -haut * facteur))}px)`;
     };
-    requestAnimationFrame(step);
-  }, [actif, cible, duree]);
-  return val;
+    defiler();
+    window.addEventListener('scroll', defiler, { passive: true });
+    return () => window.removeEventListener('scroll', defiler);
+  }, [actif, facteur]);
+  return ref;
 }
 
-// ─── NAV ──────────────────────────────────────────────────────────────────────
-
-function Nav({ config, section, setSection }: { config: ConfigPaysager; section: string; setSection: (s: string) => void }) {
-  const [scrolled, setScrolled] = useState(false);
+// Compteur animé : « 7+ », « 10 000+ », « 98 % » ; sans chiffre, le texte est affiché tel quel
+function Compteur({ valeur }: { valeur: string }) {
+  const m = valeur.match(/^(\D*)(\d(?:[\d\s]*\d)?)(.*)$/);
+  const cible = m ? Number(m[2].replace(/\s/g, '')) : 0;
+  const ref = useRef<HTMLSpanElement>(null);
+  const [n, setN] = useState<number | null>(null);
   useEffect(() => {
-    const fn = () => setScrolled(window.scrollY > 50);
-    window.addEventListener('scroll', fn, { passive: true });
-    return () => window.removeEventListener('scroll', fn);
-  }, []);
-
-  const ca = config.couleurAccent;
-
-  return (
-    <>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@300;400;500;600;700&display=swap');
-        .nav-link-pay { font-family:'Inter',sans-serif; font-size:14px; font-weight:500; color:rgba(255,255,255,0.75); cursor:pointer; background:none; border:none; padding:4px 0; border-bottom:2px solid transparent; transition:color .2s,border-color .2s; letter-spacing:0.02em; }
-        .nav-link-pay:hover,.nav-link-pay.active { color:#fff; border-bottom-color:${ca}; }
-        .btn-devis-nav { background:${ca}; color:${config.couleurTexteSombre}; border:none; border-radius:50px; padding:10px 22px; font-family:'Inter',sans-serif; font-size:13px; font-weight:700; cursor:pointer; transition:filter .2s,transform .2s; letter-spacing:0.03em; }
-        .btn-devis-nav:hover { filter:brightness(0.9); transform:scale(1.03); }
-      `}</style>
-      <nav style={{
-        position: 'fixed', top: 0, left: 0, right: 0, zIndex: 1000,
-        background: scrolled ? 'rgba(15,26,15,0.97)' : 'rgba(5,12,5,.85)',
-        backdropFilter: scrolled ? 'blur(16px)' : 'none',
-        transition: 'background .4s',
-        borderBottom: scrolled ? `1px solid ${ca}30` : 'none',
-        padding: '0 32px',
-      }}>
-        <div style={{ maxWidth: 1280, margin: '0 auto', height: 68, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          {/* Logo */}
-          <div onClick={() => setSection('accueil')} style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{ width: 36, height: 36, background: ca, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>🌿</div>
-            <span style={{ fontFamily: "'Anton', sans-serif", fontSize: 20, color: '#fff', letterSpacing: '0.05em' }}>
-              {config.nomEntreprise.toUpperCase()}
-            </span>
-          </div>
-
-          {/* Liens */}
-          <div style={{ display: 'flex', gap: 28, alignItems: 'center' }}>
-            {[['a-propos', 'À propos'], ['contact', 'Contact'], ['services', 'Services']].map(([id, label]) => (
-              <button key={id} className={`nav-link-pay${section === id ? ' active' : ''}`} onClick={() => setSection(id)}>{label}</button>
-            ))}
-            <button className="btn-devis-nav" onClick={() => setSection('devis')}>Soumission gratuite →</button>
-          </div>
-        </div>
-      </nav>
-    </>
-  );
+    const el = ref.current;
+    if (!el || !m || typeof IntersectionObserver === 'undefined') return;
+    let image = 0;
+    const obs = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      obs.disconnect();
+      let debut = 0;
+      const pas = (t: number) => {
+        if (!debut) debut = t;
+        const p = Math.min((t - debut) / 1400, 1);
+        setN(p < 1 ? Math.floor(p * cible) : null);
+        if (p < 1) image = requestAnimationFrame(pas);
+      };
+      image = requestAnimationFrame(pas);
+    });
+    obs.observe(el);
+    return () => { obs.disconnect(); cancelAnimationFrame(image); };
+  }, [valeur]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <span ref={ref}>{m && n !== null ? `${m[1]}${n.toLocaleString('fr-CA')}${m[3]}` : valeur}</span>;
 }
 
-// ─── SECTION HERO ─────────────────────────────────────────────────────────────
-
-function SectionHero({ config, setSection }: { config: ConfigPaysager; setSection: (s: string) => void }) {
-  const { isMobile } = useIsMobile();
-  const parallax = useParallax(0.35);
-  const ca = config.couleurAccent;
-
-  return (
-    <section style={{ position: 'relative', height: '100vh', overflow: 'hidden', display: 'flex', alignItems: 'flex-end', paddingBottom: 80 }}>
-      <style>{`
-        @keyframes heroReveal { from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:translateY(0)} }
-        .hero-text { animation: heroReveal .9s cubic-bezier(.22,1,.36,1) both; }
-        .hero-text-2 { animation: heroReveal .9s .15s cubic-bezier(.22,1,.36,1) both; }
-        .hero-text-3 { animation: heroReveal .9s .28s cubic-bezier(.22,1,.36,1) both; }
-        .hero-btn { animation: heroReveal .9s .4s cubic-bezier(.22,1,.36,1) both; }
-
-        /* Clip reveal image spéciale */
-        .photo-clip-reveal {
-          clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
-          transition: clip-path .7s cubic-bezier(.25,.46,.45,.94), transform .7s ease;
-        }
-        .photo-clip-reveal:hover {
-          clip-path: polygon(4% 4%, 96% 4%, 96% 96%, 4% 96%);
-          transform: scale(1.06);
-        }
-        .photo-zoom { transition: transform .7s ease; overflow:hidden; }
-        .photo-zoom:hover img { transform: scale(1.08) rotate(1deg); }
-        .photo-zoom img { transition: transform .7s ease; width:100%; height:100%; object-fit:cover; }
-      `}</style>
-
-      {/* Background parallax */}
-      <div style={{
-        position: 'absolute', inset: 0,
-        backgroundImage: `url(${config.photoHero})`,
-        backgroundSize: 'cover', backgroundPosition: 'center',
-        transform: `translateY(${parallax}px)`,
-        filter: 'brightness(0.45)',
-      }} />
-
-      {/* Overlay gradient vert */}
-      <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(135deg, ${config.couleurFond}cc 0%, transparent 60%, ${ca}15 100%)` }} />
-
-      {/* Contenu */}
-      <div style={{ position: 'relative', maxWidth: 1280, margin: '0 auto', padding: '0 40px', width: '100%' }}>
-        {/* Badge nav arrondie style Byanka */}
-        <div style={{ position: 'absolute', top: -480, left: 40, right: 40, display: 'flex', justifyContent: 'flex-end' }}>
-          {/* déjà géré par la nav */}
-        </div>
-
-        <p className="hero-text" style={{ fontFamily: "'Inter', sans-serif", fontSize: 14, fontWeight: 600, color: ca, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 16 }}>
-          {config.nomEntreprise} — Services professionnels
-        </p>
-
-        <h1 className="hero-text-2" style={{ fontFamily: "'Anton', sans-serif", fontSize: 'clamp(52px, 8vw, 110px)', color: '#fff', lineHeight: 0.95, marginBottom: 24, letterSpacing: '-0.01em' }}>
-          {config.slogan}<br />
-          <span style={{ color: ca }}>{config.sloganAccent}</span>
-        </h1>
-
-        <p className="hero-text-3" style={{ fontFamily: "'Inter', sans-serif", fontSize: 'clamp(14px, 1.6vw, 17px)', color: 'rgba(255,255,255,0.7)', maxWidth: 480, lineHeight: 1.7, marginBottom: 36 }}>
-          {config.description}
-        </p>
-
-        <div className="hero-btn" style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center' }}>
-          <button onClick={() => setSection('devis')} style={{
-            display: 'flex', alignItems: 'center', gap: 10,
-            background: ca, color: config.couleurTexteSombre, border: 'none',
-            borderRadius: 50, padding: '14px 28px', fontSize: 14, fontWeight: 700,
-            cursor: 'pointer', fontFamily: "'Inter', sans-serif",
-            transition: 'filter .2s, transform .2s',
-          }}
-            onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.filter = 'brightness(0.9)'; }}
-            onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.filter = 'brightness(1)'; }}>
-            <span style={{ width: 24, height: 24, borderRadius: '50%', border: `2px solid ${config.couleurTexteSombre}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>→</span>
-            {config.boutonsDevis}
-          </button>
-        </div>
-      </div>
-
-      {/* Texte défilant bas */}
-      <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 48, background: `${ca}`, overflow: 'hidden', display: 'flex', alignItems: 'center' }}>
-        <div style={{ display: 'flex', gap: isMobile ? 24 : 60, animation: 'marquee 20s linear infinite', whiteSpace: 'nowrap', fontFamily: "'Anton', sans-serif", fontSize: 15, color: config.couleurTexteSombre, letterSpacing: '0.1em' }}>
-          {[...Array(5)].map((_, i) => (
-            <span key={i}>ENTRETIEN DE PELOUSE &nbsp;✦&nbsp; DESIGN PAYSAGER &nbsp;✦&nbsp; IRRIGATION &nbsp;✦&nbsp; NETTOYAGE SAISONNIER &nbsp;✦&nbsp;</span>
-          ))}
-        </div>
-        <style>{`@keyframes marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}`}</style>
-      </div>
-    </section>
-  );
-}
-
-// ─── SECTION À PROPOS + STATS ─────────────────────────────────────────────────
-
-function SectionAPropos({ config, setSection }: { config: ConfigPaysager; setSection: (s: string) => void }) {
-  const { isMobile } = useIsMobile();
-  const rv = useReveal(0.08);
-  const rvStats = useReveal(0.1);
-  const ca = config.couleurAccent;
-  const cf = config.couleurFond;
-  const cfc = config.couleurFondCarte;
-
-  // Extraire les valeurs numériques pour les compteurs
-  const parseVal = (v: string) => parseInt(v.replace(/[^0-9]/g, '')) || 0;
-
-  const c1 = useCounter(parseVal(config.stats[0]?.valeur || '0'), rvStats.vis);
-  const c2 = useCounter(parseVal(config.stats[1]?.valeur || '0'), rvStats.vis);
-  const c3 = useCounter(parseVal(config.stats[2]?.valeur || '0'), rvStats.vis);
-  const counters = [c1, c2, c3];
-
-  const suffix = (v: string) => v.replace(/[0-9]/g, '');
-
-  return (
-    <section style={{ background: cf, padding: '100px 40px' }}>
-      <div ref={rv.ref} style={{ maxWidth: 1280, margin: '0 auto', display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: isMobile ? 32 : 80, alignItems: 'center', opacity: rv.vis ? 1 : 0, transform: rv.vis ? 'none' : 'translateY(40px)', transition: 'all .8s ease' }}>
-
-        {/* Texte */}
-        <div>
-          <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 12, fontWeight: 700, color: ca, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 16 }}>Pourquoi nous choisir</p>
-          <h2 style={{ fontFamily: "'Anton', sans-serif", fontSize: 'clamp(36px, 4vw, 58px)', color: '#fff', lineHeight: 1.0, marginBottom: 24, letterSpacing: '-0.01em' }}>
-            POURQUOI LES PROPRIÉTAIRES<br />
-            <span style={{ color: ca }}>NOUS FONT CONFIANCE</span>
-          </h2>
-          <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 15, color: 'rgba(255,255,255,0.65)', lineHeight: 1.8, marginBottom: 16, maxWidth: 440 }}>
-            {config.nomEntreprise} se consacre à la création et à l'entretien d'espaces extérieurs magnifiques. Avec notre expertise et notre passion pour la nature, nous donnons vie à votre pelouse de rêve.
-          </p>
-          <button onClick={() => setSection('services')} style={{
-            display: 'flex', alignItems: 'center', gap: 10, background: ca, color: config.couleurTexteSombre,
-            border: 'none', borderRadius: 50, padding: '12px 24px', fontSize: 13, fontWeight: 700,
-            cursor: 'pointer', fontFamily: "'Inter', sans-serif", marginTop: 8,
-          }}
-            onMouseEnter={e => (e.currentTarget as HTMLButtonElement).style.filter = 'brightness(0.88)'}
-            onMouseLeave={e => (e.currentTarget as HTMLButtonElement).style.filter = 'brightness(1)'}>
-            <span style={{ width: 22, height: 22, borderRadius: '50%', border: `2px solid ${config.couleurTexteSombre}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11 }}>→</span>
-            Explorer
-          </button>
-
-          {/* Stats */}
-          <div ref={rvStats.ref} style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 0, marginTop: 48, borderTop: `1px solid rgba(255,255,255,0.1)`, paddingTop: 32 }}>
-            {(Array.isArray(config.stats) ? config.stats : CONFIG_PAYSAGER_DEFAUT.stats).map((s, i) => (
-              <div key={i} style={{ borderRight: i < 2 ? '1px solid rgba(255,255,255,0.1)' : 'none', paddingRight: 20, paddingLeft: i > 0 ? 20 : 0 }}>
-                <p style={{ fontFamily: "'Anton', sans-serif", fontSize: 48, color: '#fff', lineHeight: 1, marginBottom: 4 }}>
-                  {counters[i]}{suffix(s.valeur)}
-                </p>
-                <div style={{ width: 32, height: 3, background: ca, borderRadius: 2, marginBottom: 8 }} />
-                <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.5)' }}>{s.label}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Photo avec effet spécial */}
-        <div style={{ position: 'relative' }}>
-          {/* Photo principale — zoom au hover */}
-          <div className="photo-zoom" style={{ borderRadius: 20, overflow: 'hidden', height: 480 }}>
-            <img src={config.photoAPropos} alt="équipe paysagiste" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          </div>
-          {/* Badge flottant */}
-          <div style={{
-            position: 'absolute', bottom: -20, left: -20,
-            background: cfc, border: `2px solid ${ca}`,
-            borderRadius: 16, padding: '16px 24px',
-            boxShadow: '0 20px 60px rgba(0,0,0,0.4)',
-          }}>
-            <p style={{ fontFamily: "'Anton', sans-serif", fontSize: 32, color: ca, margin: 0, lineHeight: 1 }}>100%</p>
-            <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 12, color: 'rgba(255,255,255,0.7)', marginTop: 4 }}>Satisfaction garantie</p>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ─── SECTION SERVICES — Grille avec photo hover ────────────────────────────────
-
-function SectionServices({ config, setSection }: { config: ConfigPaysager; setSection: (s: string) => void }) {
-  const { isMobile } = useIsMobile();
-  const rv = useReveal(0.05);
-  const ca = config.couleurAccent;
-  const cf = config.couleurFond;
-  const cfc = config.couleurFondCarte;
-
-  return (
-    <section style={{ background: cf, padding: '100px 40px' }}>
-      <style>{`
-        .carte-service {
-          position:relative; border-radius:16px; overflow:hidden; cursor:pointer;
-          transition: transform .4s cubic-bezier(.34,1.56,.64,1), box-shadow .4s;
-        }
-        .carte-service:hover { transform: translateY(-8px); box-shadow: 0 24px 60px rgba(0,0,0,0.4); }
-        .carte-service img { width:100%; height:100%; object-fit:cover; transition: transform .7s ease; }
-        .carte-service:hover img { transform: scale(1.08); }
-        .carte-service-overlay {
-          position:absolute; inset:0;
-          background: linear-gradient(to top, rgba(15,26,15,0.95) 0%, rgba(15,26,15,0.3) 60%, transparent 100%);
-          display:flex; flex-direction:column; justify-content:flex-end; padding:24px;
-          transition: background .4s;
-        }
-      `}</style>
-
-      <div style={{ maxWidth: 1280, margin: '0 auto' }}>
-        <div ref={rv.ref} style={{ opacity: rv.vis ? 1 : 0, transform: rv.vis ? 'none' : 'translateY(40px)', transition: 'all .8s ease' }}>
-
-          {/* En-tête section — style "vert citron + texte géant" */}
-          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 40, marginBottom: 56, alignItems: 'flex-end' }}>
-            <div style={{ background: ca, borderRadius: 20, padding: '36px 36px 40px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: 260 }}>
-              <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 13, fontWeight: 600, color: config.couleurTexteSombre, opacity: 0.7, letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: 'auto' }}>
-                Ce que nous offrons
-              </p>
-              <h2 style={{ fontFamily: "'Anton', sans-serif", fontSize: 'clamp(30px, 3.5vw, 48px)', color: config.couleurTexteSombre, lineHeight: 1.05, letterSpacing: '-0.01em', margin: '24px 0' }}>
-                SOLUTIONS CRÉÉES POUR DES PAYSAGES LUXURIANTS
-              </h2>
-              <button onClick={() => setSection('devis')} style={{
-                alignSelf: 'flex-start', background: 'transparent', border: `2px solid ${config.couleurTexteSombre}`,
-                color: config.couleurTexteSombre, borderRadius: 50, padding: '10px 22px',
-                fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: "'Inter', sans-serif",
-              }}
-                onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = config.couleurTexteSombre; (e.currentTarget as HTMLButtonElement).style.color = ca; }}
-                onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = 'transparent'; (e.currentTarget as HTMLButtonElement).style.color = config.couleurTexteSombre; }}>
-                Commencer →
-              </button>
-            </div>
-
-            {/* 4 cartes services en grille 2x2 */}
-            <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 12 }}>
-              {(Array.isArray(config.services) ? config.services : CONFIG_PAYSAGER_DEFAUT.services).map((s, i) => (
-                <div key={i} className="carte-service" style={{ height: 200 }}>
-                  <img src={s.photo} alt={s.nom} />
-                  <div className="carte-service-overlay">
-                    <h3 style={{ fontFamily: "'Anton', sans-serif", fontSize: 18, color: '#fff', marginBottom: 4, letterSpacing: '0.02em' }}>{s.nom.toUpperCase()}</h3>
-                    <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 12, color: 'rgba(255,255,255,0.7)', lineHeight: 1.5 }}>{s.description}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ─── SECTION PROCESSUS ────────────────────────────────────────────────────────
-
-function SectionProcessus({ config, setSection }: { config: ConfigPaysager; setSection: (s: string) => void }) {
-  const { isMobile } = useIsMobile();
-  const rv = useReveal(0.05);
-  const ca = config.couleurAccent;
-  const cfc = config.couleurFondCarte;
-
-  return (
-    <section style={{ background: config.couleurFond, padding: '100px 40px' }}>
-      <div style={{ maxWidth: 1280, margin: '0 auto' }}>
-        <div ref={rv.ref} style={{ opacity: rv.vis ? 1 : 0, transform: rv.vis ? 'none' : 'translateY(40px)', transition: 'all .8s ease' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: isMobile ? 32 : 80, alignItems: 'flex-start' }}>
-
-            {/* Photo gauche */}
-            <div className="photo-zoom" style={{ borderRadius: 20, overflow: 'hidden', height: 520, position: 'sticky', top: 100 }}>
-              <img src={config.photoAPropos} alt="processus" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            </div>
-
-            {/* Étapes droite */}
-            <div>
-              <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 12, fontWeight: 700, color: ca, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 16 }}>Notre approche</p>
-              <h2 style={{ fontFamily: "'Anton', sans-serif", fontSize: 'clamp(32px, 3.5vw, 52px)', color: '#fff', lineHeight: 1.0, marginBottom: 8, letterSpacing: '-0.01em' }}>
-                COMMENT ÇA FONCTIONNE
-              </h2>
-              <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 15, color: 'rgba(255,255,255,0.6)', marginBottom: 40, lineHeight: 1.7 }}>
-                Découvrez la différence que la passion, l'expertise et un service personnalisé peuvent apporter à votre espace extérieur.
-              </p>
-
-              <button onClick={() => setSection('devis')} style={{
-                display: 'flex', alignItems: 'center', gap: 10, background: ca, color: config.couleurTexteSombre,
-                border: 'none', borderRadius: 50, padding: '12px 24px', fontSize: 13, fontWeight: 700,
-                cursor: 'pointer', fontFamily: "'Inter', sans-serif", marginBottom: 48,
-              }}
-                onMouseEnter={e => (e.currentTarget as HTMLButtonElement).style.filter = 'brightness(.88)'}
-                onMouseLeave={e => (e.currentTarget as HTMLButtonElement).style.filter = 'brightness(1)'}>
-                <span style={{ width: 22, height: 22, borderRadius: '50%', border: `2px solid ${config.couleurTexteSombre}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11 }}>→</span>
-                Commencer
-              </button>
-
-              {/* Étapes */}
-              <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 16 }}>
-                {(Array.isArray(config.etapes) ? config.etapes : CONFIG_PAYSAGER_DEFAUT.etapes).map((e, i) => (
-                  <div key={i} style={{
-                    background: cfc, borderRadius: 14, padding: '24px 20px',
-                    border: `1px solid rgba(181,226,74,0.15)`,
-                    transition: 'border-color .3s, transform .3s',
-                  }}
-                    onMouseEnter={ev => { (ev.currentTarget as HTMLDivElement).style.borderColor = `${ca}60`; (ev.currentTarget as HTMLDivElement).style.transform = 'translateY(-4px)'; }}
-                    onMouseLeave={ev => { (ev.currentTarget as HTMLDivElement).style.borderColor = 'rgba(181,226,74,0.15)'; (ev.currentTarget as HTMLDivElement).style.transform = 'none'; }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
-                      <h3 style={{ fontFamily: "'Anton', sans-serif", fontSize: 17, color: '#fff', letterSpacing: '0.02em', lineHeight: 1.2 }}>{e.titre.toUpperCase()}</h3>
-                      <span style={{ fontFamily: "'Anton', sans-serif", fontSize: 28, color: ca, lineHeight: 1 }}>{e.numero}</span>
-                    </div>
-                    <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.55)', lineHeight: 1.6 }}>{e.description}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ─── SECTION AVIS — Défilement automatique ────────────────────────────────────
-
-function SectionAvis({ config }: { config: ConfigPaysager }) {
-  const rv = useReveal(0.05);
-  const ca = config.couleurAccent;
-  const cfc = config.couleurFondCarte;
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState(0);
-
-  // Défilement auto
+// Avis : défilement automatique (en pause au survol ou au toucher)
+function Defilement({ children, nb }: { children: React.ReactNode; nb: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const pause = useRef(false);
   useEffect(() => {
+    if (nb < 2) return;
     const id = setInterval(() => {
-      if (!scrollRef.current) return;
-      const max = scrollRef.current.scrollWidth - scrollRef.current.clientWidth;
-      setPos(p => {
-        const next = p + 320;
-        return next >= max ? 0 : next;
-      });
+      const el = ref.current;
+      if (!el || pause.current || el.scrollWidth <= el.clientWidth + 4) return;
+      const carte = el.firstElementChild as HTMLElement | null;
+      const pas = (carte?.offsetWidth || 300) + 20;
+      const bout = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
+      el.scrollTo({ left: bout ? 0 : el.scrollLeft + pas, behavior: 'smooth' });
     }, 3000);
     return () => clearInterval(id);
-  }, []);
-
-  useEffect(() => {
-    if (scrollRef.current) scrollRef.current.scrollTo({ left: pos, behavior: 'smooth' });
-  }, [pos]);
-
+  }, [nb]);
   return (
-    <section style={{ background: config.couleurFond, padding: '100px 0' }}>
-      <div ref={rv.ref} style={{ opacity: rv.vis ? 1 : 0, transition: 'opacity .8s ease' }}>
-        <div style={{ maxWidth: 1280, margin: '0 auto', padding: '0 40px', marginBottom: 48 }}>
-          <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 12, fontWeight: 700, color: ca, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 16 }}>Ce que disent nos clients</p>
-          <h2 style={{ fontFamily: "'Anton', sans-serif", fontSize: 'clamp(28px, 3.5vw, 48px)', color: '#fff', lineHeight: 1.0, letterSpacing: '-0.01em' }}>
-            APPROUVÉ PAR LES PROPRIÉTAIRES
-            <br /><span style={{ color: ca }}>ET LES ENTREPRISES</span>
-          </h2>
-          <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 14, color: 'rgba(255,255,255,0.5)', marginTop: 12, maxWidth: 560 }}>
-            Découvrez ce que nos clients satisfaits disent de nos services d'entretien paysager et de notre qualité exceptionnelle.
-          </p>
-        </div>
-
-        {/* Défilement horizontal */}
-        <div ref={scrollRef} style={{ display: 'flex', gap: 20, overflowX: 'auto', padding: '0 40px 16px', scrollSnapType: 'x mandatory', scrollbarWidth: 'none' }}>
-          <style>{`.avis-scroll::-webkit-scrollbar{display:none}`}</style>
-          {[...(Array.isArray(config.avis) ? config.avis : CONFIG_PAYSAGER_DEFAUT.avis), ...(Array.isArray(config.avis) ? config.avis : CONFIG_PAYSAGER_DEFAUT.avis)].map((a, i) => (
-            <div key={i} style={{
-              flexShrink: 0, width: 320, background: cfc,
-              border: `1px solid rgba(181,226,74,0.12)`,
-              borderRadius: 20, padding: 28, scrollSnapAlign: 'start',
-              transition: 'border-color .3s',
-            }}
-              onMouseEnter={e => (e.currentTarget as HTMLDivElement).style.borderColor = `${ca}40`}
-              onMouseLeave={e => (e.currentTarget as HTMLDivElement).style.borderColor = 'rgba(181,226,74,0.12)'}>
-              {/* Étoiles */}
-              <div style={{ display: 'flex', gap: 3, marginBottom: 16 }}>
-                {[...Array(a.note)].map((_, j) => <span key={j} style={{ color: ca, fontSize: 14 }}>★</span>)}
-              </div>
-              <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 14, color: 'rgba(255,255,255,0.8)', lineHeight: 1.7, marginBottom: 24, fontStyle: 'italic' }}>
-                "{a.texte}"
-              </p>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <img src={a.photo} alt={a.auteur} style={{ width: 44, height: 44, borderRadius: '50%', objectFit: 'cover', border: `2px solid ${ca}40` }} />
-                <div>
-                  <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 14, fontWeight: 700, color: '#fff' }}>{a.auteur}</p>
-                  <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>{a.ville}</p>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ─── SECTION GALERIE — Masonry hover ──────────────────────────────────────────
-
-function SectionGalerie({ config }: { config: ConfigPaysager }) {
-  const rv = useReveal(0.05);
-  const ca = config.couleurAccent;
-
-  // Layout masonry simulé : 2 grandes + 3 petites
-  const layout = [
-    { row: 0, col: 0, span: 1, tall: false, i: 1 },
-    { row: 0, col: 1, span: 1, tall: false, i: 2 },
-    { row: 0, col: 2, span: 1, tall: true, i: 0 },
-    { row: 1, col: 0, span: 1, tall: false, i: 3 },
-    { row: 1, col: 1, span: 1, tall: false, i: 4 },
-    { row: 1, col: 2, span: 1, tall: false, i: 5 },
-  ];
-
-  return (
-    <section style={{ background: config.couleurFond, padding: '100px 40px' }}>
-      <div ref={rv.ref} style={{ maxWidth: 1280, margin: '0 auto', opacity: rv.vis ? 1 : 0, transform: rv.vis ? 'none' : 'translateY(40px)', transition: 'all .8s ease' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 48 }}>
-          <div>
-            <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 12, fontWeight: 700, color: ca, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 16 }}>Notre portfolio</p>
-            <h2 style={{ fontFamily: "'Anton', sans-serif", fontSize: 'clamp(28px, 3.5vw, 48px)', color: '#fff', lineHeight: 1.0, letterSpacing: '-0.01em' }}>
-              DÉCOUVREZ<br /><span style={{ color: ca }}>NOS RÉALISATIONS</span>
-            </h2>
-          </div>
-          <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 14, color: 'rgba(255,255,255,0.5)', maxWidth: 340, lineHeight: 1.7 }}>
-            Découvrez notre portfolio de transformations. Des jardins intimes aux rénovations extérieures complètes.
-          </p>
-        </div>
-
-        {/* Grille galerie */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gridTemplateRows: 'auto auto', gap: 12 }}>
-          {(Array.isArray(config.galerie) ? config.galerie : CONFIG_PAYSAGER_DEFAUT.galerie).slice(0, 6).map((url, i) => (
-            <div key={i} className="photo-zoom" style={{
-              borderRadius: 16, overflow: 'hidden',
-              height: i === 0 || i === 3 ? 320 : 240,
-              gridRow: i === 0 ? 'span 1' : undefined,
-            }}>
-              <img src={url} alt={`réalisation ${i + 1}`} />
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ─── SECTION DEVIS — Formulaire ───────────────────────────────────────────────
-
-function SectionDevis({ config }: { config: ConfigPaysager }) {
-  const { isMobile } = useIsMobile();
-  const ca = config.couleurAccent;
-  const cfc = config.couleurFondCarte;
-
-  const [form, setForm] = useState({ nom: '', email: '', telephone: '', service: '', message: '' });
-  const [envoye, setEnvoye] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [honeypot, setHoneypot] = useState('');
-
-  const inputStyle: React.CSSProperties = {
-    width: '100%', padding: '14px 18px',
-    background: 'rgba(255,255,255,0.05)',
-    border: '1.5px solid rgba(255,255,255,0.12)',
-    borderRadius: 50, fontSize: 14, color: '#fff',
-    outline: 'none', fontFamily: "'Inter', sans-serif",
-    boxSizing: 'border-box',
-    transition: 'border-color .2s',
-  };
-
-  const handleSubmit = async () => {
-    setLoading(true);
-    try {
-      await fetch('/api/studio/contact', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, entreprise: config.nomEntreprise, type: 'devis-paysager', vendeur_id: config.vendeurId || 0 }),
-      });
-    } catch {}
-    setEnvoye(true); // handled by hook
-    setLoading(false);
-  };
-
-  return (
-    <section style={{ background: config.couleurFond, padding: '0 40px 100px' }}>
-      <div style={{ maxWidth: 1280, margin: '0 auto', display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: isMobile ? 32 : 80, alignItems: 'center' }}>
-
-        {/* Texte gauche */}
-        <div>
-          <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 12, fontWeight: 700, color: ca, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 16 }}>Soumission gratuite</p>
-          <h2 style={{ fontFamily: "'Anton', sans-serif", fontSize: 'clamp(36px, 4vw, 60px)', color: '#fff', lineHeight: 1.0, letterSpacing: '-0.01em', marginBottom: 24 }}>
-            {config.titreDevis.split(' ').map((mot, i, arr) => (
-              i >= arr.length - 2
-                ? <span key={i} style={{ color: ca }}>{mot} </span>
-                : <span key={i}>{mot} </span>
-            ))}
-          </h2>
-          <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 15, color: 'rgba(255,255,255,0.6)', lineHeight: 1.7, maxWidth: 400 }}>
-            {config.sousTitreDevis}
-          </p>
-        </div>
-
-        {/* Formulaire droite */}
-        <div style={{ background: cfc, borderRadius: 24, padding: 40 }}>
-          <h3 style={{ fontFamily: "'Anton', sans-serif", fontSize: 20, color: ca, marginBottom: 28, letterSpacing: '0.05em' }}>
-            PLANIFIEZ VOTRE ENTRETIEN
-          </h3>
-
-          {envoye ? (
-            <div style={{ textAlign: 'center', padding: '40px 0' }}>
-              <div style={{ fontSize: 56, marginBottom: 20 }}>✅</div>
-              <h3 style={{ fontFamily: "'Anton', sans-serif", fontSize: 24, color: '#fff', marginBottom: 12 }}>DEMANDE ENVOYÉE!</h3>
-              <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 14, color: 'rgba(255,255,255,0.6)' }}>Nous vous contacterons très rapidement.</p>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <input
-                value={form.nom} placeholder="Nom complet"
-                onChange={e => setForm({ ...form, nom: e.target.value })}
-                style={inputStyle}
-                onFocus={e => e.target.style.borderColor = ca}
-                onBlur={e => e.target.style.borderColor = 'rgba(255,255,255,0.12)'}
-              />
-              <input
-                type="email" value={form.email} placeholder="Adresse courriel"
-                onChange={e => setForm({ ...form, email: e.target.value })}
-                style={inputStyle}
-                onFocus={e => e.target.style.borderColor = ca}
-                onBlur={e => e.target.style.borderColor = 'rgba(255,255,255,0.12)'}
-              />
-              <input
-                type="tel" value={form.telephone} placeholder="Numéro de téléphone"
-                onChange={e => setForm({ ...form, telephone: e.target.value })}
-                style={inputStyle}
-                onFocus={e => e.target.style.borderColor = ca}
-                onBlur={e => e.target.style.borderColor = 'rgba(255,255,255,0.12)'}
-              />
-              <select
-                value={form.service}
-                onChange={e => setForm({ ...form, service: e.target.value })}
-                style={{ ...inputStyle, cursor: 'pointer' }}
-                onFocus={e => e.target.style.borderColor = ca}
-                onBlur={e => e.target.style.borderColor = 'rgba(255,255,255,0.12)'}
-              >
-                <option value="" style={{ background: '#1a2e1a' }}>Service souhaité</option>
-                {(Array.isArray(config.servicesDevis) ? config.servicesDevis : CONFIG_PAYSAGER_DEFAUT.servicesDevis).map(s => <option key={s} value={s} style={{ background: '#1a2e1a' }}>{s}</option>)}
-              </select>
-              <button disabled={loading || !form.nom || !form.email}
-                style={{
-                  width: '100%', padding: '16px', background: ca,
-                  color: config.couleurTexteSombre, border: 'none', borderRadius: 50,
-                  fontSize: 14, fontWeight: 700, cursor: loading ? 'default' : 'pointer',
-                  fontFamily: "'Inter', sans-serif", letterSpacing: '0.05em',
-                  opacity: !form.nom || !form.email ? 0.5 : 1,
-                  transition: 'filter .2s',
-                  marginTop: 4,
-                }}
-                onMouseEnter={e => { if (form.nom && form.email) (e.currentTarget as HTMLButtonElement).style.filter = 'brightness(.88)'; }}
-                onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.filter = 'brightness(1)'; }}
-              >
-                {loading ? 'Envoi en cours...' : 'Envoyer ma demande →'}
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ─── SECTION CTA FINALE ───────────────────────────────────────────────────────
-
-function SectionCTA({ config, setSection }: { config: ConfigPaysager; setSection: (s: string) => void }) {
-  const parallax = useParallax(0.25);
-  const ca = config.couleurAccent;
-
-  const avis = Array.isArray(config.avis) && config.avis.length > 0 ? config.avis : CONFIG_PAYSAGER_DEFAUT.avis;
-  const dernierAvis = avis[avis.length - 1];
-
-  return (
-    <section style={{ position: 'relative', overflow: 'hidden', minHeight: 520, display: 'flex', alignItems: 'center' }}>
-      <div style={{
-        position: 'absolute', inset: 0,
-        backgroundImage: `url(${config.photoCTA})`,
-        backgroundSize: 'cover', backgroundPosition: 'center',
-        transform: `translateY(${parallax}px)`,
-        filter: 'brightness(0.35)',
-      }} />
-      <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(135deg, ${config.couleurFond}dd, ${config.couleurFond}88)` }} />
-
-      {/* Card avis flottante */}
-      <div style={{
-        position: 'absolute', right: '8%', top: '50%', transform: 'translateY(-50%)',
-        background: 'rgba(255,255,255,0.08)', backdropFilter: 'blur(16px)',
-        border: '1px solid rgba(255,255,255,0.12)', borderRadius: 20, padding: '24px 28px',
-        maxWidth: 300,
-      }}>
-        <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 14, color: '#fff', lineHeight: 1.7, fontStyle: 'italic', marginBottom: 16 }}>
-          "{dernierAvis?.texte}"
-        </p>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <img src={dernierAvis?.photo} alt="" style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover', border: `2px solid ${ca}` }} />
-          <div>
-            <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 13, fontWeight: 700, color: '#fff' }}>{dernierAvis?.auteur}</p>
-            <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>{dernierAvis?.ville}</p>
-          </div>
-        </div>
-      </div>
-
-      <div style={{ position: 'relative', maxWidth: 1280, margin: '0 auto', padding: '80px 40px' }}>
-        <h2 style={{ fontFamily: "'Anton', sans-serif", fontSize: 'clamp(36px, 5vw, 72px)', color: '#fff', lineHeight: 1.0, letterSpacing: '-0.01em', marginBottom: 28, maxWidth: 600 }}>
-          {config.titreCTA.toUpperCase()}
-        </h2>
-        <button onClick={() => setSection('devis')} style={{
-          display: 'flex', alignItems: 'center', gap: 10, background: ca, color: config.couleurTexteSombre,
-          border: 'none', borderRadius: 50, padding: '16px 32px', fontSize: 14, fontWeight: 700,
-          cursor: 'pointer', fontFamily: "'Inter', sans-serif",
-          transition: 'filter .2s, transform .2s',
-        }}
-          onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.filter = 'brightness(.88)'; (e.currentTarget as HTMLButtonElement).style.transform = 'scale(1.03)'; }}
-          onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.filter = 'brightness(1)'; (e.currentTarget as HTMLButtonElement).style.transform = 'scale(1)'; }}>
-          <span style={{ width: 24, height: 24, borderRadius: '50%', border: `2px solid ${config.couleurTexteSombre}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>→</span>
-          {config.boutonsDevis}
-        </button>
-      </div>
-    </section>
-  );
-}
-
-// ─── FOOTER ───────────────────────────────────────────────────────────────────
-
-function Footer({ config, setSection }: { config: ConfigPaysager; setSection: (s: string) => void }) {
-  const ca = config.couleurAccent;
-  const cfc = config.couleurFondCarte;
-  const [email, setEmail] = useState('');
-
-  return (
-    <footer style={{ background: cfc, padding: '60px 40px 24px', borderTop: `1px solid rgba(181,226,74,0.1)` }}>
-      <div style={{ maxWidth: 1280, margin: '0 auto' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr 1.2fr 1.2fr', gap: 48, marginBottom: 48 }}>
-          {/* Logo + desc */}
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-              <div style={{ width: 44, height: 44, background: ca, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22 }}>🌿</div>
-              <span style={{ fontFamily: "'Anton', sans-serif", fontSize: 16, color: '#fff' }}>{config.nomEntreprise.toUpperCase()}</span>
-            </div>
-            <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.5)', lineHeight: 1.7, maxWidth: 220 }}>
-              Nous sommes {config.nomEntreprise}, dédiés à créer de magnifiques espaces extérieurs.
-            </p>
-          </div>
-
-          {/* Menu */}
-          <div>
-            <h4 style={{ fontFamily: "'Anton', sans-serif", fontSize: 16, color: ca, marginBottom: 20, letterSpacing: '0.05em' }}>MENU</h4>
-            {[['a-propos', 'À propos'], ['contact', 'Contact'], ['services', 'Services']].map(([id, label]) => (
-              <p key={id} onClick={() => setSection(id)} style={{ fontFamily: "'Inter', sans-serif", fontSize: 14, color: 'rgba(255,255,255,0.6)', marginBottom: 10, cursor: 'pointer' }}
-                onMouseEnter={e => (e.currentTarget as HTMLParagraphElement).style.color = ca}
-                onMouseLeave={e => (e.currentTarget as HTMLParagraphElement).style.color = 'rgba(255,255,255,0.6)'}>
-                {label}
-              </p>
-            ))}
-          </div>
-
-          {/* Contact */}
-          <div>
-            <h4 style={{ fontFamily: "'Anton', sans-serif", fontSize: 16, color: ca, marginBottom: 20, letterSpacing: '0.05em' }}>CONTACT</h4>
-            <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.6)', marginBottom: 6 }}>{config.adresse}</p>
-            <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.6)', marginBottom: 6 }}>{config.ville}</p>
-            <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 13, color: ca, marginBottom: 6 }}>{config.email}</p>
-            <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.6)' }}>{config.telephone}</p>
-          </div>
-
-          {/* Horaires + infolettre */}
-          <div>
-            <h4 style={{ fontFamily: "'Anton', sans-serif", fontSize: 16, color: ca, marginBottom: 20, letterSpacing: '0.05em' }}>HEURES</h4>
-            {(Array.isArray(config.horaires) ? config.horaires : CONFIG_PAYSAGER_DEFAUT.horaires).map((h, i) => (
-              <p key={i} style={{ fontFamily: "'Inter', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.6)', marginBottom: 6 }}>{h}</p>
-            ))}
-            <div style={{ marginTop: 20 }}>
-              <input value={email} onChange={e => setEmail(e.target.value)} placeholder="Votre courriel"
-                style={{ width: '100%', padding: '10px 16px', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 8, color: '#fff', fontSize: 13, outline: 'none', fontFamily: "'Inter', sans-serif", boxSizing: 'border-box', marginBottom: 8 }} />
-              <button style={{ width: '100%', padding: '10px', background: ca, color: config.couleurTexteSombre, border: 'none', borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: "'Inter', sans-serif" }}>
-                S'abonner à l'infolettre
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: 20, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-          <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 12, color: 'rgba(255,255,255,0.3)' }}>Politique de confidentialité</p>
-          <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 12, color: 'rgba(255,255,255,0.3)' }}>© {new Date().getFullYear()} by {config.nomEntreprise}</p>
-        </div>
-      </div>
-    </footer>
+    <div ref={ref} className="vpg-defile" onMouseEnter={() => { pause.current = true; }} onMouseLeave={() => { pause.current = false; }}
+      onTouchStart={() => { pause.current = true; }}
+      style={{ display: 'flex', gap: 20, overflowX: 'auto', padding: '0 18px 16px', scrollSnapType: 'x mandatory' }}>
+      {children}
+    </div>
   );
 }
 
 // ─── COMPOSANT PRINCIPAL ──────────────────────────────────────────────────────
 
-export interface TemplatePaysagerProps {
-  config?: Partial<ConfigPaysager>;
+type Vue = 'accueil' | 'a-propos' | 'services' | 'contact' | 'devis';
+
+export interface TemplatePaysagerProps extends PropsReservationVitrine {
+  config?: any;
+  vendeurId?: number;
+  pubActive?: boolean;
   isPreview?: boolean;
 }
 
-export default function TemplatePaysager({ config: partiel, isPreview }: TemplatePaysagerProps) {
-  // Sécuriser tous les tableaux — la BD peut retourner des strings ou null
-  const ensureArray = <T,>(val: any, defaut: T[]): T[] =>
-    Array.isArray(val) && val.length > 0 ? val : defaut;
+export default function TemplatePaysager({ config: configProp, vendeurId, pubActive, isPreview, siteId, reservationActive, abonnementActif }: TemplatePaysagerProps) {
+  const config = completerPaysager(configProp);
+  const ca = config.couleurAccent;
+  const cf = config.couleurFond;
+  const cfc = config.couleurFondCarte;
+  const surAccent = texteSur(ca);
+  // Le texte s'adapte au fond choisi (sombre ou pâle)
+  const encre = (fond: string) => (texteSur(fond) === '#fff' ? '#ffffff' : '#111111');
+  const txt = encre(cf);
+  const txtC = encre(cfc);
+  const doux = voile(txt, 'b3');
+  const douxC = voile(txtC, 'b3');
 
-  // Vérifier si les couleurs viennent d'un autre template (fond clair = pas paysager)
-  // Si couleurFond est clair (commence par #f ou #e ou similaire), on ignore et on garde les défauts
-  const isFondSombre = (c?: string) => {
-    if (!c || typeof c !== 'string') return false;
-    const hex = c.replace('#', '');
-    if (hex.length < 6) return false;
-    const r = parseInt(hex.slice(0, 2), 16);
-    const g = parseInt(hex.slice(2, 4), 16);
-    const b = parseInt(hex.slice(4, 6), 16);
-    const luminance = (r * 299 + g * 587 + b * 114) / 1000;
-    return luminance < 80; // sombre = luminance < 80 sur 255
+  const [vue, setVue] = useState<Vue>('accueil');
+  const [menuOuvert, setMenuOuvert] = useState(false);
+  const { racine, largeur } = useLargeur();
+  const isMobile = largeur < 900;
+  const petit = largeur < 600;
+  const cacherBadge = useCacherBadge(vendeurId);
+  useScrollReveal(racine);
+  const refHero = useParallax(!isMobile && !isPreview && vue === 'accueil', 0.35);
+  const refCTA = useParallax(!isMobile && !isPreview, 0.15);
+
+  const aller = (v: Vue) => {
+    setMenuOuvert(false); setVue(v);
+    if (isPreview) racine.current?.scrollIntoView({ block: 'start' });
+    else window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const ancre = (id: string) => {
+    setMenuOuvert(false); setVue('accueil');
+    setTimeout(() => racine.current?.querySelector(`#${id}`)?.scrollIntoView({ behavior: 'smooth' }), 60);
   };
 
-  // Si la couleur de fond n'est pas sombre, on considère que c'est un vestige d'un autre template
-  // et on n'écrase pas les couleurs par défaut
-  const couleursValides = isFondSombre(partiel?.couleurFond);
+  const avecResa = !!reservationActive && !!siteId;
+  const avecAbo = !!abonnementActif && !!siteId;
+  const liens: { nom: string; actif: boolean; clic: () => void; ici?: boolean }[] = [
+    { nom: 'Accueil', actif: isMobile, clic: () => aller('accueil'), ici: vue === 'accueil' },
+    { nom: 'À propos', actif: true, clic: () => aller('a-propos'), ici: vue === 'a-propos' },
+    { nom: 'Services', actif: true, clic: () => aller('services'), ici: vue === 'services' },
+    { nom: 'Réserver', actif: avecResa, clic: () => ancre('vpg-reserver') },
+    { nom: 'Abonnements', actif: avecAbo, clic: () => ancre('vpg-abonnements') },
+    { nom: 'Contact', actif: true, clic: () => aller('contact'), ici: vue === 'contact' },
+  ].filter(l => l.actif);
 
-  const config: ConfigPaysager = {
-    ...CONFIG_PAYSAGER_DEFAUT,
-    ...partiel,
-    // Toujours garder les couleurs sombres du paysager si la config vient d'un autre template
-    couleurFond:        couleursValides ? (partiel?.couleurFond        || CONFIG_PAYSAGER_DEFAUT.couleurFond)        : CONFIG_PAYSAGER_DEFAUT.couleurFond,
-    couleurFondCarte:   couleursValides ? (partiel?.couleurFondCarte   || CONFIG_PAYSAGER_DEFAUT.couleurFondCarte)   : CONFIG_PAYSAGER_DEFAUT.couleurFondCarte,
-    couleurAccent:      couleursValides ? (partiel?.couleurAccent      || CONFIG_PAYSAGER_DEFAUT.couleurAccent)      : CONFIG_PAYSAGER_DEFAUT.couleurAccent,
-    couleurTexte:       couleursValides ? (partiel?.couleurTexte       || CONFIG_PAYSAGER_DEFAUT.couleurTexte)       : CONFIG_PAYSAGER_DEFAUT.couleurTexte,
-    couleurTexteSombre: couleursValides ? (partiel?.couleurTexteSombre || CONFIG_PAYSAGER_DEFAUT.couleurTexteSombre) : CONFIG_PAYSAGER_DEFAUT.couleurTexteSombre,
-  };
+  const dedans: React.CSSProperties = { maxWidth: 1280, margin: '0 auto' };
+  const section: React.CSSProperties = { background: cf, padding: isMobile ? '56px 18px' : '96px 40px' };
+  const deux: React.CSSProperties = { display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))', gap: isMobile ? 32 : 72, alignItems: 'center' };
+  const surtitre: React.CSSProperties = { fontFamily: INTER, fontSize: 12, fontWeight: 700, color: ca, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 14 };
+  const taille = (min: number, part: number, max: number) => Math.round(Math.max(min, Math.min(max, largeur * part)));
+  const titre: React.CSSProperties = { fontFamily: ANTON, fontWeight: 400, fontSize: taille(30, 0.04, 56), lineHeight: 1.08, textTransform: 'uppercase', color: txt };
+  const para: React.CSSProperties = { fontFamily: INTER, fontSize: 15, color: doux, lineHeight: 1.8 };
+  const bouton: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 10, background: ca, color: surAccent, border: 'none', borderRadius: 50, padding: '14px 26px', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: INTER };
+  const themeAddon = { primary: ca, bg: cf, cardBg: cfc, border: voile(txt, '26'), text: txt, textDim: doux, fontTitre: ANTON, fontTexte: INTER };
 
-  config.services     = ensureArray(partiel?.services,     CONFIG_PAYSAGER_DEFAUT.services);
-  config.etapes       = ensureArray(partiel?.etapes,       CONFIG_PAYSAGER_DEFAUT.etapes);
-  config.avis         = ensureArray(partiel?.avis,         CONFIG_PAYSAGER_DEFAUT.avis);
-  config.stats        = ensureArray(partiel?.stats,        CONFIG_PAYSAGER_DEFAUT.stats);
-  config.galerie      = ensureArray(partiel?.galerie,      CONFIG_PAYSAGER_DEFAUT.galerie);
-  config.horaires     = ensureArray(partiel?.horaires,     CONFIG_PAYSAGER_DEFAUT.horaires);
-  config.servicesDevis= ensureArray(partiel?.servicesDevis,CONFIG_PAYSAGER_DEFAUT.servicesDevis);
-  const VALID_IDS_PAYSAGER = ['hero', 'apropos', 'services', 'processus', 'avis', 'galerie', 'devis', 'cta'];
-  const rawSectionsPaysager = ensureArray(partiel?.sections, CONFIG_PAYSAGER_DEFAUT.sections);
-  config.sections = rawSectionsPaysager.every((s: SectionConfig) => VALID_IDS_PAYSAGER.includes(s.id))
-    ? rawSectionsPaysager
-    : CONFIG_PAYSAGER_DEFAUT.sections;
+  const logo = (hauteur: number) => (config.logoUrl
+    ? <img src={config.logoUrl} alt={config.nomEntreprise} style={{ height: hauteur, maxWidth: petit ? 150 : 240, objectFit: 'contain' }} />
+    : (
+      <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+        <span aria-hidden="true" style={{ width: hauteur, height: hauteur, background: ca, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: hauteur / 2, flexShrink: 0 }}>🌿</span>
+        <span style={{ fontFamily: ANTON, fontSize: petit ? 15 : 19, letterSpacing: '0.04em', textTransform: 'uppercase', lineHeight: 1.2, textAlign: 'left' }}>{config.nomEntreprise}</span>
+      </span>
+    ));
 
-  const [section, setSection] = useState('accueil');
+  // ── Sections ──
+  const bande = config.bandeau.split(',').map(x => x.trim()).filter(Boolean);
+  const hero = (
+    <section style={{ position: 'relative', minHeight: isPreview ? 560 : '92vh', overflow: 'hidden', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', background: '#0b120b', color: '#fff' }}>
+      <div ref={refHero} style={{ position: 'absolute', inset: '-170px 0 -70px', backgroundImage: fondImage(config.photoHero), backgroundSize: 'cover', backgroundPosition: 'center', filter: 'brightness(0.45)' }} />
+      <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(135deg, rgba(0,0,0,.45) 0%, transparent 60%, ${voile(ca, '15')} 100%)` }} />
+      <div style={{ ...dedans, position: 'relative', width: '100%', padding: isMobile ? '56px 18px 40px' : '80px 40px 56px' }}>
+        <p className="vpg-monte" style={{ ...surtitre, fontSize: 13 }}>{config.heroSurtitre}</p>
+        <h1 className="vpg-monte vpg-m2" style={{ fontFamily: ANTON, fontWeight: 400, fontSize: taille(42, 0.08, 110), lineHeight: 1, marginBottom: 22 }}>
+          {config.slogan}<br /><span style={{ color: ca }}>{config.sloganAccent}</span>
+        </h1>
+        <p className="vpg-monte vpg-m3" style={{ fontFamily: INTER, fontSize: taille(14, 0.016, 17), color: 'rgba(255,255,255,0.8)', maxWidth: 480, lineHeight: 1.7, marginBottom: 30 }}>{config.description}</p>
+        <button type="button" className="vpg-monte vpg-m3 vpg-btn" onClick={() => aller('devis')} style={bouton}><span aria-hidden="true">→</span>{config.boutonsDevis}</button>
+      </div>
+      {bande.length > 0 && (
+        <div aria-hidden="true" style={{ position: 'relative', height: 48, background: ca, overflow: 'hidden', display: 'flex', alignItems: 'center' }}>
+          <div className="vpg-bande" style={{ display: 'flex', whiteSpace: 'nowrap', fontFamily: ANTON, fontSize: 15, color: surAccent, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
+            {[0, 1].map(moitie => <span key={moitie}>{Array.from({ length: 4 }, () => bande.map(b => `${b}  ✦  `).join('')).join('')}</span>)}
+          </div>
+        </div>
+      )}
+    </section>
+  );
 
-  const handleSection = (s: string) => {
-    setSection(s);
-    if (!isPreview) window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  // Rendu d'une section par son id — fonction appelée au moment du render
-  const renderSection = (id: string) => {
-    switch (id) {
-      case 'hero':      return <SectionHero      config={config} setSection={handleSection} />;
-      case 'apropos':   return <SectionAPropos   config={config} setSection={handleSection} />;
-      case 'services':  return <SectionServices  config={config} setSection={handleSection} />;
-      case 'processus': return <SectionProcessus config={config} setSection={handleSection} />;
-      case 'avis':      return <SectionAvis      config={config} />;
-      case 'galerie':   return <SectionGalerie   config={config} />;
-      case 'devis':     return <SectionDevis     config={config} />;
-      case 'cta':       return <SectionCTA       config={config} setSection={handleSection} />;
-      default:          return null;
-    }
-  };
-
-  // Sections actives triées par ordre
-  const sectionsAccueil = [...config.sections]
-    .filter(s => s.actif)
-    .sort((a, b) => a.ordre - b.ordre);
-
-  return (
-    <div style={{ background: config.couleurFond, margin: 0, padding: 0 }}>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@300;400;500;600;700&display=swap');
-        * { box-sizing: border-box; }
-        .photo-zoom { overflow:hidden; }
-        .photo-zoom img { transition: transform .7s ease; width:100%; height:100%; object-fit:cover; }
-        .photo-zoom:hover img { transform: scale(1.07) rotate(.5deg); }
-      `}</style>
-      <Nav config={config} section={section} setSection={handleSection} />
-      <div style={{ paddingTop: 68 }}>
-        {section === 'accueil' && (
-          <>
-            {sectionsAccueil.map(s => (
-              <div key={s.id}>
-                {renderSection(s.id)}
+  const apropos = (
+    <section style={section}>
+      <div className="vpg-rev" style={{ ...dedans, ...deux }}>
+        <div style={{ minWidth: 0 }}>
+          <p style={surtitre}>{config.aproposSurtitre}</p>
+          <h2 style={{ ...titre, marginBottom: 22 }}>{config.aproposTitre1}<br /><span style={{ color: ca }}>{config.aproposTitre2}</span></h2>
+          <p style={{ ...para, marginBottom: 22, maxWidth: 460 }}>{config.aproposTexte}</p>
+          <button type="button" className="vpg-btn" onClick={() => aller('services')} style={bouton}><span aria-hidden="true">→</span>Explorer</button>
+          {config.stats.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, marginTop: 40, borderTop: `1px solid ${voile(txt, '1a')}`, paddingTop: 28 }}>
+              {config.stats.map((s, i) => (
+                <div key={i} style={{ flex: '1 1 90px', minWidth: 0 }}>
+                  <p style={{ fontFamily: ANTON, fontSize: taille(34, 0.035, 48), lineHeight: 1.1, marginBottom: 6 }}><Compteur valeur={s.valeur} /></p>
+                  <div style={{ width: 32, height: 3, background: ca, borderRadius: 2, marginBottom: 8 }} />
+                  <p style={{ fontFamily: INTER, fontSize: 13, color: doux }}>{s.label}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        {config.photoAPropos && (
+          <div style={{ position: 'relative' }}>
+            <div className="vpg-zoom" style={{ borderRadius: 20, overflow: 'hidden', height: isMobile ? 300 : 480, background: cfc }}>
+              <img src={config.photoAPropos} alt="" loading="lazy" onError={cacherSiCassee} />
+            </div>
+            {(config.badgeTitre.trim() || config.badgeTexte.trim()) && (
+              <div style={{ position: 'absolute', bottom: -20, left: isMobile ? 12 : -20, maxWidth: '80%', background: cfc, color: txtC, border: `2px solid ${ca}`, borderRadius: 16, padding: '14px 22px', boxShadow: '0 20px 60px rgba(0,0,0,0.4)' }}>
+                <p style={{ fontFamily: ANTON, fontSize: 30, color: ca, lineHeight: 1.1 }}>{config.badgeTitre}</p>
+                <p style={{ fontFamily: INTER, fontSize: 12, color: douxC }}>{config.badgeTexte}</p>
               </div>
-            ))}
-            <Footer config={config} setSection={handleSection} />
-          </>
-        )}
-        {section === 'a-propos' && (
-          <>
-            <SectionAPropos   config={config} setSection={handleSection} />
-            <SectionProcessus config={config} setSection={handleSection} />
-            <Footer config={config} setSection={handleSection} />
-          </>
-        )}
-        {section === 'services' && (
-          <>
-            <SectionServices config={config} setSection={handleSection} />
-            <SectionGalerie  config={config} />
-            <SectionCTA      config={config} setSection={handleSection} />
-            <Footer          config={config} setSection={handleSection} />
-          </>
-        )}
-        {section === 'contact' && (
-          <>
-            <SectionDevis config={config} />
-            <Footer config={config} setSection={handleSection} />
-          </>
-        )}
-        {section === 'devis' && (
-          <>
-            <SectionDevis config={config} />
-            <Footer config={config} setSection={handleSection} />
-          </>
+            )}
+          </div>
         )}
       </div>
+    </section>
+  );
+
+  const services = config.services.length > 0 && (
+    <section style={section}>
+      <div className="vpg-rev" style={{ ...dedans, ...deux, gap: 16, alignItems: 'stretch' }}>
+        <div style={{ background: ca, color: surAccent, borderRadius: 20, padding: isMobile ? '30px 24px' : 36, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', alignItems: 'flex-start', gap: 22, minHeight: 260 }}>
+          <p style={{ ...surtitre, color: 'inherit', marginBottom: 0, opacity: 0.75 }}>{config.servicesSurtitre}</p>
+          <h2 style={{ ...titre, color: 'inherit' }}>{config.servicesTitre}</h2>
+          <button type="button" className="vpg-btn" onClick={() => aller('devis')} style={{ ...bouton, background: 'transparent', color: 'inherit', border: '2px solid currentColor' }}>Commencer →</button>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: petit ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
+          {config.services.map((s, i) => (
+            <div key={i} className="vpg-service" style={{ position: 'relative', borderRadius: 16, overflow: 'hidden', minHeight: 200, background: '#1a2e1a', color: '#fff', display: 'flex', alignItems: 'flex-end' }}>
+              {s.photo && <img src={s.photo} alt="" loading="lazy" onError={cacherSiCassee} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
+              <div style={{ position: 'relative', width: '100%', padding: '56px 18px 18px', background: 'linear-gradient(to top, rgba(10,18,10,0.95) 0%, rgba(10,18,10,0.7) 55%, transparent 100%)' }}>
+                <h3 style={{ fontFamily: ANTON, fontWeight: 400, fontSize: 18, textTransform: 'uppercase', marginBottom: 4 }}>{s.icone} {s.nom}</h3>
+                <p style={{ fontFamily: INTER, fontSize: 12, color: 'rgba(255,255,255,0.8)', lineHeight: 1.5 }}>{s.description}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+
+  const processus = config.etapes.length > 0 && (
+    <section style={section}>
+      <div className="vpg-rev" style={{ ...dedans, ...deux, alignItems: 'start' }}>
+        {config.photoAPropos && (
+          <div className="vpg-zoom" style={{ borderRadius: 20, overflow: 'hidden', height: isMobile ? 260 : 520, background: cfc }}>
+            <img src={config.photoAPropos} alt="" loading="lazy" onError={cacherSiCassee} />
+          </div>
+        )}
+        <div style={{ minWidth: 0 }}>
+          <p style={surtitre}>{config.processusSurtitre}</p>
+          <h2 style={{ ...titre, marginBottom: 12 }}>{config.processusTitre}</h2>
+          <p style={{ ...para, marginBottom: 24 }}>{config.processusTexte}</p>
+          <button type="button" className="vpg-btn" onClick={() => aller('devis')} style={{ ...bouton, marginBottom: 32 }}><span aria-hidden="true">→</span>Commencer</button>
+          <div style={{ display: 'grid', gridTemplateColumns: petit ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))', gap: 14 }}>
+            {config.etapes.map((e, i) => (
+              <div key={i} className="vpg-etape" style={{ background: cfc, color: txtC, borderRadius: 14, padding: '22px 18px', border: `1px solid ${voile(ca, '26')}` }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 10 }}>
+                  <h3 style={{ fontFamily: ANTON, fontWeight: 400, fontSize: 17, textTransform: 'uppercase', lineHeight: 1.3, minWidth: 0 }}>{e.titre}</h3>
+                  <span style={{ fontFamily: ANTON, fontSize: 28, color: ca, lineHeight: 1 }}>{e.numero}</span>
+                </div>
+                <p style={{ fontFamily: INTER, fontSize: 13, color: douxC, lineHeight: 1.6 }}>{e.description}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+
+  const vraisAvis = config.avis.filter(a => a.texte.trim());
+  const avis = vraisAvis.length > 0 && (
+    <section style={{ ...section, paddingLeft: 0, paddingRight: 0 }}>
+      <div className="vpg-rev">
+        <div style={{ ...dedans, padding: isMobile ? '0 18px' : '0 40px', marginBottom: 36 }}>
+          <p style={surtitre}>{config.avisSurtitre}</p>
+          <h2 style={titre}>{config.avisTitre1}<br /><span style={{ color: ca }}>{config.avisTitre2}</span></h2>
+          {config.avisTexte && <p style={{ ...para, marginTop: 12, maxWidth: 560 }}>{config.avisTexte}</p>}
+        </div>
+        <div style={dedans}>
+          <Defilement nb={vraisAvis.length}>
+            {vraisAvis.map((a, i) => (
+              <div key={i} style={{ flex: '0 0 min(320px, 85%)', background: cfc, color: txtC, border: `1px solid ${voile(ca, '1f')}`, borderRadius: 20, padding: 26, scrollSnapAlign: 'start' }}>
+                <p aria-label={`${a.note} étoiles sur 5`} style={{ color: ca, fontSize: 14, letterSpacing: 3, marginBottom: 14 }}>{'★'.repeat(a.note)}</p>
+                <p style={{ fontFamily: INTER, fontSize: 14, lineHeight: 1.7, marginBottom: 20, fontStyle: 'italic' }}>« {a.texte} »</p>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  {a.photo && <img src={a.photo} alt="" loading="lazy" onError={cacherSiCassee} style={{ width: 44, height: 44, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />}
+                  <div style={{ minWidth: 0 }}>
+                    <p style={{ fontFamily: INTER, fontSize: 14, fontWeight: 700 }}>{a.auteur}</p>
+                    <p style={{ fontFamily: INTER, fontSize: 12, color: douxC }}>{a.ville}</p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </Defilement>
+        </div>
+      </div>
+    </section>
+  );
+
+  const photos = config.galerie.filter(u => u.trim());
+  const galerie = photos.length > 0 && (
+    <section style={section}>
+      <div className="vpg-rev" style={dedans}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 16, marginBottom: 36 }}>
+          <div>
+            <p style={surtitre}>{config.galerieSurtitre}</p>
+            <h2 style={titre}>{config.galerieTitre1}<br /><span style={{ color: ca }}>{config.galerieTitre2}</span></h2>
+          </div>
+          <p style={{ ...para, maxWidth: 340 }}>{config.galerieTexte}</p>
+        </div>
+        <div style={{ columnCount: isMobile ? 2 : 3, columnGap: petit ? 8 : 12 }}>
+          {photos.map((url, i) => (
+            <div key={i} className="vpg-zoom" style={{ borderRadius: petit ? 10 : 16, overflow: 'hidden', height: Math.round((petit ? 150 : isMobile ? 220 : 270) * (i % 3 === 1 ? 1.35 : i % 3 === 2 ? 0.85 : 1)), breakInside: 'avoid', marginBottom: petit ? 8 : 12, background: cfc }}>
+              <img src={url} alt={`Réalisation ${i + 1}`} loading="lazy" onError={cacherSiCassee} />
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+
+  const mots = config.titreDevis.trim().split(/\s+/);
+  const options = config.servicesDevis.map(s => s.trim()).filter(Boolean);
+  const devis = (
+    <section style={section}>
+      <div style={{ ...dedans, ...deux }}>
+        <div style={{ minWidth: 0 }}>
+          <p style={surtitre}>{config.devisSurtitre}</p>
+          <h2 style={{ ...titre, fontSize: taille(32, 0.045, 60), marginBottom: 22 }}>{mots.slice(0, -2).join(' ')} <span style={{ color: ca }}>{mots.slice(-2).join(' ')}</span></h2>
+          <p style={{ ...para, maxWidth: 420 }}>{config.sousTitreDevis}</p>
+          {vue !== 'accueil' && (
+            <div style={{ ...para, marginTop: 24 }}>
+              {config.telephone && <p><a href={`tel:${config.telephone.replace(/[^0-9+]/g, '')}`} style={{ color: 'inherit' }}>📞 {config.telephone}</a></p>}
+              {config.adresse && <p><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${config.adresse}, ${config.ville}`)}`} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>📍 {config.adresse}, {config.ville}</a></p>}
+            </div>
+          )}
+        </div>
+        <div style={{ background: cfc, borderRadius: 24, overflow: 'hidden', minWidth: 0 }}>
+          <AddonContactVitrine
+            isMobile={isMobile}
+            theme={{ primary: ca, primaryText: surAccent, bg: cfc, text: txtC, textDim: douxC, border: voile(txtC, '26'), fontTitre: ANTON, fontTexte: INTER }}
+            data={{
+              titre: config.formTitre,
+              champs: [
+                { id: 'nom', type: 'text', label: 'Nom complet', requis: true, largeurPleine: true },
+                { id: 'email', type: 'email', label: 'Courriel', requis: true },
+                { id: 'telephone', type: 'tel', label: 'Téléphone' },
+                ...(options.length ? [{ id: 'service', type: 'select' as const, label: 'Service souhaité', options, largeurPleine: true }] : []),
+                { id: 'message', type: 'textarea', label: 'Message', requis: true, largeurPleine: true, placeholder: 'Décrivez votre terrain et vos besoins' },
+              ],
+              boutonTexte: 'Envoyer ma demande →',
+              messageSuccesTitre: 'Demande envoyée !',
+              messageSuccesTexte: 'Nous vous contacterons très rapidement.',
+              endpoint: '/api/vitrines-contact',
+              vendeurId: vendeurId || 0,
+              templateId: 'vitrine-paysager',
+            }}
+          />
+        </div>
+      </div>
+    </section>
+  );
+
+  const dernier = vraisAvis[vraisAvis.length - 1];
+  const cta = (
+    <section style={{ position: 'relative', overflow: 'hidden', minHeight: isMobile ? 360 : 520, display: 'flex', alignItems: 'center', background: '#0b120b', color: '#fff' }}>
+      <div ref={refCTA} style={{ position: 'absolute', inset: '-170px 0 -70px', backgroundImage: fondImage(config.photoCTA), backgroundSize: 'cover', backgroundPosition: 'center', filter: 'brightness(0.35)' }} />
+      <div style={{ ...dedans, position: 'relative', width: '100%', padding: isMobile ? '56px 18px' : '80px 40px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 40 }}>
+        <div style={{ minWidth: 0 }}>
+          <h2 style={{ ...titre, color: '#fff', fontSize: taille(32, 0.05, 72), marginBottom: 26, maxWidth: 600 }}>{config.titreCTA}</h2>
+          <button type="button" className="vpg-btn" onClick={() => aller('devis')} style={bouton}><span aria-hidden="true">→</span>{config.boutonsDevis}</button>
+        </div>
+        {dernier && largeur >= 1000 && (
+          <div style={{ background: 'rgba(255,255,255,0.08)', backdropFilter: 'blur(16px)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 20, padding: '24px 28px', maxWidth: 300, flexShrink: 0 }}>
+            <p style={{ fontFamily: INTER, fontSize: 14, lineHeight: 1.7, fontStyle: 'italic', marginBottom: 14 }}>« {dernier.texte} »</p>
+            <p style={{ fontFamily: INTER, fontSize: 13, fontWeight: 700 }}>{dernier.auteur}</p>
+            <p style={{ fontFamily: INTER, fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>{dernier.ville}</p>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+
+  const blocs: Record<string, React.ReactNode> = { hero, apropos, services, processus, avis, galerie, devis, cta };
+  const horaires = config.horaires.filter(h => h.trim());
+
+  return (
+    <div ref={racine} className="vpg" style={{ position: 'relative', background: cf, color: txt, fontFamily: INTER, overflowX: 'clip', overflowWrap: 'break-word' }}>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@300;400;500;600;700&display=swap" />
+      {/* :where() = priorité nulle, pour ne pas écraser le style des add-ons */}
+      <style>{`
+        :where(.vpg) *, :where(.vpg) { box-sizing: border-box; margin: 0; padding: 0; }
+        :where(.vpg) img { display: block; max-width: 100%; }
+        .vpg [id^="vpg-"] { scroll-margin-top: 68px; }
+        .vpg-rev { opacity: 0; transform: translateY(40px); transition: opacity .8s ease, transform .8s ease; }
+        .vpg-rev.vpg-vu { opacity: 1; transform: none; }
+        @keyframes vpg-monte { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: none; } }
+        .vpg-monte { animation: vpg-monte .9s cubic-bezier(.22,1,.36,1) both; }
+        .vpg-m2 { animation-delay: .15s; } .vpg-m3 { animation-delay: .3s; }
+        @keyframes vpg-bande { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+        .vpg-bande { animation: vpg-bande 30s linear infinite; }
+        .vpg-btn { transition: filter .2s, transform .2s; } .vpg-btn:hover { filter: brightness(.9); transform: scale(1.03); }
+        .vpg-zoom img { width: 100%; height: 100%; object-fit: cover; transition: transform .7s ease; }
+        .vpg-zoom:hover img { transform: scale(1.07) rotate(.5deg); }
+        .vpg-service { transition: transform .4s, box-shadow .4s; } .vpg-service:hover { transform: translateY(-6px); box-shadow: 0 24px 60px rgba(0,0,0,.4); }
+        .vpg-service img { transition: transform .7s ease; } .vpg-service:hover img { transform: scale(1.08); }
+        .vpg-etape { transition: transform .3s; } .vpg-etape:hover { transform: translateY(-4px); }
+        .vpg-defile { scrollbar-width: none; } .vpg-defile::-webkit-scrollbar { display: none; }
+        .vpg-lien { transition: color .2s, border-color .2s; } .vpg-lien:hover { border-bottom-color: ${ca} !important; }
+        .vpg select option { background: #fff; color: #111; }
+        @media (prefers-reduced-motion: reduce) { .vpg-rev { opacity: 1; transform: none; transition: none; } .vpg-bande, .vpg-monte { animation: none; } }
+      `}</style>
+
+      {/* ── NAVBAR ── */}
+      <nav style={{ position: 'sticky', top: 0, zIndex: 100, background: voile(cf, 'f5'), borderBottom: `1px solid ${voile(ca, '30')}` }}>
+        <div style={{ ...dedans, padding: isMobile ? '0 12px' : '0 32px', height: 68, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <button type="button" aria-label="Accueil" onClick={() => aller('accueil')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: txt, minWidth: 0 }}>{logo(36)}</button>
+          {isMobile ? (
+            <button type="button" aria-label="Ouvrir le menu" aria-expanded={menuOuvert} onClick={() => setMenuOuvert(true)} style={{ background: 'none', border: 'none', fontSize: 24, cursor: 'pointer', color: txt, width: 44, height: 44, flexShrink: 0 }}>☰</button>
+          ) : (
+            <div style={{ display: 'flex', gap: 22, alignItems: 'center' }}>
+              {liens.map(l => (
+                <button key={l.nom} type="button" className="vpg-lien" onClick={l.clic} style={{ background: 'none', border: 'none', borderBottom: `2px solid ${l.ici ? ca : 'transparent'}`, padding: '4px 0', cursor: 'pointer', fontFamily: INTER, fontSize: 14, fontWeight: 500, color: l.ici ? txt : doux, whiteSpace: 'nowrap' }}>{l.nom}</button>
+              ))}
+              <button type="button" className="vpg-btn" onClick={() => aller('devis')} style={{ ...bouton, padding: '10px 20px', fontSize: 13, whiteSpace: 'nowrap' }}>{config.devisSurtitre || 'Soumission'} →</button>
+            </div>
+          )}
+        </div>
+      </nav>
+
+      {isMobile && menuOuvert && (
+        <>
+          <div onClick={() => setMenuOuvert(false)} style={{ position: isPreview ? 'absolute' : 'fixed', inset: 0, background: 'rgba(0,0,0,.5)', zIndex: 200 }} />
+          <div role="dialog" aria-modal="true" aria-label="Menu" style={{ position: isPreview ? 'absolute' : 'fixed', top: 0, right: 0, bottom: isPreview ? undefined : 0, minHeight: isPreview ? 520 : undefined, width: 'min(290px, 85%)', background: cfc, color: txtC, padding: '72px 24px 32px', display: 'flex', flexDirection: 'column', zIndex: 201, overflowY: 'auto' }}>
+            <button type="button" aria-label="Fermer le menu" onClick={() => setMenuOuvert(false)} style={{ position: 'absolute', top: 12, right: 12, width: 44, height: 44, background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: 'inherit' }}>✕</button>
+            {liens.map(l => (
+              <button key={l.nom} type="button" onClick={l.clic} style={{ background: 'none', border: 'none', borderBottom: `1px solid ${voile(txtC, '1a')}`, textAlign: 'left', padding: '14px 0', fontFamily: ANTON, fontSize: 19, textTransform: 'uppercase', color: l.ici ? ca : 'inherit', cursor: 'pointer' }}>{l.nom}</button>
+            ))}
+            <button type="button" onClick={() => aller('devis')} style={{ ...bouton, justifyContent: 'center', marginTop: 20 }}>{config.devisSurtitre || 'Soumission'} →</button>
+          </div>
+        </>
+      )}
+
+      {/* ── CONTENU ── */}
+      {vue === 'accueil' && config.sections.filter(s => s.actif).map(s => <div key={s.id}>{blocs[s.id]}</div>)}
+      {vue === 'a-propos' && <>{apropos}{processus}</>}
+      {vue === 'services' && <>{services}{galerie}{cta}</>}
+      {(vue === 'contact' || vue === 'devis') && devis}
+
+      {vue === 'accueil' && (
+        <AddonsReservationVitrine siteId={siteId} reservationActive={reservationActive} abonnementActif={abonnementActif}
+          idReservation="vpg-reserver" idAbonnement="vpg-abonnements" theme={themeAddon} />
+      )}
+
+      {pubActive && !!vendeurId && (
+        <AddonPubSponsor theme={themeAddon}
+          data={{ siteId: vendeurId, gestionnaireId: vendeurId, pubActive, categorieSite: 'general', titreLabel: 'Nos partenaires' }} />
+      )}
+
+      {/* ── FOOTER ── */}
+      <footer style={{ background: cfc, color: txtC, padding: isMobile ? '44px 18px 24px' : '60px 40px 24px', borderTop: `1px solid ${voile(ca, '1a')}` }}>
+        <div style={dedans}>
+          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${largeur >= 900 ? 4 : largeur >= 560 ? 2 : 1}, minmax(0, 1fr))`, gap: 32, marginBottom: 36 }}>
+            <div>
+              {logo(44)}
+              <p style={{ fontSize: 13, color: douxC, lineHeight: 1.7, marginTop: 14 }}>{config.footerTexte}</p>
+            </div>
+            <div>
+              <h4 style={{ fontFamily: ANTON, fontWeight: 400, fontSize: 16, color: ca, marginBottom: 14 }}>MENU</h4>
+              {liens.map(l => <button key={l.nom} type="button" onClick={l.clic} style={{ display: 'block', background: 'none', border: 'none', padding: '6px 0', fontFamily: INTER, fontSize: 14, color: douxC, cursor: 'pointer' }}>{l.nom}</button>)}
+            </div>
+            <div style={{ fontSize: 13, color: douxC, lineHeight: 2, overflowWrap: 'anywhere' }}>
+              <h4 style={{ fontFamily: ANTON, fontWeight: 400, fontSize: 16, color: ca, marginBottom: 14 }}>CONTACT</h4>
+              {config.adresse && <p>{config.adresse}</p>}
+              {config.ville && <p>{config.ville}</p>}
+              {config.email && <p><a href={`mailto:${config.email}`} style={{ color: ca, textDecoration: 'none' }}>{config.email}</a></p>}
+              {config.telephone && <p><a href={`tel:${config.telephone.replace(/[^0-9+]/g, '')}`} style={{ color: 'inherit', textDecoration: 'none' }}>{config.telephone}</a></p>}
+            </div>
+            {horaires.length > 0 && (
+              <div style={{ fontSize: 13, color: douxC, lineHeight: 2 }}>
+                <h4 style={{ fontFamily: ANTON, fontWeight: 400, fontSize: 16, color: ca, marginBottom: 14 }}>HEURES</h4>
+                {horaires.map((h, i) => <p key={i}>{h}</p>)}
+              </div>
+            )}
+          </div>
+
+          {!!vendeurId && (
+            <BoutiqueInfolettre gestionnaireId={vendeurId} couleur={ca}
+              theme={{ titre: txtC, doux: douxC, bord: voile(txtC, '1a'), champFond: '#ffffff', champBord: voile(ca, '88'), champTexte: '#111111', boutonTexte: surAccent }} />
+          )}
+
+          <div style={{ borderTop: `1px solid ${voile(txtC, '14')}`, paddingTop: 20, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+            <p style={{ fontSize: 12, color: douxC }}>© {new Date().getFullYear()} {config.nomEntreprise}</p>
+            {!cacherBadge && <p style={{ fontSize: 11, color: douxC }}>Propulsé par <strong>e-Vend Studio</strong></p>}
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
