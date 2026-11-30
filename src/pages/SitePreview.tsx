@@ -95,7 +95,7 @@ import TemplateBistro, { lireConfigBistro } from '../templates/TemplateBistro';
 import TemplatePiano, { lireConfigPiano } from '../templates/TemplatePiano';
 import TemplateLangues, { lireConfigLangues } from '../templates/TemplateLangues';
 import TemplateFormationWeb           from '../templates/TemplateFormationWeb';
-import TemplateEcoleCuisine           from '../templates/TemplateEcoleCuisine';
+import TemplateEcoleCuisine, { lireConfigCuisine } from '../templates/TemplateEcoleCuisine';
 import TemplateStudioYoga, { lireConfigYoga } from '../templates/TemplateStudioYoga';
 import TemplateEquitation             from '../templates/TemplateEquitation';
 import TemplateEcolePeinture, { lireConfigPeinture } from '../templates/TemplateEcolePeinture';
@@ -2053,7 +2053,7 @@ const DEMO_CONFIG_GENERIQUE = {
 
 // Templates de la catégorie « Sites Vitrine » (même liste que le menu VITRINE du tableau de bord)
 // Ces vitrines affichent les politiques directement dans leur pied de page
-const VITRINES_POLITIQUES_INTEGREES = new Set(['salon-coiffure', 'vitrine-resto']);
+const VITRINES_POLITIQUES_INTEGREES = new Set(['salon-coiffure', 'vitrine-resto', 'cours-cuisine']);
 
 const IDS_SITES_VITRINE = new Set(
   templatesDeCategorie(CATEGORIES.find(c => c.id === 'vitrines')!, TEMPLATES).map(t => t.id)
@@ -2149,7 +2149,7 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
     if (templateId === 'cours-piano')              return <TemplatePiano config={lireConfigPiano(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'cours-langues')            return <TemplateLangues config={lireConfigLangues(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} demo={isDemo} {...rdvVitrine} />;
     if (templateId === 'cours-web')                return <TemplateFormationWeb config={config} />;
-    if (templateId === 'cours-cuisine')            return <TemplateEcoleCuisine config={config} />;
+    if (templateId === 'cours-cuisine')            return <TemplateEcoleCuisine config={lireConfigCuisine(config)} vendeurId={Number(vendeurId || 0)} siteId={siteId} reservationActive={!isDemo && !!options?.reservation_ecole} abonnementActive={!isDemo && !!options?.abonnement_ecole} pubActive={!isDemo && !!options?.pub_sponsor} />;
     if (templateId === 'cours-yoga')               return <TemplateStudioYoga config={lireConfigYoga(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} demo={isDemo} {...rdvVitrine} />;
     if (templateId === 'cours-equitation')         return <TemplateEquitation config={config} />;
     if (templateId === 'cours-peinture')           return <TemplateEcolePeinture config={lireConfigPeinture(config)} vendeurId={Number(vendeurId || 0)} siteId={siteId} reservationActive={!isDemo && !!options?.reservation_ecole} abonnementActive={!isDemo && !!options?.abonnement_ecole} pubActive={!isDemo && !!options?.pub_sponsor} />;
