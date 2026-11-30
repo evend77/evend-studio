@@ -26,7 +26,7 @@ import ConfigTemplatePiano              from '../studio/ConfigTemplatePiano';
 import ConfigTemplateLangues            from '../studio/ConfigTemplateLangues';
 import ConfigTemplateFormationWeb       from '../studio/ConfigTemplateFormationWeb';
 import ConfigTemplateEcoleCuisine       from '../studio/ConfigTemplateEcoleCuisine';
-import ConfigTemplateStudioYoga         from '../studio/ConfigTemplateStudioYoga';
+import ConfigTemplateStudioYoga         from './ConfigTemplateStudioYoga';
 import ConfigTemplateEquitation         from '../studio/ConfigTemplateEquitation';
 import ConfigTemplateEcolePeinture      from '../studio/ConfigTemplateEcolePeinture';
 import ConfigTemplateEcoleDanse         from '../studio/ConfigTemplateEcoleDanse';

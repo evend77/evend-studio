@@ -95,7 +95,7 @@ import TemplatePiano                  from '../templates/TemplatePiano';
 import TemplateLangues                from '../templates/TemplateLangues';
 import TemplateFormationWeb           from '../templates/TemplateFormationWeb';
 import TemplateEcoleCuisine           from '../templates/TemplateEcoleCuisine';
-import TemplateStudioYoga             from '../templates/TemplateStudioYoga';
+import TemplateStudioYoga, { lireConfigYoga } from '../templates/TemplateStudioYoga';
 import TemplateEquitation             from '../templates/TemplateEquitation';
 import TemplateEcolePeinture          from '../templates/TemplateEcolePeinture';
 import TemplateEcoleDanse             from '../templates/TemplateEcoleDanse';
@@ -2149,7 +2149,7 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
     if (templateId === 'cours-langues')            return <TemplateLangues config={config} />;
     if (templateId === 'cours-web')                return <TemplateFormationWeb config={config} />;
     if (templateId === 'cours-cuisine')            return <TemplateEcoleCuisine config={config} />;
-    if (templateId === 'cours-yoga')               return <TemplateStudioYoga config={config} />;
+    if (templateId === 'cours-yoga')               return <TemplateStudioYoga config={lireConfigYoga(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} demo={isDemo} {...rdvVitrine} />;
     if (templateId === 'cours-equitation')         return <TemplateEquitation config={config} />;
     if (templateId === 'cours-peinture')           return <TemplateEcolePeinture config={config} siteId={siteId} reservationActive={!!options.reservation_ecole} abonnementActive={!!options.abonnement_ecole} />;
     if (templateId === 'cours-danse')              return <TemplateEcoleDanse config={config} siteId={siteId} reservationActive={!!options.reservation_ecole} abonnementActive={!!options.abonnement_ecole} pubActive={!!options.pub_sponsor} />;
