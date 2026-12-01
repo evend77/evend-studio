@@ -12,6 +12,7 @@ const ONGLETS = [
   { id: 'identite', nom: '🏠 Identité' },
   { id: 'salles', nom: '🗺️ Salles' },
   { id: 'representations', nom: '🎭 Représentations' },
+  { id: 'paiement', nom: '💳 Paiement' },
   { id: 'apparence', nom: '🎨 Style' },
   { id: 'sections', nom: '📐 Sections' },
   { id: 'textes', nom: '🔤 Textes' },
@@ -47,7 +48,7 @@ const TEXTES: [string, [keyof ConfigSpectacle, string][]][] = [
   ['Menu et accueil', [['menuEvenement', 'Menu : événement'], ['menuPlan', 'Menu : plan'], ['menuBillets', 'Menu : billets'], ['menuBouton', 'Bouton du menu'], ['heroSurtitre', 'Petit texte de l’accueil'], ['heroBouton', 'Bouton de l’accueil']]],
   ['Programmation et compte à rebours', [['programmeSurtitre', 'Petit titre'], ['programmeTitre', 'Titre'], ['compteurTitre', 'Titre du compte à rebours'], ['compteurJours', 'Jours'], ['compteurHeures', 'Heures'], ['compteurMinutes', 'Minutes'], ['compteurSecondes', 'Secondes']]],
   ['À propos', [['aproposSurtitre', 'Petit titre'], ['labelDate', 'Date'], ['labelLieu', 'Lieu'], ['labelDuree', 'Durée']]],
-  ['Plan et réservation', [['planSurtitre', 'Petit titre'], ['planTitre', 'Titre'], ['planAide', 'Consigne'], ['legendeSelection', 'Légende : sélectionné'], ['legendeReserve', 'Légende : réservé'], ['panneauTitre', 'Titre du panneau'], ['panneauAide', 'Aide du panneau'], ['boutonContinuer', 'Bouton continuer'], ['boutonEffacer', 'Bouton effacer'], ['mentionPaiement', 'Mention du paiement'], ['succesTitre', 'Titre après réservation'], ['messageConfirmation', 'Message de confirmation'], ['messageAucune', 'Aucune représentation à venir'], ['messageBientot', 'Réservations pas encore ouvertes']]],
+  ['Plan et réservation', [['planSurtitre', 'Petit titre'], ['planTitre', 'Titre'], ['planAide', 'Consigne'], ['legendeSelection', 'Légende : sélectionné'], ['legendeReserve', 'Légende : réservé'], ['panneauTitre', 'Titre du panneau'], ['panneauAide', 'Aide du panneau'], ['boutonContinuer', 'Bouton continuer'], ['boutonEffacer', 'Bouton effacer'], ['mentionPaiement', 'Mention : paiement sur place'], ['mentionPaiementLigne', 'Mention : paiement en ligne'], ['succesTitre', 'Titre après réservation'], ['messageConfirmation', 'Message de confirmation'], ['messageAucune', 'Aucune représentation à venir'], ['messageBientot', 'Réservations pas encore ouvertes']]],
   ['Mes billets', [['billetsSurtitre', 'Petit titre'], ['billetsTitre', 'Titre'], ['billetsAide', 'Explication']]],
   ['Contact et add-ons', [['contactSurtitre', 'Petit titre (et menu)'], ['contactTitre', 'Titre'], ['formulaireTitre', 'Titre du formulaire'], ['formulaireBouton', 'Bouton du formulaire'], ['formulaireSuccesTitre', 'Message envoyé : titre'], ['formulaireSuccesTexte', 'Message envoyé : texte'], ['abonnementsSurtitre', 'Abonnements : petit titre'], ['abonnementsTitre', 'Abonnements : titre'], ['abonnementsAccent', 'Abonnements : mot en couleur'], ['partenairesTitre', 'Partenaires : titre']]],
 ];
@@ -153,7 +154,7 @@ function Representations({ config, maj, outils }: { config: ConfigSpectacle; maj
               <ChampPhoto label="Photo" valeur={r.photoEvenement} outils={outils} onChange={v => changer(i, { photoEvenement: v })} />
               <Champ label="Lieu affiché" valeur={r.lieu} max={120} onChange={v => changer(i, { lieu: v })} aide="Vide = nom de la salle" />
               <Champ label="Durée" valeur={r.duree} max={80} onChange={v => changer(i, { duree: v })} />
-              <Titre>Prix par zone (paiement sur place)</Titre>
+              <Titre>Prix par zone</Titre>
               {zonesDe(salle).map(z => (
                 <Etiquette key={z.zone} nom={`${z.zone} ($)`}>
                   <input style={styleChamp} inputMode="decimal" maxLength={10} placeholder="ex. : 45 — 0 = gratuit — vide = non affiché" value={r.prix[z.zone] || ''}
@@ -237,6 +238,29 @@ function panneau(onglet: string, config: ConfigSpectacle, maj: Maj, outils: Outi
   }
 
   if (onglet === 'representations') return <Representations config={config} maj={maj} outils={outils} />;
+
+  if (onglet === 'paiement') return (
+    <>
+      <Titre>Comment le client paie-t-il ?</Titre>
+      {([
+        ['sur_place', 'Réservation seulement', 'Le client réserve en ligne et paie sur place.'],
+        ['en_ligne', 'Paiement en ligne obligatoire', 'Les sièges sont confirmés seulement après le paiement.'],
+        ['choix', 'Au choix du client', 'Payer en ligne ou sur place.'],
+      ] as const).map(([valeur, nom, aide]) => (
+        <label key={valeur} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginBottom: 10, padding: 10, borderRadius: 10, cursor: 'pointer', border: `1.5px solid ${config.modePaiement === valeur ? '#111' : '#ddd'}` }}>
+          <input type="radio" name="modePaiement" checked={config.modePaiement === valeur} onChange={() => maj('modePaiement', valeur)} style={{ marginTop: 3 }} />
+          <span style={{ fontSize: 13 }}><strong>{nom}</strong><br /><span style={{ color: '#666', fontSize: 12 }}>{aide}</span></span>
+        </label>
+      ))}
+      {config.modePaiement !== 'sur_place' && (
+        <>
+          <Avis>Pour que le paiement en ligne fonctionne : 1) activez l’add-on « Vitrine Réservation » dans « Mon plan &amp; add-ons » ; 2) dans « Vitrine Réservation », activez les réservations et « Activer le paiement en ligne » ; 3) dans CONFIGURATION → « Config paiement », connectez Stripe et/ou PayPal.</Avis>
+          {config.modePaiement === 'en_ligne' && <Avis>⚠️ Si une de ces étapes manque, les réservations sont fermées sur le site (rien n’est donné gratuitement).</Avis>}
+          <p style={{ fontSize: 12, color: '#666', lineHeight: 1.5 }}>Chaque zone doit avoir un prix. Les taxes de votre configuration s’ajoutent au paiement. Les sièges sont retenus environ 30 minutes. Les remboursements se font dans votre compte Stripe ou PayPal.</p>
+        </>
+      )}
+    </>
+  );
 
   if (onglet === 'apparence') return (
     <>

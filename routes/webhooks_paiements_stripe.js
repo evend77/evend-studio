@@ -67,6 +67,8 @@ router.post('/', express.raw({ type: 'application/json' }), async (req, res) => 
 async function handleCheckoutCompleted(session, stripe, stripeAccountId) {
   const type = session.metadata?.type;
 
+  if (type === 'spectacle') await require('./sieges').confirmerSessionStripe(session);
+
   if (type === 'reservation') {
     const reservationId = session.metadata?.reservation_id;
     if (!reservationId) return console.log('   ⚠️  metadata.reservation_id manquant — skip');

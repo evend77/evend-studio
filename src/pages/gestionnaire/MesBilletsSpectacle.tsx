@@ -17,8 +17,12 @@ const C = {
 const bouton: React.CSSProperties = { padding: '8px 12px', borderRadius: 8, border: `1px solid ${C.bord}`, background: C.champ, color: C.texte, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' };
 const champ: React.CSSProperties = { padding: '10px 12px', borderRadius: 8, border: `1px solid ${C.bord}`, background: '#16161c', color: C.texte, fontSize: 14, minWidth: 0, boxSizing: 'border-box', fontFamily: 'inherit' };
 
-interface Ligne extends Billet { id: number; representation_id: string; courriel: string; telephone: string; notes: string; }
-interface Donnees { site_id: number | null; lien_site: string; courriel_actif: boolean; billets: Ligne[]; }
+interface Ligne extends Billet { id: number; representation_id: string; courriel: string; telephone: string; notes: string; lien: string; }
+interface Donnees {
+  site_id: number | null; courriel_actif: boolean; billets: Ligne[];
+  paiement: { mode: 'sur_place' | 'en_ligne' | 'choix'; addon: boolean; stripe: boolean; paypal: boolean } | null;
+}
+const aRembourser = (b: Ligne) => b.statut === 'annulee' && b.paye;
 
 export default function MesBilletsSpectacle({ gestionnaireId }: { gestionnaireId: number }) {
   const [donnees, setDonnees] = useState<Donnees | null>(null);
@@ -84,10 +88,14 @@ export default function MesBilletsSpectacle({ gestionnaireId }: { gestionnaireId
   const deLaRep = donnees.billets.filter(b => b.representation_id === rep?.id);
   const actives = deLaRep.filter(b => b.statut !== 'annulee');
   const vendus = actives.reduce((t, b) => t + b.sieges.length, 0);
-  const encaisse = actives.filter(b => b.paye).reduce((t, b) => t + (b.total || 0), 0);
-  const aRecevoir = actives.filter(b => !b.paye).reduce((t, b) => t + (b.total || 0), 0);
+  const encaisse = actives.filter(b => b.paye).reduce((t, b) => t + (b.montant_en_ligne ?? b.total ?? 0), 0);
+  const aRecevoir = actives.filter(b => !b.paye && !b.attente && !b.rembourse).reduce((t, b) => t + (b.total || 0), 0);
+  const remboursements = donnees.billets.filter(aRembourser).length;
+  const pay = donnees.paiement;
+  const alertePaiement = !pay || pay.mode === 'sur_place' || (pay.addon && (pay.stripe || pay.paypal)) ? ''
+    : `⚠️ Le paiement en ligne n’est pas prêt (${!pay.addon ? 'add-on « Vitrine Réservation » et son paiement en ligne à activer' : 'Stripe ou PayPal à connecter dans « Config paiement »'}).${pay.mode === 'en_ligne' ? ' Les réservations sont fermées sur le site.' : ' Seul le paiement sur place est offert.'}`;
   const q = recherche.trim().toLowerCase();
-  const affichees = (voirAnnulees ? deLaRep : actives)
+  const affichees = (voirAnnulees ? deLaRep : deLaRep.filter(b => b.statut !== 'annulee' || b.paye))
     .filter(b => !q || [b.nom, b.courriel, b.telephone, b.numero, b.sieges.map(s => `${s.rangee}${s.numero}`).join(' ')].join(' ').toLowerCase().includes(q));
 
   const stat = (nom: string, valeur: string) => (
@@ -104,6 +112,8 @@ export default function MesBilletsSpectacle({ gestionnaireId }: { gestionnaireId
         <p style={{ fontSize: 13, color: C.doux, margin: '0 0 18px', lineHeight: 1.5 }}>
           {donnees.courriel_actif ? '✉️ Les billets sont envoyés par votre serveur de courriels (SMTP).' : 'ℹ️ Aucun SMTP configuré : le client imprime son billet à l’écran, aucun courriel n’est envoyé.'}
         </p>
+        {alertePaiement && <p style={{ fontSize: 13, color: C.ambre, lineHeight: 1.5 }}>{alertePaiement}</p>}
+        {remboursements > 0 && <p style={{ fontSize: 13, color: C.rouge, fontWeight: 700 }}>💸 {remboursements} paiement(s) à rembourser (réservations annulées).</p>}
         {message && <p role="status" style={{ color: message.ok ? C.vert : C.rouge, fontSize: 13 }}>{message.texte}</p>}
 
         {!rep ? (
@@ -131,7 +141,7 @@ export default function MesBilletsSpectacle({ gestionnaireId }: { gestionnaireId
             {affichees.map(b => {
               const annulee = b.statut === 'annulee';
               return (
-                <div key={b.id} style={{ background: C.carte, border: `1px solid ${C.bord}`, borderRadius: 12, padding: 14, marginBottom: 10, opacity: annulee ? 0.55 : 1 }}>
+                <div key={b.id} style={{ background: C.carte, border: `1px solid ${aRembourser(b) ? C.rouge : C.bord}`, borderRadius: 12, padding: 14, marginBottom: 10, opacity: annulee && !b.paye ? 0.55 : 1 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                     <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
                       <strong>{b.nom}</strong> <span style={{ color: C.doux, fontSize: 12, fontFamily: 'monospace' }}>#{b.numero}</span>
@@ -140,13 +150,27 @@ export default function MesBilletsSpectacle({ gestionnaireId }: { gestionnaireId
                     </div>
                     <div style={{ textAlign: 'right', fontSize: 13 }}>
                       {b.total !== null && <strong>{argent(b.total)}</strong>}
-                      <div style={{ color: annulee ? C.rouge : b.paye ? C.vert : C.ambre, fontWeight: 700 }}>{annulee ? 'Annulée' : b.paye ? 'Payé' : b.total === 0 ? 'Gratuit' : 'À payer sur place'}</div>
+                      <div style={{ color: annulee ? C.rouge : b.paye ? C.vert : C.ambre, fontWeight: 700 }}>
+                        {aRembourser(b) ? 'Annulée · à rembourser' : annulee ? (b.rembourse ? 'Annulée · remboursée' : 'Annulée') : b.rembourse ? 'Remboursé' : b.attente ? '⏳ Paiement en cours'
+                          : b.paye ? (b.moyen_paye ? `Payé · ${b.moyen_paye === 'paypal' ? 'PayPal' : 'Stripe'}` : 'Payé') : b.total === 0 ? 'Gratuit' : 'À payer sur place'}
+                      </div>
+                      {b.moyen_paye && b.montant_en_ligne != null && <div style={{ color: C.doux, fontSize: 12 }}>{argent(b.montant_en_ligne)} avec taxes</div>}
                     </div>
                   </div>
+                  {aRembourser(b) && (
+                    <div style={{ marginTop: 10, fontSize: 12, color: C.doux, lineHeight: 1.5 }}>
+                      Remboursez le client dans votre compte {b.moyen_paye === 'paypal' ? 'PayPal' : b.moyen_paye === 'stripe' ? 'Stripe' : 'de paiement'}, puis :
+                      <button type="button" style={{ ...bouton, marginLeft: 8 }}
+                        onClick={() => confirmer(`r-${b.id}`, () => agir(`${b.id}/paiement`, 'PUT', { rembourse: true }, 'Marqué remboursé.'))}>
+                        {aConfirmer === `r-${b.id}` ? 'Confirmer' : 'Marquer remboursé'}
+                      </button>
+                    </div>
+                  )}
                   {!annulee && (
                     <>
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '10px 0' }}>
                         {b.sieges.map(s => {
+                          if (b.attente) return <span key={`${s.rangee}${s.numero}`} style={{ ...bouton, cursor: 'default' }}>{s.rangee}{s.numero}</span>;
                           const cle = `s-${b.id}-${s.rangee}${s.numero}`;
                           return (
                             <button type="button" key={cle} title="Libérer ce siège" style={{ ...bouton, borderColor: aConfirmer === cle ? C.rouge : C.bord, color: aConfirmer === cle ? C.rouge : C.texte }}
@@ -157,9 +181,9 @@ export default function MesBilletsSpectacle({ gestionnaireId }: { gestionnaireId
                         })}
                       </div>
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                        <button type="button" style={bouton} onClick={() => setBillet(b)}>🖨️ Billet</button>
-                        <button type="button" style={bouton} onClick={() => agir(`${b.id}/paiement`, 'PUT', { paye: !b.paye }, b.paye ? 'Marqué non payé.' : 'Marqué payé.')}>{b.paye ? 'Marquer non payé' : '💵 Marquer payé'}</button>
-                        {donnees.courriel_actif && <button type="button" style={bouton} onClick={() => agir(`${b.id}/envoyer`, 'POST', null, `Billet envoyé à ${b.courriel}.`)}>✉️ Renvoyer</button>}
+                        {!b.attente && <button type="button" style={bouton} onClick={() => setBillet(b)}>🖨️ Billet</button>}
+                        {!b.attente && !b.moyen_paye && <button type="button" style={bouton} onClick={() => agir(`${b.id}/paiement`, 'PUT', { paye: !b.paye }, b.paye ? 'Marqué non payé.' : 'Marqué payé.')}>{b.paye ? 'Marquer non payé' : '💵 Marquer payé'}</button>}
+                        {!b.attente && donnees.courriel_actif && <button type="button" style={bouton} onClick={() => agir(`${b.id}/envoyer`, 'POST', null, `Billet envoyé à ${b.courriel}.`)}>✉️ Renvoyer</button>}
                         <button type="button" style={{ ...bouton, marginLeft: 'auto', color: C.rouge }}
                           onClick={() => confirmer(`a-${b.id}`, () => agir(`${b.id}/annuler`, 'PUT', null, 'Réservation annulée, sièges libérés.'))}>
                           {aConfirmer === `a-${b.id}` ? 'Confirmer l’annulation' : 'Annuler'}
@@ -177,7 +201,7 @@ export default function MesBilletsSpectacle({ gestionnaireId }: { gestionnaireId
         <BilletSpectacle
           billet={billet} nomSalle={config.nomEntreprise} logoUrl={config.logoUrl}
           adresse={[config.adresse, config.ville, config.telephone].filter(Boolean).join(' · ')}
-          lien={donnees.lien_site ? `${donnees.lien_site}/?billet=${billet.jeton}` : ''} onFermer={() => setBillet(null)}
+          lien={billet.lien} onFermer={() => setBillet(null)}
         />
       )}
     </div>

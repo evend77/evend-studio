@@ -23,6 +23,7 @@ const bouton: React.CSSProperties = { padding: '11px 16px', borderRadius: 8, bor
 export default function BilletSpectacle({ billet, nomSalle, adresse, logoUrl, lien, message, onFermer, children }: Props) {
   const [copie, setCopie] = useState<'' | 'ok' | 'echec'>('');
   const annule = billet.statut === 'annulee';
+  const attente = !annule && !!billet.attente;
 
   const copier = async () => {
     try { await navigator.clipboard.writeText(lien); setCopie('ok'); }
@@ -55,13 +56,16 @@ export default function BilletSpectacle({ billet, nomSalle, adresse, logoUrl, li
             <div style={{ fontSize: 22, fontWeight: 800, marginTop: 8, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{billet.titre}</div>
           </div>
           {annule && <p style={{ textAlign: 'center', color: '#dc2626', fontWeight: 800, fontSize: 18, margin: '8px 0' }}>RÉSERVATION ANNULÉE</p>}
+          {annule && billet.paye && <p style={{ textAlign: 'center', color: '#dc2626', fontSize: 13, margin: '0 0 8px' }}>Un paiement a été reçu : contactez-nous pour le remboursement.</p>}
+          {attente && <p style={{ textAlign: 'center', color: '#b45309', fontWeight: 800, fontSize: 16, margin: '8px 0' }}>PAIEMENT NON COMPLÉTÉ — ce n’est pas encore un billet</p>}
           {ligne('Date', dateLongue(billet.date).replace(/^./, c => c.toUpperCase()))}
           {billet.heure && ligne('Heure', heureCourte(billet.heure))}
           {billet.salle && ligne('Salle', billet.salle)}
           {ligne('Nom', billet.nom)}
           {!annule && ligne(billet.sieges.length > 1 ? 'Sièges' : 'Siège', billet.sieges.map(s => `${s.rangee}${s.numero}${s.zone ? ` (${s.zone})` : ''}`).join(', '))}
           {billet.total !== null && ligne('Total', argent(billet.total))}
-          {!annule && billet.total !== 0 && ligne('Paiement', billet.paye ? '✅ Payé' : 'À payer sur place')}
+          {billet.montant_en_ligne != null && (billet.paye || attente) && billet.montant_en_ligne !== billet.total && ligne(billet.paye ? 'Montant payé (taxes incluses)' : 'À payer (taxes incluses)', argent(billet.montant_en_ligne))}
+          {!annule && billet.total !== 0 && ligne('Paiement', billet.rembourse ? 'Remboursé' : billet.paye ? '✅ Payé' : attente ? '⏳ En attente' : 'À payer sur place')}
           <div style={{ textAlign: 'center', marginTop: 14 }}>
             <div style={{ fontSize: 11, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.12em' }}>Numéro de réservation</div>
             <div style={{ fontSize: 26, fontWeight: 800, fontFamily: 'monospace' }}>{billet.numero}</div>
@@ -70,7 +74,7 @@ export default function BilletSpectacle({ billet, nomSalle, adresse, logoUrl, li
         </div>
 
         <div className="spk-pas-imprime" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
-          <button type="button" style={bouton} onClick={() => window.print()}>🖨️ Imprimer / PDF</button>
+          {!attente && <button type="button" style={bouton} onClick={() => window.print()}>🖨️ Imprimer / PDF</button>}
           {lien && <button type="button" style={bouton} onClick={copier}>{copie === 'ok' ? '✓ Lien copié' : '🔗 Copier le lien'}</button>}
           {children}
           <button type="button" style={bouton} onClick={onFermer}>Fermer</button>

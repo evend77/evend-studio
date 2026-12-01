@@ -15,7 +15,7 @@ import BilletSpectacle from './BilletSpectacle';
 import {
   argent, cleSiege, completerSpectacle, dateLongue, genererNumeros, heureCourte, lireConfigSpectacle, lirePrix, momentDe, zonesDe,
 } from './spectacleCommun';
-import type { Billet, ConfigSpectacle, Representation, Salle } from './spectacleCommun';
+import type { Billet, ConfigSpectacle, Moyens, Representation, Salle } from './spectacleCommun';
 
 export { CONFIG_SPECTACLE_DEFAUT, completerSpectacle, lireConfigSpectacle } from './spectacleCommun';
 export type { ConfigSpectacle, ConfigRangee, Salle, Representation } from './spectacleCommun';
@@ -66,6 +66,14 @@ function ecrireMemoire(siteId: number | string, liste: string[]) {
     else localStorage.removeItem(cleMemoire(siteId));
   } catch { /* stockage indisponible */ }
 }
+
+type Moyen = 'sur_place' | 'stripe' | 'paypal';
+const NOMS_MOYENS: Record<Moyen, string> = { stripe: '💳 Carte (paiement en ligne)', paypal: '🅿️ PayPal', sur_place: '🏛️ Payer sur place' };
+const moyensPour = (m: Moyens, total: number | null): Moyen[] => {
+  if (total === 0) return m.sur_place || m.stripe || m.paypal ? ['sur_place'] : [];
+  const l: Moyen[] = total === null ? [] : (['stripe', 'paypal'] as const).filter(x => m[x]);
+  return m.sur_place ? [...l, 'sur_place'] : l;
+};
 
 const adresseBillet = (jeton: string) => `${window.location.origin}${window.location.pathname}?billet=${jeton}`;
 
@@ -183,8 +191,9 @@ function Saisie({ label, config, ...props }: { label: string; config: ConfigSpec
 
 // ─── FORMULAIRE DE RÉSERVATION ────────────────────────────────────────────────
 
-function FormulaireReservation({ config, siteId, rep, sieges, courrielActif, onReserve, onEchec }: {
+function FormulaireReservation({ config, siteId, rep, sieges, total, moyens, courrielActif, onReserve, onPayer, onEchec }: {
   config: ConfigSpectacle; siteId: number | string; rep: Representation; sieges: { rangee: string; numero: number }[];
+  total: number | null; moyens: Moyens; onPayer: (b: Billet, souvenir: boolean, adresse: string) => void;
   courrielActif: boolean; onReserve: (b: Billet, souvenir: boolean, courrielEnvoye: boolean) => void; onEchec: () => void;
 }) {
   const [form, setForm] = useState({ nom: '', email: '', telephone: '', code: '', honeypot: '' });
@@ -192,6 +201,10 @@ function FormulaireReservation({ config, siteId, rep, sieges, courrielActif, onR
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState('');
   const debut = useRef(Date.now());
+  const [choisi, setChoisi] = useState<Moyen | ''>('');
+  const offerts = moyensPour(moyens, total);
+  const moyen: Moyen | undefined = offerts.find(m => m === choisi) || offerts[0];
+  const enLigne = moyen === 'stripe' || moyen === 'paypal';
   const cp = config.couleurPrincipale;
   const ct = config.couleurTexte;
   const maj = (champ: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm(f => ({ ...f, [champ]: e.target.value }));
@@ -199,15 +212,17 @@ function FormulaireReservation({ config, siteId, rep, sieges, courrielActif, onR
   const envoyer = async (e: React.FormEvent) => {
     e.preventDefault();
     setErreur('');
+    if (!moyen) return;
     if (!/^\d{6}$/.test(form.code)) { setErreur('Choisissez un code secret de 6 chiffres.'); return; }
     setEnvoi(true);
     try {
       const data = await appel(`${API}/reserver`, {
         site_id: siteId, representation_id: rep.id, sieges,
         nom_client: form.nom, email_client: form.email, telephone: form.telephone, code: form.code,
-        honeypot: form.honeypot, duree_ms: Date.now() - debut.current,
+        honeypot: form.honeypot, duree_ms: Date.now() - debut.current, moyen,
       });
-      onReserve(data.billet, souvenir, data.courriel_envoye);
+      if (data.redirection) onPayer(data.billet, souvenir, data.redirection);
+      else onReserve(data.billet, souvenir, data.courriel_envoye);
     } catch (err) {
       setErreur(err instanceof Error ? err.message : 'Une erreur est survenue.');
       setEnvoi(false);
@@ -230,13 +245,24 @@ function FormulaireReservation({ config, siteId, rep, sieges, courrielActif, onR
         <input type="checkbox" checked={souvenir} onChange={e => setSouvenir(e.target.checked)} style={{ marginTop: 2 }} />
         Se souvenir de ce billet sur cet appareil
       </label>
+      {offerts.length > 1 && (
+        <fieldset style={{ border: 'none', display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
+          <legend style={{ fontSize: 11, fontWeight: 700, color: voile(ct, '88'), textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 8 }}>Mode de paiement</legend>
+          {offerts.map(m => (
+            <label key={m} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '10px 12px', borderRadius: 8, cursor: 'pointer', fontSize: 13, border: `1.5px solid ${m === moyen ? cp : voile(cp, '30')}`, background: m === moyen ? voile(cp, '18') : 'transparent' }}>
+              <input type="radio" name="spk-moyen" checked={m === moyen} onChange={() => setChoisi(m)} />{NOMS_MOYENS[m]}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {!offerts.length && <p role="alert" style={{ color: '#f87171', fontSize: 13, lineHeight: 1.5 }}>Réservation en ligne impossible pour ces sièges. Contactez-nous.</p>}
       {erreur && <p role="alert" style={{ color: '#f87171', fontSize: 13, lineHeight: 1.5 }}>{erreur}</p>}
-      <button type="submit" disabled={!sieges.length || envoi}
+      <button type="submit" disabled={!sieges.length || envoi || !moyen}
         style={{ padding: 13, background: sieges.length ? cp : '#444', border: 'none', borderRadius: 10, color: config.couleurTexteBouton, fontSize: 15, fontWeight: 700, cursor: sieges.length ? 'pointer' : 'not-allowed', fontFamily: 'inherit' }}>
-        {envoi ? '⏳ Réservation en cours...' : `🎫 Confirmer ${sieges.length} siège(s)`}
+        {envoi ? (enLigne ? '⏳ Ouverture du paiement...' : '⏳ Réservation en cours...') : enLigne ? `💳 Payer ${sieges.length} siège(s)` : `🎫 Confirmer ${sieges.length} siège(s)`}
       </button>
       <p style={{ fontSize: 11, color: voile(ct, '77'), textAlign: 'center' }}>
-        {config.mentionPaiement}{courrielActif ? ' Votre billet sera aussi envoyé par courriel.' : ''}
+        {total === 0 ? '' : enLigne ? `${config.mentionPaiementLigne}${moyens.taxes ? ' Les taxes s’ajoutent à la page de paiement.' : ''}` : config.mentionPaiement}{courrielActif ? ' Votre billet sera aussi envoyé par courriel.' : ''}
       </p>
     </form>
   );
@@ -282,7 +308,7 @@ function RetrouverBillet({ config, siteId, courrielActif, memorises, onOuvrir, o
   const ligne = (b: Billet) => (
     <button type="button" key={b.jeton} onClick={() => onOuvrir(b)}
       style={{ display: 'block', width: '100%', textAlign: 'left', padding: '10px 14px', marginTop: 8, borderRadius: 8, border: `1px solid ${voile(cp, '40')}`, background: voile(cp, '14'), color: ct, cursor: 'pointer', fontSize: 13, fontFamily: 'inherit', overflowWrap: 'anywhere' }}>
-      🎫 <strong>{b.titre}</strong> — {dateLongue(b.date)} · {b.statut === 'annulee' ? 'annulée' : b.sieges.map(s => `${s.rangee}${s.numero}`).join(', ')}
+      🎫 <strong>{b.titre}</strong> — {dateLongue(b.date)} · {b.statut === 'annulee' ? 'annulée' : b.attente ? 'paiement à compléter' : b.sieges.map(s => `${s.rangee}${s.numero}`).join(', ')}
     </button>
   );
 
@@ -349,6 +375,8 @@ export default function TemplateSpectacle({ config: configSite, isPreviewMobile 
 
   const [ouvertes, setOuvertes] = useState<string[] | null>(null);
   const [courrielActif, setCourrielActif] = useState(false);
+  const [moyens, setMoyens] = useState<Moyens>({ sur_place: true, stripe: false, paypal: false });
+  const [paiement, setPaiement] = useState(false);
   const [occupes, setOccupes] = useState<Set<string>>(new Set());
   const [selection, setSelection] = useState<string[]>([]);
   const [showFormulaire, setShowFormulaire] = useState(false);
@@ -363,7 +391,7 @@ export default function TemplateSpectacle({ config: configSite, isPreviewMobile 
   useEffect(() => {
     if (!siteId) return;
     appel(`${API}/public/${siteId}`)
-      .then(d => { setOuvertes(d.ouvertes || []); setCourrielActif(!!d.courriel_actif); })
+      .then(d => { setOuvertes(d.ouvertes || []); setCourrielActif(!!d.courriel_actif); if (d.moyens) setMoyens(d.moyens); })
       .catch(() => setOuvertes([]));
   }, [siteId]);
 
@@ -387,13 +415,73 @@ export default function TemplateSpectacle({ config: configSite, isPreviewMobile 
   // Lien privé « ?billet=… » et billets mémorisés sur l'appareil
   useEffect(() => {
     if (!siteId) return;
-    const jeton = new URLSearchParams(window.location.search).get('billet');
+    const params = new URLSearchParams(window.location.search);
+    const jeton = params.get('billet');
+    const retour = params.get('paiement');
     if (jeton && /^[a-f0-9]{48}$/.test(jeton)) {
-      appel(`${API}/billet/${jeton}`).then(d => setBillet({ b: d.billet })).catch(() => {});
+      const lire = (message?: string) => appel(`${API}/billet/${jeton}`).then(d => setBillet({ b: d.billet, message: d.billet.attente ? message : undefined })).catch(() => {});
+      if (retour === 'stripe' || retour === 'paypal') verifier(jeton);
+      else lire(retour === 'annule' ? 'Le paiement n’a pas été complété. Vos sièges sont encore retenus pour quelques minutes.' : undefined);
+      if (retour) nettoyerAdresse(false);
     }
     Promise.all(lireMemoire(siteId).map(j => appel(`${API}/billet/${j}`).then(d => d.billet as Billet).catch(() => null)))
       .then(l => setMemorises(l.filter((x): x is Billet => !!x)));
   }, [siteId]);
+
+  function nettoyerAdresse(toutEnlever: boolean) {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('billet')) return;
+    ['paiement', 'token', 'PayerID', ...(toutEnlever ? ['billet'] : [])].forEach(p => url.searchParams.delete(p));
+    window.history.replaceState(null, '', url.toString());
+  }
+
+  // Le serveur demande à Stripe / PayPal si le paiement est bien fait
+  async function verifier(jeton: string) {
+    setPaiement(true);
+    setErreurBillet('');
+    try {
+      const d = await appel(`${API}/billet/${jeton}/verifier`, {});
+      const b: Billet = d.billet;
+      const message = b.statut === 'annulee' ? undefined
+        : b.paye ? `Paiement reçu. ${config.messageConfirmation}`
+        : d.etat === 'en_traitement' ? 'Votre paiement est en traitement. Vos sièges restent retenus.'
+        : d.etat === 'refusee' ? 'Le paiement a été refusé. Essayez un autre moyen.'
+        : 'Le paiement n’est pas encore confirmé.';
+      setBillet({ b, message });
+      setMemorises(l => l.map(x => (x.jeton === b.jeton ? b : x)));
+      setRafraichir(n => n + 1);
+    } catch (err) {
+      const d = await appel(`${API}/billet/${jeton}`).catch(() => null);
+      if (d) setBillet({ b: d.billet });
+      setErreurBillet(err instanceof Error ? err.message : 'Une erreur est survenue.');
+    }
+    setPaiement(false);
+  }
+
+  const payer = async (moyen: 'stripe' | 'paypal') => {
+    if (!billet) return;
+    setPaiement(true);
+    setErreurBillet('');
+    try {
+      const d = await appel(`${API}/billet/${billet.b.jeton}/payer`, { moyen });
+      window.location.assign(d.redirection);
+    } catch (err) {
+      setErreurBillet(err instanceof Error ? err.message : 'Une erreur est survenue.');
+      setPaiement(false);
+    }
+  };
+
+  // Retour avec le bouton « précédent » du navigateur : réactiver les boutons
+  useEffect(() => {
+    const revenu = (e: PageTransitionEvent) => { if (e.persisted) window.location.reload(); };
+    window.addEventListener('pageshow', revenu);
+    return () => window.removeEventListener('pageshow', revenu);
+  }, []);
+
+  const partirPayer = (b: Billet, souvenir: boolean, adresse: string) => {
+    if (siteId && souvenir) ecrireMemoire(siteId, [...lireMemoire(siteId).filter(j => j !== b.jeton), b.jeton]);
+    window.location.assign(adresse);
+  };
 
   const choisirRep = (id: string) => {
     setRepId(id);
@@ -436,11 +524,7 @@ export default function TemplateSpectacle({ config: configSite, isPreviewMobile 
     setBillet(null);
     setAnnulation('');
     setErreurBillet('');
-    const url = new URL(window.location.href);
-    if (url.searchParams.has('billet')) {
-      url.searchParams.delete('billet');
-      window.history.replaceState(null, '', url.toString());
-    }
+    nettoyerAdresse(true);
   };
 
   const annulerBillet = async () => {
@@ -690,7 +774,7 @@ export default function TemplateSpectacle({ config: configSite, isPreviewMobile 
                 )}
                 {selection.length > 0 && showFormulaire && ouverte && siteId && (
                   <>
-                    <FormulaireReservation config={config} siteId={siteId} rep={rep} sieges={sieges} courrielActif={courrielActif} onReserve={reserve} onEchec={() => setRafraichir(n => n + 1)} />
+                    <FormulaireReservation config={config} siteId={siteId} rep={rep} sieges={sieges} total={total} moyens={moyens} courrielActif={courrielActif} onReserve={reserve} onPayer={partirPayer} onEchec={() => setRafraichir(n => n + 1)} />
                     <button type="button" onClick={() => setShowFormulaire(false)} style={{ width: '100%', marginTop: 8, padding: 8, background: 'transparent', border: `1px solid ${voile(cp, '30')}`, borderRadius: 8, color: voile(ct, '88'), fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>← Modifier la sélection</button>
                   </>
                 )}
@@ -773,10 +857,24 @@ export default function TemplateSpectacle({ config: configSite, isPreviewMobile 
           adresse={[config.adresse, config.ville, config.telephone].filter(Boolean).join(' · ')}
           lien={adresseBillet(billet.b.jeton)} message={billet.message} onFermer={fermerBillet}
         >
+          {billet.b.attente && billet.b.statut !== 'annulee' && (
+            <>
+              {(['stripe', 'paypal'] as const).filter(m => moyens[m]).map(m => (
+                <button key={m} type="button" disabled={paiement} onClick={() => payer(m)}
+                  style={{ flex: '1 1 150px', padding: '11px 16px', borderRadius: 8, border: 'none', background: cp, color: config.couleurTexteBouton, fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                  {m === 'stripe' ? '💳 Payer par carte' : '🅿️ Payer par PayPal'}
+                </button>
+              ))}
+              <button type="button" disabled={paiement} onClick={() => verifier(billet.b.jeton)}
+                style={{ flex: '1 1 150px', padding: '11px 16px', borderRadius: 8, border: '1.5px solid #d1d5db', background: '#fff', color: '#1a1a1a', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                {paiement ? '⏳ Un instant...' : '↻ Vérifier le paiement'}
+              </button>
+            </>
+          )}
           {billet.b.annulable && (
             <button type="button" onClick={annulerBillet} disabled={annulation === 'envoi'}
               style={{ flex: '1 1 150px', padding: '11px 16px', borderRadius: 8, border: '1.5px solid #fca5a5', background: annulation === 'confirmer' ? '#dc2626' : '#fff', color: annulation === 'confirmer' ? '#fff' : '#dc2626', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
-              {annulation === 'confirmer' ? 'Confirmer l’annulation' : 'Annuler ma réservation'}
+              {annulation === 'confirmer' ? 'Confirmer l’annulation' : billet.b.attente ? 'Annuler et libérer mes sièges' : 'Annuler ma réservation'}
             </button>
           )}
           {erreurBillet && <p role="alert" style={{ color: '#fecaca', fontSize: 13, width: '100%' }}>{erreurBillet}</p>}

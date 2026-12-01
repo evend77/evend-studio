@@ -99,6 +99,8 @@ router.post('/reservation/:id/stripe-checkout', async (req, res) => {
     );
     if (!result.rows.length) return res.status(404).json({ message: 'Réservation introuvable.' });
     const reservation = result.rows[0];
+    // Billets de spectacle : payés par routes/sieges.js seulement
+    if (reservation.type_reservation === 'spectacle') return res.status(404).json({ message: 'Réservation introuvable.' });
 
     if (reservation.statut === 'annulee' || reservation.statut_paiement === 'recu') return res.status(400).json({ message: "Cette réservation n'est plus à payer." });
     if (!(Number(reservation.montant) > 0)) return res.status(400).json({ message: 'Aucun montant à payer pour cette réservation.' });
@@ -147,7 +149,7 @@ async function preparerPaypal(id) {
   if (!/^\d{1,9}$/.test(String(id))) return { code: 404, message: 'Réservation introuvable.' };
   const r = await pool.query('SELECT * FROM reservations WHERE id = $1', [id]);
   const reservation = r.rows[0];
-  if (!reservation) return { code: 404, message: 'Réservation introuvable.' };
+  if (!reservation || reservation.type_reservation === 'spectacle') return { code: 404, message: 'Réservation introuvable.' };
   if (reservation.statut_paiement === 'recu') return { dejaPaye: true };
   if (reservation.statut === 'annulee' || !(Number(reservation.montant) > 0)) return { code: 400, message: "Cette réservation n'est plus à payer." };
   const opts = await chargerOptionsGestionnaire(reservation.site_id);
@@ -327,7 +329,7 @@ router.post('/abonnement/:id/stripe-checkout', async (req, res) => {
 router.get('/reservation/:id', async (req, res) => {
   try {
     const r = await pool.query(
-      `SELECT id, site_id, nom_client, objet_reserve, montant::float8 AS montant, devise, statut_paiement FROM reservations WHERE id = $1`,
+      `SELECT id, site_id, nom_client, objet_reserve, montant::float8 AS montant, devise, statut_paiement FROM reservations WHERE id = $1 AND type_reservation IS DISTINCT FROM 'spectacle'`,
       [req.params.id]
     );
     if (!r.rows.length) return res.status(404).json({ message: 'Réservation introuvable.' });
@@ -369,3 +371,5 @@ router.get('/abonnement/:id', async (req, res) => {
 });
 
 module.exports = router;
+// Réutilisés par les billets de spectacle (routes/sieges.js)
+module.exports.outils = { getStripePlateforme, chargerConfigAdmin, creerTauxTaxeStripe };

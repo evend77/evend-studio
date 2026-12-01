@@ -46,6 +46,8 @@ export interface ConfigSpectacle {
   adresse: string; ville: string; email: string; telephone: string;
   messageConfirmation: string;
   maxSiegesParSelection: number;
+  modePaiement: 'sur_place' | 'en_ligne' | 'choix';
+  mentionPaiementLigne: string;
   salles: Salle[];
   representations: Representation[];
   // Sections
@@ -103,6 +105,8 @@ export const CONFIG_SPECTACLE_DEFAUT: ConfigSpectacle = {
   telephone: '(514) 555-0123',
   messageConfirmation: 'Merci! Vos sièges sont réservés. Imprimez ou enregistrez votre billet et présentez-le le soir de l\'événement.',
   maxSiegesParSelection: 6,
+  modePaiement: 'sur_place',
+  mentionPaiementLigne: 'Paiement en ligne sécurisé. Vos sièges sont retenus 30 minutes.',
   salles: [{ id: 'salle-1', nom: 'Grande salle', labelScene: 'SCÈNE', orientationScene: 'haut', rangees: RANGEES_DEFAUT }],
   representations: [{
     id: 'rep-1', salleId: 'salle-1', date: dansJours(30), heure: '20:00',
@@ -134,6 +138,7 @@ const ANCIEN_MESSAGE = 'Merci! Vos sièges sont réservés. Un courriel de confi
 export const completerSpectacle = (c: any): ConfigSpectacle => {
   const r = completer(CONFIG_SPECTACLE_DEFAUT, c);
   if (r.messageConfirmation === ANCIEN_MESSAGE) r.messageConfirmation = CONFIG_SPECTACLE_DEFAUT.messageConfirmation;
+  if (r.modePaiement !== 'en_ligne' && r.modePaiement !== 'choix') r.modePaiement = 'sur_place';
   r.salles = r.salles.map((s: any) => ({ id: String(s?.id || ''), nom: s?.nom || '', labelScene: s?.labelScene ?? 'SCÈNE', orientationScene: s?.orientationScene === 'bas' ? 'bas' : 'haut', rangees: Array.isArray(s?.rangees) ? s.rangees : [] }));
   r.representations = r.representations.map((x: any) => ({
     id: String(x?.id || ''), salleId: String(x?.salleId || ''), date: x?.date || '', heure: x?.heure || '',
@@ -225,5 +230,12 @@ export interface Billet {
   total: number | null;
   statut: string;
   paye: boolean;
+  rembourse?: boolean;
+  attente?: boolean;                 // paiement en ligne commencé, pas terminé
+  expire?: string | null;
+  moyen_paye?: 'stripe' | 'paypal' | null;
+  montant_en_ligne?: number | null;  // montant payé ou à payer en ligne, taxes comprises
   annulable: boolean;
 }
+
+export interface Moyens { sur_place: boolean; stripe: boolean; paypal: boolean; taxes?: boolean; }

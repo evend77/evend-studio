@@ -5,7 +5,9 @@
 //
 // Monté dans server.js sur : /api/sieges
 //   Public : GET /public/:siteId · GET /public/:siteId/places/:repId · POST /reserver · GET /billet/:jeton
-//            POST /billet/:jeton/annuler · POST /retrouver · POST /envoyer-lien
+//            POST /billet/:jeton/annuler|payer|verifier · POST /retrouver · POST /envoyer-lien
+// Paiement en ligne : add-on « Vitrine Réservation » + interrupteur « paiement en ligne » + Stripe/PayPal de
+// « Config paiement ». Montant calculé ici ; sièges retenus le temps de payer ; rien n'est cru du navigateur.
 //   Gestionnaire : GET /gestion · PUT /gestion/billet/:id/annuler|liberer|paiement · POST /gestion/billet/:id/envoyer
 
 'use strict';
@@ -17,9 +19,15 @@ const pool = require('../db');
 const { authenticateToken } = require('../middleware/auth');
 const { nettoyerTexte } = require('../utils/sanitize');
 const courriels = require('../services/studio_courriels');
+const { appelPaypal, paypalDuSite } = require('../utils/paypal');
+const { calculerTaxesParSite } = require('../src/utils/taxes');
+const outilsStripe = () => require('./paiements').outils;
 
 const TEMPLATE = 'reservation-spectacle';
 const FUSEAU = 'America/Toronto';
+const RETENUE_MIN = 35;      // sièges retenus pendant le paiement
+const SESSION_MIN = 31;      // durée de la page Stripe (minimum imposé par Stripe : 30)
+const RETENUE_MAX_H = 2;     // au-delà, il faut refaire la réservation
 
 // ── Tables ───────────────────────────────────────────────────────────────────
 let _pret = null;
@@ -48,6 +56,10 @@ function pret() {
         numero INTEGER NOT NULL,
         reservation_id INTEGER NOT NULL REFERENCES reservations(id) ON DELETE CASCADE,
         PRIMARY KEY (site_id, representation_id, rangee, numero))`);
+      // Paiement en ligne (colonnes ajoutées aux tables déjà créées)
+      for (const col of ['expire_le TIMESTAMPTZ', 'url_page TEXT', 'stripe_session TEXT', 'paypal_ordre TEXT', 'moyen_paye TEXT', 'reference_paiement TEXT', 'montant_ttc NUMERIC(10,2)']) {
+        await pool.query(`ALTER TABLE spectacle_billets ADD COLUMN IF NOT EXISTS ${col}`);
+      }
       await pool.query('CREATE INDEX IF NOT EXISTS spectacle_billets_site ON spectacle_billets (site_id, date_spectacle)');
     })().catch((e) => { _pret = null; throw e; });
   }
@@ -134,7 +146,7 @@ function lireSpectacle(configSite) {
   if (!s) {
     // Anciens réglages « à plat » : une salle, un spectacle
     const d = c.dateEvenement ? new Date(c.dateEvenement) : null;
-    if (!Array.isArray(c.rangees) || !d || Number.isNaN(d.getTime())) return { salles: [], representations: [], max: 6, nom: c.nomEntreprise || '' };
+    if (!Array.isArray(c.rangees) || !d || Number.isNaN(d.getTime())) return { salles: [], representations: [], max: 6, nom: c.nomEntreprise || '', mode: 'sur_place' };
     const local = new Intl.DateTimeFormat('sv-SE', { timeZone: FUSEAU, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(d).split(' ');
     s = {
       nomEntreprise: c.nomEntreprise, maxSiegesParSelection: c.maxSiegesParSelection,
@@ -147,13 +159,14 @@ function lireSpectacle(configSite) {
     .filter((r) => r && typeof r.id === 'string' && r.id && r.id.length <= 60 && r.actif !== false
       && /^\d{4}-\d{2}-\d{2}$/.test(r.date || '') && salles.some((x) => x.id === r.salleId));
   const max = Math.min(20, Math.max(1, Math.floor(Number(s.maxSiegesParSelection) || 6)));
-  return { salles, representations, max, nom: s.nomEntreprise || '' };
+  const mode = ['en_ligne', 'choix'].includes(s.modePaiement) ? s.modePaiement : 'sur_place';
+  return { salles, representations, max, nom: s.nomEntreprise || '', mode };
 }
 
 async function siteSpectacle(siteId) {
   const id = entier(siteId);
   if (!id) throw new Refus('Site introuvable.', 404);
-  const r = (await pool.query('SELECT id, gestionnaire_id, template_id, config, slug, domaine_custom FROM sites WHERE id = $1', [id])).rows[0];
+  const r = (await pool.query('SELECT id, gestionnaire_id, template_id, config, slug, domaine_custom, domaine_perso, sous_domaine, domaine_statut FROM sites WHERE id = $1', [id])).rows[0];
   if (!r || r.template_id !== TEMPLATE) throw new Refus('Site introuvable.', 404);
   return r;
 }
@@ -162,18 +175,48 @@ async function courrielActif(gestionnaireId) {
   try { const cfg = await courriels.chargerSmtp(gestionnaireId); return !!(cfg && cfg.actif); } catch { return false; }
 }
 
-const lienDuBillet = (site, jeton) => {
-  const domaine = site.domaine_custom || (site.slug ? `${site.slug}.e-vendstudio.ca` : '');
-  return domaine ? `https://${domaine}/?billet=${jeton}` : '';
+const hoteComplet = (v) => { const x = String(v || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, ''); return x && !x.includes('.') ? `${x}.e-vendstudio.ca` : x; };
+
+// Adresse de la page où le visiteur a réservé, acceptée seulement si elle appartient à CE site
+function pageDuSite(req, site) {
+  const permis = new Set(['e-vendstudio.ca', 'www.e-vendstudio.ca']);
+  for (const v of [site.slug, site.sous_domaine, site.domaine_perso, site.domaine_custom]) {
+    const hote = hoteComplet(v);
+    if (hote) { permis.add(hote); permis.add(hote.startsWith('www.') ? hote.slice(4) : `www.${hote}`); }
+  }
+  for (const brut of [req.get('referer'), req.get('origin')]) {
+    try {
+      const u = new URL(brut);
+      const apercu = u.searchParams.get('vendeurId'); // page /site-preview?vendeurId=…
+      if (u.protocol === 'https:' && permis.has(u.hostname)) return `${u.origin}${u.pathname}${/^\d+$/.test(apercu || '') ? `?vendeurId=${apercu}` : ''}`;
+    } catch { /* en-tête absent */ }
+  }
+  // Même ordre que « Voir mon site » du tableau de bord : domaine personnel, sinon sous-domaine
+  const perso = site.domaine_statut !== 'suspendu' ? site.domaine_perso : null;
+  const hote = hoteComplet(perso || site.sous_domaine || site.domaine_custom || site.slug);
+  return hote ? `https://${hote}/` : '';
+}
+
+const lienDuBillet = (site, b) => {
+  const base = b.url_page || pageDuSite({ get: () => undefined }, site);
+  return base ? `${base}${base.includes('?') ? '&' : '?'}billet=${b.jeton}` : '';
 };
+
+const enAttente = (b) => b.statut === 'en_attente' && !!b.expire_le && b.statut_paiement !== 'recu';
 
 function versBillet(b) {
   const annulee = b.statut === 'annulee';
   const paye = b.statut_paiement === 'recu';
+  const rembourse = b.statut_paiement === 'rembourse';
+  const attente = enAttente(b);
   return {
     numero: b.numero, jeton: b.jeton, titre: b.titre, date: b.date_spectacle, heure: b.heure, salle: b.salle,
     nom: b.nom_client, sieges: b.sieges, total: b.total === null ? null : Number(b.total),
-    statut: b.statut, paye, annulable: !annulee && !paye && aVenir(b.date_spectacle, b.heure),
+    statut: b.statut, paye, rembourse, attente,
+    expire: attente ? new Date(b.expire_le).toISOString() : null,
+    moyen_paye: b.moyen_paye || null,
+    montant_en_ligne: b.montant_ttc === null || b.montant_ttc === undefined ? null : Number(b.montant_ttc),
+    annulable: !annulee && !paye && !rembourse && aVenir(b.date_spectacle, b.heure),
   };
 }
 
@@ -181,7 +224,7 @@ const SELECT_BILLET = `SELECT b.*, r.nom_client, r.email_client, r.telephone, r.
   FROM spectacle_billets b JOIN reservations r ON r.id = b.reservation_id`;
 
 async function envoyerBillet(site, b) {
-  const lien = lienDuBillet(site, b.jeton);
+  const lien = lienDuBillet(site, b);
   const nom = lireSpectacle(site.config).nom || 'Spectacle';
   const sieges = (b.sieges || []).map((s) => `${s.rangee}${s.numero}`).join(', ');
   const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:28px;color:#1a1a1a">
@@ -199,20 +242,232 @@ async function liberer(reservationId) {
   await pool.query('DELETE FROM spectacle_places WHERE reservation_id = $1', [reservationId]);
 }
 
+// ═══ PAIEMENT EN LIGNE ════════════════════════════════════════════════════════
+
+const parId = async (id) => (await pool.query(`${SELECT_BILLET} WHERE b.reservation_id = $1`, [id])).rows[0];
+const siteDuBillet = async (b) => siteSpectacle(b.site_id);
+
+// Une seule opération de paiement à la fois par réservation (retour du client, webhook, expiration)
+const files = new Map();
+function enFile(id, fn) {
+  const suite = (files.get(id) || Promise.resolve()).catch(() => {}).then(fn);
+  files.set(id, suite);
+  suite.catch(() => {}).finally(() => { if (files.get(id) === suite) files.delete(id); });
+  return suite;
+}
+
+async function optionsPaiement(site) {
+  const r = (await pool.query(
+    `SELECT reservation_ecole, reservation_ecole_paiement, stripe_account_id, stripe_verifie
+     FROM options_gestionnaire WHERE gestionnaire_id = $1`, [site.gestionnaire_id])).rows[0] || {};
+  const addon = !!(r.reservation_ecole && r.reservation_ecole_paiement);
+  return {
+    addon,
+    compte: r.stripe_account_id,
+    stripe: !!(r.stripe_account_id && r.stripe_verifie),
+    paypal: !!(await paypalDuSite(site.id).catch(() => null)),
+  };
+}
+
+// Ce qui est offert au visiteur selon le choix du gestionnaire et ce qui est réellement configuré
+async function moyensOfferts(site) {
+  const { mode } = lireSpectacle(site.config);
+  if (mode === 'sur_place') return { sur_place: true, stripe: false, paypal: false };
+  const o = await optionsPaiement(site);
+  const stripe = o.addon && o.stripe;
+  const paypal = o.addon && o.paypal;
+  // « En ligne obligatoire » sans moyen prêt : aucune réservation (jamais gratuit par accident)
+  return { sur_place: mode === 'choix', stripe, paypal };
+}
+
+async function stripeDuSite(site) {
+  const o = await optionsPaiement(site);
+  if (!o.compte) return null;
+  const { chargerConfigAdmin, getStripePlateforme, creerTauxTaxeStripe } = outilsStripe();
+  return { stripe: getStripePlateforme(await chargerConfigAdmin()), compte: { stripeAccount: o.compte }, creerTauxTaxeStripe };
+}
+
+async function confirmerPaiement(id, { moyen, reference, montant }) {
+  const maj = await pool.query(
+    `UPDATE reservations SET statut = CASE WHEN statut = 'en_attente' THEN 'confirmee' ELSE statut END,
+       statut_paiement = 'recu', stripe_payment_intent_id = COALESCE($2, stripe_payment_intent_id)
+     WHERE id = $1 AND statut_paiement IS DISTINCT FROM 'recu' AND statut_paiement IS DISTINCT FROM 'rembourse'
+     RETURNING statut`, [id, moyen === 'stripe' ? reference : null]);
+  if (!maj.rows.length) return;
+  await pool.query('UPDATE spectacle_billets SET moyen_paye = $2, reference_paiement = $3, montant_ttc = $4, expire_le = NULL WHERE reservation_id = $1',
+    [id, moyen, reference, montant]);
+  console.log(`✅ [spectacle] réservation #${id} payée (${moyen})`);
+  if (maj.rows[0].statut === 'annulee') return; // payée après annulation : à rembourser (visible au tableau de bord)
+  const b = await parId(id);
+  await envoyerBillet(await siteDuBillet(b), b);
+}
+
+// Demande à Stripe où en est la page de paiement ; confirme si elle est payée
+async function lireStripe(site, b) {
+  if (!b.stripe_session) return { etat: 'aucune' };
+  const s = await stripeDuSite(site);
+  if (!s) throw new Error('Stripe indisponible');
+  const session = await s.stripe.checkout.sessions.retrieve(b.stripe_session, s.compte);
+  if (session.payment_status === 'paid' && session.metadata?.reservation_id === String(b.reservation_id)) {
+    await confirmerPaiement(b.reservation_id, { moyen: 'stripe', reference: session.payment_intent, montant: session.amount_total / 100 });
+    return { etat: 'payee' };
+  }
+  return { etat: session.status, s };
+}
+
+// Ferme la page Stripe encore ouverte. Retourne true si elle s'est avérée PAYÉE.
+async function fermerStripe(site, b) {
+  const r = await lireStripe(site, b);
+  if (r.etat === 'open') await r.s.stripe.checkout.sessions.expire(b.stripe_session, r.s.compte);
+  return r.etat === 'payee';
+}
+
+const montantEgal = (m, b) => m && m.currency_code === 'CAD' && Number(m.value).toFixed(2) === Number(b.montant_ttc).toFixed(2);
+
+// Lit la commande PayPal et l'encaisse si le client l'a approuvée (encaisser = false : lecture seulement)
+async function lirePaypal(site, b, encaisser) {
+  if (!b.paypal_ordre) return { etat: 'aucune' };
+  const identifiants = await paypalDuSite(site.id);
+  if (!identifiants) throw new Error('PayPal indisponible');
+  const lue = await appelPaypal(identifiants, 'GET', `/v2/checkout/orders/${b.paypal_ordre}`);
+  const unite = lue.data?.purchase_units?.[0];
+  if (!lue.ok) { if (lue.status === 404) return { etat: 'aucune' }; throw new Error(`PayPal ${lue.status}`); }
+  if (unite?.custom_id !== `spectacle:${b.reservation_id}` || !montantEgal(unite.amount, b)) return { etat: 'invalide' };
+  let capture = unite.payments?.captures?.[0];
+  if (!capture && encaisser && lue.data.status === 'APPROVED') {
+    const r = await appelPaypal(identifiants, 'POST', `/v2/checkout/orders/${b.paypal_ordre}/capture`, {}, { 'PayPal-Request-Id': `spk-${b.reservation_id}-${b.paypal_ordre}` });
+    if (r.data?.details?.[0]?.issue === 'INSTRUMENT_DECLINED') return { etat: 'refusee' };
+    capture = r.ok ? r.data?.purchase_units?.[0]?.payments?.captures?.[0] : null;
+  }
+  if (capture?.status === 'COMPLETED' && montantEgal(capture.amount, b)) {
+    await confirmerPaiement(b.reservation_id, { moyen: 'paypal', reference: capture.id, montant: Number(capture.amount.value) });
+    return { etat: 'payee' };
+  }
+  if (capture?.status === 'PENDING') {
+    await pool.query(`UPDATE spectacle_billets SET expire_le = NOW() + INTERVAL '3 days' WHERE reservation_id = $1`, [b.reservation_id]);
+    return { etat: 'en_traitement' };
+  }
+  return { etat: 'non_payee' };
+}
+
+async function annulerRetenue(id) {
+  const r = await pool.query(`UPDATE reservations SET statut = 'annulee' WHERE id = $1 AND statut = 'en_attente' RETURNING id`, [id]);
+  if (r.rows.length) await liberer(id);
+}
+
+// Libère les sièges dont le paiement n'a pas été fait à temps (après vérification chez Stripe / PayPal)
+function expirerUn(id) {
+  return enFile(id, async () => {
+    const b = await parId(id);
+    if (!b || !enAttente(b) || new Date(b.expire_le) > new Date()) return;
+    try {
+      const site = await siteDuBillet(b);
+      if (await fermerStripe(site, b)) return;
+      const p = await lirePaypal(site, b, false);
+      if (p.etat === 'payee' || p.etat === 'en_traitement') return;
+    } catch (e) {
+      console.error('[spectacle] expiration', id, e.message);
+      // Impossible à vérifier : on réessaie, mais jamais au-delà de 3 h
+      if (Date.now() - new Date(b.expire_le).getTime() < 3 * HEURE) return;
+    }
+    await annulerRetenue(id);
+  });
+}
+
+async function expirer(siteId) {
+  const r = await pool.query(
+    `SELECT b.reservation_id FROM spectacle_billets b JOIN reservations r ON r.id = b.reservation_id
+     WHERE r.statut = 'en_attente' AND b.expire_le < NOW() ${siteId ? 'AND b.site_id = $1' : ''} LIMIT 50`,
+    siteId ? [siteId] : []);
+  for (const x of r.rows) await expirerUn(x.reservation_id);
+}
+setInterval(() => { pret().then(() => expirer()).catch((e) => console.error('[spectacle] expiration', e.message)); }, 5 * 60 * 1000).unref();
+
+// Ouvre la page de paiement Stripe ou PayPal et retourne son adresse (à appeler dans enFile)
+async function ouvrirPaiement(site, id, moyen) {
+  let b = await parId(id);
+  if (!b || !enAttente(b)) throw new Refus('Cette réservation n’est plus à payer.', 409);
+  if (!(await moyensOfferts(site))[moyen]) throw new Refus('Ce moyen de paiement n’est pas offert.', 409);
+  if (Date.now() - new Date(b.created_at).getTime() > RETENUE_MAX_H * HEURE) throw new Refus('Le délai est écoulé. Refaites votre réservation.', 409);
+  // Ne jamais laisser deux pages de paiement actives
+  if (b.stripe_session && await fermerStripe(site, b)) throw new Refus('Cette réservation est déjà payée.', 409);
+  if (b.paypal_ordre) {
+    const p = await lirePaypal(site, b, false);
+    if (p.etat === 'payee' || p.etat === 'en_traitement') throw new Refus('Un paiement PayPal est déjà fait ou en traitement.', 409);
+  }
+  await pool.query(`UPDATE spectacle_billets SET expire_le = NOW() + ($2 || ' minutes')::interval, stripe_session = NULL, paypal_ordre = NULL WHERE reservation_id = $1`, [id, RETENUE_MIN]);
+
+  const retour = lienDuBillet(site, b);
+  if (!retour) throw new Refus('Paiement indisponible pour ce site.', 409);
+  const nom = `${b.titre} — ${b.date_spectacle} — Sièges ${(b.sieges || []).map((s) => `${s.rangee}${s.numero}`).join(', ')}`;
+  const sousTotal = Number(b.total);
+  const taxes = await calculerTaxesParSite(pool, sousTotal, site.id);
+  const total = Number(taxes?.total ?? sousTotal).toFixed(2);
+  await pool.query('UPDATE spectacle_billets SET montant_ttc = $2 WHERE reservation_id = $1', [id, total]);
+
+  if (moyen === 'stripe') {
+    const s = await stripeDuSite(site);
+    if (!s) throw new Refus('Stripe n’est pas disponible.', 409);
+    const taux = await s.creerTauxTaxeStripe(s.stripe, s.compte.stripeAccount, taxes);
+    const session = await s.stripe.checkout.sessions.create({
+      mode: 'payment',
+      payment_method_types: ['card'],
+      line_items: [{ price_data: { currency: 'cad', unit_amount: Math.round(sousTotal * 100), product_data: { name: nom.slice(0, 250) } }, quantity: 1, tax_rates: taux.length ? taux : undefined }],
+      customer_email: b.email_client,
+      metadata: { type: 'spectacle', reservation_id: String(id) },
+      expires_at: Math.floor(Date.now() / 1000) + SESSION_MIN * 60,
+      success_url: `${retour}&paiement=stripe`,
+      cancel_url: `${retour}&paiement=annule`,
+    }, s.compte);
+    await pool.query('UPDATE spectacle_billets SET stripe_session = $2 WHERE reservation_id = $1', [id, session.id]);
+    return session.url;
+  }
+
+  const identifiants = await paypalDuSite(site.id);
+  const r = await appelPaypal(identifiants, 'POST', '/v2/checkout/orders', {
+    intent: 'CAPTURE',
+    purchase_units: [{ custom_id: `spectacle:${id}`, description: Array.from(nom).slice(0, 120).join(''), amount: { currency_code: 'CAD', value: total } }],
+    application_context: { shipping_preference: 'NO_SHIPPING', user_action: 'PAY_NOW', return_url: `${retour}&paiement=paypal`, cancel_url: `${retour}&paiement=annule` },
+  });
+  const lien = (r.data?.links || []).find((l) => l.rel === 'approve' || l.rel === 'payer-action');
+  if (!r.ok || !r.data.id || !lien) throw new Error(`PayPal : commande refusée (${r.status})`);
+  await pool.query('UPDATE spectacle_billets SET paypal_ordre = $2 WHERE reservation_id = $1', [id, r.data.id]);
+  return lien.href;
+}
+
+// Webhook Stripe (routes/webhooks_paiements_stripe.js) : filet de sécurité si le client ne revient pas sur le site
+async function confirmerSessionStripe(session) {
+  await pret();
+  const id = entier(session?.metadata?.reservation_id);
+  if (!id || session.payment_status !== 'paid') return;
+  await enFile(id, async () => {
+    const b = await parId(id);
+    if (!b || b.stripe_session !== session.id) return;
+    await confirmerPaiement(id, { moyen: 'stripe', reference: session.payment_intent, montant: session.amount_total / 100 });
+  });
+}
+
 // ═══ PUBLIC ═══════════════════════════════════════════════════════════════════
 
 router.get('/public/:siteId', h(async (req, res) => {
   const site = await siteSpectacle(req.params.siteId);
   const { representations } = lireSpectacle(site.config);
+  const moyens = await moyensOfferts(site);
+  const possible = moyens.sur_place || moyens.stripe || moyens.paypal;
+  if (moyens.stripe || moyens.paypal) {
+    moyens.taxes = !!(await calculerTaxesParSite(pool, 100, site.id).catch(() => null))?.taxable;
+  }
   res.json({
     courriel_actif: await courrielActif(site.gestionnaire_id),
-    ouvertes: representations.filter((r) => aVenir(r.date, r.heure)).map((r) => r.id),
+    moyens,
+    ouvertes: possible ? representations.filter((r) => aVenir(r.date, r.heure)).map((r) => r.id) : [],
   });
 }));
 
 // Sièges pris : seulement rangée et numéro, jamais de nom
 router.get('/public/:siteId/places/:repId', h(async (req, res) => {
   const site = await siteSpectacle(req.params.siteId);
+  await expirer(site.id);
   const r = await pool.query(
     `SELECT p.rangee, p.numero FROM spectacle_places p JOIN reservations x ON x.id = p.reservation_id
      WHERE p.site_id = $1 AND p.representation_id = $2 AND x.statut <> 'annulee'`,
@@ -256,6 +511,13 @@ router.post('/reserver', h(async (req, res) => {
   });
   const total = sieges.every((s) => s.prix !== null) ? Math.round(sieges.reduce((t, s) => t + s.prix, 0) * 100) / 100 : null;
   const libelle = sieges.map((s) => `${s.rangee}${s.numero}`).join(', ');
+  const offerts = await moyensOfferts(site);
+  const demande = ['stripe', 'paypal'].includes(b.moyen) ? b.moyen : 'sur_place';
+  const moyen = total === 0 ? 'sur_place' : demande; // gratuit : rien à payer
+  if (total === 0 ? !(offerts.sur_place || offerts.stripe || offerts.paypal) : !offerts[moyen]) throw new Refus('Ce mode de réservation n’est pas offert.', 409);
+  const enLigne = moyen !== 'sur_place';
+  if (enLigne && total === null) throw new Refus('Le prix de ces sièges n’est pas défini : paiement en ligne impossible.', 409);
+  await expirer(site.id);
   const titre = String(rep.artiste || spectacle.nom || 'Spectacle').slice(0, 200);
   const heure = /^\d{2}:\d{2}$/.test(rep.heure || '') ? rep.heure : '';
   const nomSalle = String(rep.lieu || salle.nom || '').slice(0, 200);
@@ -286,10 +548,10 @@ router.post('/reserver', h(async (req, res) => {
       `INSERT INTO reservations
         (site_id, gestionnaire_id, nom_client, email_client, telephone, date_debut, date_fin,
          nb_personnes, notes, statut, type_reservation, objet_reserve, montant)
-       VALUES ($1,$2,$3,$4,$5,$6,$6,$7,$8,'confirmee','spectacle',$9,$10)
+       VALUES ($1,$2,$3,$4,$5,$6,$6,$7,$8,$11,'spectacle',$9,$10)
        RETURNING id`,
       [site.id, site.gestionnaire_id, nom, email, telephone || null, quand, sieges.length, notes || null,
-        `${titre} — Sièges: ${libelle}`.slice(0, 250), total]);
+        `${titre} — Sièges: ${libelle}`.slice(0, 250), total, enLigne ? 'en_attente' : 'confirmee']);
     reservationId = r.rows[0].id;
     for (const s of sieges) {
       await client.query(
@@ -298,9 +560,9 @@ router.post('/reserver', h(async (req, res) => {
     }
     numero = `${reservationId}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
     await client.query(
-      `INSERT INTO spectacle_billets (reservation_id, site_id, representation_id, numero, jeton, code_hache, titre, date_spectacle, heure, salle, sieges, total)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
-      [reservationId, site.id, rep.id, numero, jeton, hache, titre, rep.date, heure, nomSalle, JSON.stringify(sieges), total]);
+      `INSERT INTO spectacle_billets (reservation_id, site_id, representation_id, numero, jeton, code_hache, titre, date_spectacle, heure, salle, sieges, total, url_page, expire_le)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13, CASE WHEN $14::boolean THEN NOW() + ($15 || ' minutes')::interval END)`,
+      [reservationId, site.id, rep.id, numero, jeton, hache, titre, rep.date, heure, nomSalle, JSON.stringify(sieges), total, pageDuSite(req, site) || null, enLigne, RETENUE_MIN]);
     await client.query('COMMIT');
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});
@@ -311,7 +573,19 @@ router.post('/reserver', h(async (req, res) => {
   }
   compter(`resa:${ip}`, JOUR);
 
-  const billet = (await pool.query(`${SELECT_BILLET} WHERE b.reservation_id = $1`, [reservationId])).rows[0];
+  if (enLigne) {
+    let redirection;
+    try { redirection = await enFile(reservationId, () => ouvrirPaiement(site, reservationId, moyen)); }
+    catch (e) {
+      await annulerRetenue(reservationId);
+      if (e instanceof Refus) throw e;
+      console.error('[spectacle] ouverture du paiement', e.message);
+      throw new Refus('Le paiement en ligne est indisponible pour le moment. Réessayez.', 502);
+    }
+    return res.status(201).json({ billet: versBillet(await parId(reservationId)), redirection });
+  }
+
+  const billet = await parId(reservationId);
   const envoi = await envoyerBillet(site, billet);
   res.status(201).json({ billet: versBillet(billet), courriel_envoye: !!envoi.envoye });
 }));
@@ -329,12 +603,52 @@ router.get('/billet/:jeton', h(async (req, res) => {
 }));
 
 router.post('/billet/:jeton/annuler', h(async (req, res) => {
+  const { reservation_id: id } = await billetParJeton(req.params.jeton);
+  await enFile(id, async () => {
+    const b = await parId(id);
+    if (b.statut === 'annulee') throw new Refus('Cette réservation est déjà annulée.', 409);
+    if (!versBillet(b).annulable) throw new Refus('Cette réservation ne peut plus être annulée en ligne. Contactez la salle.', 409);
+    if (enAttente(b)) {
+      const site = await siteDuBillet(b);
+      if (await fermerStripe(site, b)) throw new Refus('Le paiement vient d’être reçu. Contactez la salle.', 409);
+      const p = await lirePaypal(site, b, false);
+      if (p.etat === 'payee' || p.etat === 'en_traitement') throw new Refus('Le paiement vient d’être reçu. Contactez la salle.', 409);
+    }
+    await pool.query(`UPDATE reservations SET statut = 'annulee' WHERE id = $1`, [id]);
+    await liberer(id);
+  });
+  res.json({ billet: versBillet(await parId(id)) });
+}));
+
+// Reprendre un paiement non complété
+router.post('/billet/:jeton/payer', h(async (req, res) => {
   const b = await billetParJeton(req.params.jeton);
-  if (b.statut === 'annulee') throw new Refus('Cette réservation est déjà annulée.', 409);
-  if (!versBillet(b).annulable) throw new Refus('Cette réservation ne peut plus être annulée en ligne. Contactez la salle.', 409);
-  await pool.query(`UPDATE reservations SET statut = 'annulee' WHERE id = $1`, [b.reservation_id]);
-  await liberer(b.reservation_id);
-  res.json({ billet: versBillet({ ...b, statut: 'annulee' }) });
+  const moyen = req.body?.moyen === 'paypal' ? 'paypal' : 'stripe';
+  const ip = req.ip || 'inconnue';
+  if (compte(`pay:${b.reservation_id}`) >= 10 || compte(`payi:${ip}`) >= 40) throw new Refus('Trop d’essais. Réessayez plus tard.', 429);
+  compter(`pay:${b.reservation_id}`, HEURE);
+  compter(`payi:${ip}`, HEURE);
+  const site = await siteDuBillet(b);
+  const redirection = await enFile(b.reservation_id, () => ouvrirPaiement(site, b.reservation_id, moyen));
+  res.json({ redirection });
+}));
+
+// Au retour de Stripe / PayPal : on vérifie chez eux (le navigateur ne décide rien)
+router.post('/billet/:jeton/verifier', h(async (req, res) => {
+  const { reservation_id: id } = await billetParJeton(req.params.jeton);
+  const ip = req.ip || 'inconnue';
+  if (compte(`ver:${ip}`) >= 60) throw new Refus('Trop d’essais. Réessayez plus tard.', 429);
+  compter(`ver:${ip}`, HEURE);
+  const etat = await enFile(id, async () => {
+    const b = await parId(id);
+    if (b.statut_paiement === 'recu') return 'payee';
+    const site = await siteDuBillet(b);
+    if (b.stripe_session) return (await lireStripe(site, b)).etat;
+    // PayPal n'est encaissé que si les sièges sont encore retenus
+    return (await lirePaypal(site, b, enAttente(b))).etat;
+  });
+  res.set('Cache-Control', 'no-store');
+  res.json({ billet: versBillet(await parId(id)), etat });
 }));
 
 // Retrouver : courriel + date + code. Même réponse qu'un billet existe ou non.
@@ -385,17 +699,18 @@ router.post('/envoyer-lien', h(async (req, res) => {
 // ═══ GESTIONNAIRE ═════════════════════════════════════════════════════════════
 
 router.get('/gestion', authenticateToken, h(async (req, res) => {
-  const site = (await pool.query('SELECT id, config, slug, domaine_custom, gestionnaire_id FROM sites WHERE gestionnaire_id = $1 AND template_id = $2 LIMIT 1', [req.user.id, TEMPLATE])).rows[0];
-  if (!site) return res.json({ site_id: null, lien_site: '', courriel_actif: false, billets: [] });
+  const site = (await pool.query('SELECT id, config, slug, domaine_custom, domaine_perso, sous_domaine, domaine_statut, gestionnaire_id FROM sites WHERE gestionnaire_id = $1 AND template_id = $2 LIMIT 1', [req.user.id, TEMPLATE])).rows[0];
+  if (!site) return res.json({ site_id: null, courriel_actif: false, paiement: null, billets: [] });
+  await expirer(site.id);
   const r = await pool.query(`${SELECT_BILLET} WHERE b.site_id = $1 ORDER BY b.date_spectacle DESC, b.reservation_id DESC LIMIT 5000`, [site.id]);
   res.set('Cache-Control', 'no-store');
   res.json({
     site_id: site.id,
-    lien_site: lienDuBillet(site, '').replace('/?billet=', ''),
+    paiement: { mode: lireSpectacle(site.config).mode, ...(await optionsPaiement(site).then(({ addon, stripe, paypal }) => ({ addon, stripe, paypal }))) },
     courriel_actif: await courrielActif(site.gestionnaire_id),
     billets: r.rows.map((b) => ({
       ...versBillet(b), id: b.reservation_id, representation_id: b.representation_id,
-      courriel: b.email_client, telephone: b.telephone || '', notes: b.notes || '',
+      courriel: b.email_client, telephone: b.telephone || '', notes: b.notes || '', lien: lienDuBillet(site, b),
     })),
   });
 }));
@@ -410,9 +725,16 @@ async function billetDuGestionnaire(id, gestionnaireId) {
 }
 
 router.put('/gestion/billet/:id/annuler', authenticateToken, h(async (req, res) => {
-  const b = await billetDuGestionnaire(req.params.id, req.user.id);
-  await pool.query(`UPDATE reservations SET statut = 'annulee' WHERE id = $1`, [b.reservation_id]);
-  await liberer(b.reservation_id);
+  const { reservation_id: id } = await billetDuGestionnaire(req.params.id, req.user.id);
+  await enFile(id, async () => {
+    const b = await parId(id);
+    if (enAttente(b)) {
+      // Ferme la page Stripe pour que le client ne paie pas une réservation annulée
+      try { await fermerStripe(await siteDuBillet(b), b); } catch (e) { console.error('[spectacle] annulation', e.message); }
+    }
+    await pool.query(`UPDATE reservations SET statut = 'annulee' WHERE id = $1`, [id]);
+    await liberer(id);
+  });
   res.json({ succes: true });
 }));
 
@@ -420,11 +742,14 @@ router.put('/gestion/billet/:id/annuler', authenticateToken, h(async (req, res) 
 router.put('/gestion/billet/:id/liberer', authenticateToken, h(async (req, res) => {
   const b = await billetDuGestionnaire(req.params.id, req.user.id);
   if (b.statut === 'annulee') throw new Refus('Cette réservation est annulée.', 409);
+  if (enAttente(b)) throw new Refus('Paiement en cours : annulez la réservation complète, ou attendez.', 409);
   const rangee = String(req.body?.rangee ?? '');
   const numero = Number(req.body?.numero);
   const reste = (b.sieges || []).filter((s) => !(s.rangee === rangee && s.numero === numero));
   if (reste.length === (b.sieges || []).length) throw new Refus('Siège introuvable.', 404);
-  const total = reste.length && reste.every((s) => s.prix !== null) ? Math.round(reste.reduce((t, s) => t + s.prix, 0) * 100) / 100 : null;
+  // Déjà payée : le montant reçu ne change pas (le remboursement se fait chez Stripe / PayPal)
+  const total = b.statut_paiement === 'recu' ? b.total
+    : reste.length && reste.every((s) => s.prix !== null) ? Math.round(reste.reduce((t, s) => t + s.prix, 0) * 100) / 100 : null;
   await pool.query('DELETE FROM spectacle_places WHERE reservation_id = $1 AND rangee = $2 AND numero = $3', [b.reservation_id, rangee, numero]);
   if (!reste.length) {
     await pool.query(`UPDATE reservations SET statut = 'annulee' WHERE id = $1`, [b.reservation_id]);
@@ -438,6 +763,13 @@ router.put('/gestion/billet/:id/liberer', authenticateToken, h(async (req, res) 
 
 router.put('/gestion/billet/:id/paiement', authenticateToken, h(async (req, res) => {
   const b = await billetDuGestionnaire(req.params.id, req.user.id);
+  if (req.body?.rembourse) {
+    // Après un remboursement fait chez Stripe / PayPal : la ligne sort de la liste « à rembourser »
+    if (b.statut !== 'annulee' || b.statut_paiement !== 'recu') throw new Refus('Annulez d’abord la réservation payée.', 409);
+    await pool.query(`UPDATE reservations SET statut_paiement = 'rembourse' WHERE id = $1`, [b.reservation_id]);
+    return res.json({ succes: true });
+  }
+  if (b.moyen_paye || enAttente(b)) throw new Refus('Cette réservation est gérée par le paiement en ligne.', 409);
   await pool.query('UPDATE reservations SET statut_paiement = $1 WHERE id = $2', [req.body?.paye ? 'recu' : null, b.reservation_id]);
   res.json({ succes: true });
 }));
@@ -445,9 +777,11 @@ router.put('/gestion/billet/:id/paiement', authenticateToken, h(async (req, res)
 router.post('/gestion/billet/:id/envoyer', authenticateToken, h(async (req, res) => {
   const b = await billetDuGestionnaire(req.params.id, req.user.id);
   const site = await siteSpectacle(b.site_id);
+  if (enAttente(b) || b.statut === 'annulee') throw new Refus('Pas de billet à envoyer pour cette réservation.', 409);
   const envoi = await envoyerBillet(site, b);
   if (!envoi.envoye) throw new Refus('Courriel non envoyé : vérifiez la configuration SMTP.', 409);
   res.json({ succes: true });
 }));
 
 module.exports = router;
+module.exports.confirmerSessionStripe = confirmerSessionStripe;
