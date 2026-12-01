@@ -9,12 +9,20 @@
 'use strict';
 
 const { nettoyerTexte } = require('../utils/sanitize');
+const { nettoyerPagePerso } = require('./nettoyage_page_perso');
 
 const CLES_VITRINES = ['portfolio', 'cv', 'carte', 'evenement', 'vitrineRetro', 'bureau92', 'gameretro', 'proEntrepreneur', 'proTech', 'proBeaute', 'proMariage', 'proSante', 'paysager', 'avocat', 'resto', 'salon', 'bistro', 'foodtruck', 'boulangerie', 'yoga', 'coach', 'ecoleLangues', 'piano', 'ecoleDanse', 'ecolePeinture', 'ecoleCuisine', 'equitation', 'agricole', 'formationWeb', 'spectacle', 'reservationTable', 'priseRdv', 'formulaireVitrine'];
 const CLES_INTERDITES = ['__proto__', 'constructor', 'prototype'];
 const MAX_TEXTE = 20000;
 const MAX_ELEMENTS = 500;
 const MAX_PROFONDEUR = 8;
+
+// « javascript: alert(1) » (avec une espace) : on ajoute une espace avant les deux-points. L'adresse ne s'exécute plus
+// et un vrai texte comme « JavaScript: les bases » est conservé. Fait APRÈS le retrait des balises.
+function neutraliserScript(s) {
+  const sonde = s.replace(/[\t\n\r]/g, '').replace(/^[\u0000-\u0020]+/, '');
+  return /^(javascript|vbscript):/i.test(sonde) ? s.replace(':', ' :') : s;
+}
 
 function nettoyerChaine(v) {
   const t = v.trim();
@@ -24,7 +32,7 @@ function nettoyerChaine(v) {
   // Les espaces et retours de ligne au début et à la fin sont conservés
   const debut = v.match(/^\s*/)[0];
   const fin = v.match(/\s*$/)[0];
-  return debut + nettoyerTexte(v, MAX_TEXTE) + fin;
+  return neutraliserScript(debut + nettoyerTexte(v, MAX_TEXTE) + fin);
 }
 
 function nettoyerValeur(v, profondeur = 0) {
@@ -45,6 +53,8 @@ function nettoyerConfigVitrine(config) {
   for (const cle of CLES_VITRINES) {
     if (Object.prototype.hasOwnProperty.call(sortie, cle)) sortie[cle] = nettoyerValeur(sortie[cle]);
   }
+  // Page personnalisée : règles plus strictes (liste fermée), voir nettoyage_page_perso.js
+  if (Object.prototype.hasOwnProperty.call(sortie, 'pagePerso')) sortie.pagePerso = nettoyerPagePerso(sortie.pagePerso);
   return sortie;
 }
 

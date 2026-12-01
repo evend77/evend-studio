@@ -1,0 +1,121 @@
+// CHEMIN : services/nettoyage_page_perso.js
+// e-Vend Studio — Protection de la « Page personnalisée » (sites.config.pagePerso) AVANT l'enregistrement.
+// Liste FERMÉE : seuls les blocs et les champs écrits ici sont conservés, tout le reste est rejeté.
+//   • Textes : utils/sanitize.js (aucune balise HTML).
+//   • Liens : http et https seulement. Images : https, http ou adresse du site (/...).
+//   • Couleurs : #RRGGBB seulement. Choix (police, alignement...) : valeurs prévues seulement.
+// ⚠️ À CHAQUE NOUVEAU BLOC : l'ajouter dans BLOCS, sinon il disparaît à l'enregistrement.
+
+'use strict';
+
+const crypto = require('crypto');
+const { nettoyerTexte } = require('../utils/sanitize');
+
+const MAX_BLOCS = 30;
+const MAX_PHOTOS = 12;
+const MAX_OCTETS = 200 * 1024;
+const MAX_ADRESSE = 1000;
+
+const COULEURS_DEFAUT = {
+  couleurPrincipale: '#c9a96e',
+  couleurSecondaire: '#1a1a1a',
+  couleurFond: '#ffffff',
+  couleurTexte: '#222222',
+  couleurTexteBouton: '#ffffff',
+};
+
+const objet = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+const texte = (v, max) => (typeof v === 'string' ? nettoyerTexte(v, max) : '');
+const choix = (v, permis) => (permis.includes(v) ? v : permis[0]);
+const couleur = (v, defaut) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : defaut);
+
+// Caractères refusés dans une adresse : guillemets, chevrons, barre inversée, espaces et caractères de contrôle
+const INTERDITS = /[\u0000- \u007F"'<>\\`]/;
+
+function adresseWeb(v) {
+  try {
+    const u = new URL(v);
+    return (u.protocol === 'https:' || u.protocol === 'http:') && !u.username && !u.password;
+  } catch {
+    return false;
+  }
+}
+
+// Lien d'un bouton : « https://... » ou « monsite.ca/page » (complété en https). Rien d'autre.
+function lien(v) {
+  if (typeof v !== 'string') return '';
+  let t = v.trim();
+  if (!t || t.length > MAX_ADRESSE || INTERDITS.test(t)) return '';
+  if (!/^https?:\/\//i.test(t)) {
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}([/?#].*)?$/i.test(t)) return '';
+    t = `https://${t}`;
+  }
+  return adresseWeb(t) ? t : '';
+}
+
+// Adresse d'une image : web, ou fichier du site (« /... », mais pas « //autre-site »)
+function image(v) {
+  if (typeof v !== 'string') return '';
+  const t = v.trim().replace(/ /g, '%20');
+  if (!t || t.length > MAX_ADRESSE || INTERDITS.test(t)) return '';
+  if (/^\/(?!\/)/.test(t)) return t;
+  return /^https?:\/\//i.test(t) && adresseWeb(t) ? t : '';
+}
+
+const BLOCS = {
+  Titre: (p) => ({
+    surtitre: texte(p.surtitre, 80),
+    titre: texte(p.titre, 150),
+    sousTitre: texte(p.sousTitre, 300),
+    alignement: choix(p.alignement, ['centre', 'gauche', 'droite']),
+  }),
+  TexteImage: (p) => ({
+    titre: texte(p.titre, 150),
+    texte: texte(p.texte, 3000),
+    photoUrl: image(p.photoUrl),
+    photoAlt: texte(p.photoAlt, 150),
+    position: choix(p.position, ['droite', 'gauche']),
+    boutonTexte: texte(p.boutonTexte, 40),
+    boutonLien: lien(p.boutonLien),
+  }),
+  Galerie: (p) => ({
+    titre: texte(p.titre, 150),
+    photos: (Array.isArray(p.photos) ? p.photos : []).slice(0, MAX_PHOTOS)
+      .map((x) => ({ url: image(objet(x).url), legende: texte(objet(x).legende, 150) })),
+  }),
+};
+
+// Réglages communs à toute la page
+function reglages(p) {
+  const r = {
+    nom: texte(p.nom, 100),
+    logoUrl: image(p.logoUrl),
+    police: choix(p.police, ['moderne', 'classique', 'manuscrite']),
+  };
+  Object.keys(COULEURS_DEFAUT).forEach((k) => { r[k] = couleur(p[k], COULEURS_DEFAUT[k]); });
+  return r;
+}
+
+function nettoyerPagePerso(page) {
+  const source = objet(page);
+  const ids = new Set();
+  const content = [];
+  for (const bloc of Array.isArray(source.content) ? source.content : []) {
+    if (content.length >= MAX_BLOCS) break;
+    const type = objet(bloc).type;
+    if (typeof type !== 'string' || !Object.prototype.hasOwnProperty.call(BLOCS, type)) continue;
+    const props = objet(bloc.props);
+    let id = typeof props.id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(props.id) ? props.id : '';
+    if (!id || ids.has(id)) id = `${type}-${crypto.randomUUID()}`;
+    ids.add(id);
+    content.push({ type, props: { id, ...BLOCS[type](props) } });
+  }
+  return { root: { props: reglages(objet(objet(source.root).props)) }, content };
+}
+
+// Vrai si la page reçue dépasse la limite : le serveur refuse alors, plutôt que de couper le contenu en silence
+function pageTropGrosse(page) {
+  return Buffer.byteLength(JSON.stringify(page) || '', 'utf8') > MAX_OCTETS;
+}
+
+module.exports = { nettoyerPagePerso, pageTropGrosse };
