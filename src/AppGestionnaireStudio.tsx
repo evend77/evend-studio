@@ -464,7 +464,7 @@ const VITRINES_FORMULAIRE_EN_ONGLET = [
   'vitrine-portfolio', 'vitrine-cv', 'vitrine-carte', 'vitrine-evenementiel', 'vitrine-retro', 'vitrine-bureau92', 'vitrine-gameretro',
   'vitrine-pro-entrepreneur', 'vitrine-pro-tech', 'vitrine-pro-beaute', 'vitrine-pro-mariage', 'vitrine-pro-sante', 'vitrine-paysager',
   'vitrine-avocat', 'vitrine-resto', 'vitrine-bistro', 'vitrine-foodtruck', 'vitrine-boulangerie', 'salon-coiffure',
-  'cours-yoga', 'cours-coach', 'cours-langues', 'cours-piano', 'cours-danse', 'cours-peinture', 'cours-cuisine', 'cours-equitation', 'agricole',
+  'cours-yoga', 'cours-coach', 'cours-langues', 'cours-piano', 'cours-danse', 'cours-peinture', 'cours-cuisine', 'cours-equitation', 'agricole', 'cours-web',
 ];
 
 function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = false }: AppGestionnaireProps) {

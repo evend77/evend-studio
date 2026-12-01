@@ -24,7 +24,7 @@ import ConfigTemplateResto              from './ConfigTemplateResto';
 import ConfigTemplateBistro             from './ConfigTemplateBistro';
 import ConfigTemplatePiano            from './ConfigTemplatePiano';
 import ConfigTemplateLangues          from './ConfigTemplateLangues';
-import ConfigTemplateFormationWeb       from '../studio/ConfigTemplateFormationWeb';
+import ConfigTemplateFormationWeb       from './ConfigTemplateFormationWeb';
 import ConfigTemplateEcoleCuisine       from './ConfigTemplateEcoleCuisine';
 import ConfigTemplateStudioYoga         from './ConfigTemplateStudioYoga';
 import ConfigTemplateEquitation         from './ConfigTemplateEquitation';
@@ -193,7 +193,7 @@ export default function ConfigTemplate({ vendeurId, templateId, ...resetProps }:
     if (templateId === 'cours-langues')
       return <ConfigTemplateLangues key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />;
     if (templateId === 'cours-web')
-      return wrapper('Formation Web', '#00d4ff', <ConfigTemplateFormationWeb key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
+      return <ConfigTemplateFormationWeb key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />;
     if (templateId === 'cours-cuisine')
       return <ConfigTemplateEcoleCuisine key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />;
     if (templateId === 'cours-yoga')
