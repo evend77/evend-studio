@@ -6,16 +6,18 @@ import { useState } from 'react';
 import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
 import PolitiquesVitrine from '../components/PolitiquesVitrine';
 import { texteSur, useCacherBadge, useLargeur, voile } from './communVitrine';
-import { adressePolice, completerPage, policeCSS } from './pagePersoCommun';
+import { adressePolice, AUCUN_ADDON, blocsDuMenu, completerPage, policeCSS } from './pagePersoCommun';
+import type { AddonsPage } from './pagePersoCommun';
 import { ContextePage, RenduBloc } from './BlocsPagePerso';
 
 interface Props {
   config?: any;          // sites.config au complet
   siteId?: number;
   vendeurId?: number;
+  addons?: AddonsPage;   // add-ons actifs (jamais en démo)
 }
 
-export default function TemplatePagePerso({ config: configSite, siteId, vendeurId }: Props) {
+export default function TemplatePagePerso({ config: configSite, siteId, vendeurId, addons = AUCUN_ADDON }: Props) {
   const page = completerPage(configSite && configSite.pagePerso);
   const r = page.root.props;
   const { racine, largeur } = useLargeur();
@@ -31,8 +33,8 @@ export default function TemplatePagePerso({ config: configSite, siteId, vendeurI
   const surCs = texteSur(cs);
   const pale = (a: string) => voile(surCs === '#fff' ? '#ffffff' : '#111111', a);
 
-  // Menu : les titres des blocs « Texte et image » et « Galerie » (5 au maximum)
-  const liens = page.content.filter(b => b.type !== 'Titre' && b.props.titre).slice(0, 5);
+  // Menu : les titres des blocs qui ont du contenu (5 au maximum)
+  const liens = blocsDuMenu(page.content, addons);
 
   const aller = (id: string) => {
     setMenu(false);
@@ -77,7 +79,7 @@ export default function TemplatePagePerso({ config: configSite, siteId, vendeurI
 
       {/* BLOCS */}
       <main style={{ flex: 1 }}>
-        <ContextePage.Provider value={{ reglages: r, mobile, edition: false }}>
+        <ContextePage.Provider value={{ reglages: r, mobile, edition: false, addons, siteId, vendeurId: vid }}>
           {page.content.map(b => (
             <div key={b.props.id} data-ancre={b.props.id}>
               <RenduBloc type={b.type} props={b.props} />

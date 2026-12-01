@@ -25,6 +25,8 @@ const COULEURS_DEFAUT = {
 };
 
 const objet = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+// Liste d'éléments : au plus « max », chacun reconstruit champ par champ
+const liste = (v, max, element) => (Array.isArray(v) ? v : []).slice(0, max).map((x) => element(objet(x)));
 const texte = (v, max) => (typeof v === 'string' ? nettoyerTexte(v, max) : '');
 const choix = (v, permis) => (permis.includes(v) ? v : permis[0]);
 const couleur = (v, defaut) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : defaut);
@@ -51,6 +53,12 @@ function lien(v) {
     t = `https://${t}`;
   }
   return adresseWeb(t) ? t : '';
+}
+
+// Vidéo : YouTube ou Vimeo seulement (même règle que lecteurVideo dans pagePersoCommun.ts)
+function video(v) {
+  const t = lien(v);
+  return /^https?:\/\/(?:(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)[A-Za-z0-9_-]{11}|(?:www\.|player\.)?vimeo\.com\/(?:video\/)?\d{5,12})(?:[?&#/]\S*)?$/.test(t) ? t : '';
 }
 
 // Adresse d'une image : web, ou fichier du site (« /... », mais pas « //autre-site »)
@@ -83,6 +91,39 @@ const BLOCS = {
     photos: (Array.isArray(p.photos) ? p.photos : []).slice(0, MAX_PHOTOS)
       .map((x) => ({ url: image(objet(x).url), legende: texte(objet(x).legende, 150) })),
   }),
+  Services: (p) => ({
+    titre: texte(p.titre, 150),
+    introduction: texte(p.introduction, 500),
+    services: liste(p.services, 20, (x) => ({ nom: texte(x.nom, 100), description: texte(x.description, 300), prix: texte(x.prix, 40) })),
+  }),
+  Horaires: (p) => ({
+    titre: texte(p.titre, 150),
+    jours: liste(p.jours, 10, (x) => ({ jour: texte(x.jour, 40), heures: texte(x.heures, 60) })),
+    note: texte(p.note, 200),
+  }),
+  Temoignages: (p) => ({
+    titre: texte(p.titre, 150),
+    temoignages: liste(p.temoignages, 8, (x) => ({ texte: texte(x.texte, 600), nom: texte(x.nom, 80), precision: texte(x.precision, 80) })),
+  }),
+  FAQ: (p) => ({
+    titre: texte(p.titre, 150),
+    questions: liste(p.questions, 20, (x) => ({ question: texte(x.question, 200), reponse: texte(x.reponse, 1000) })),
+  }),
+  Video: (p) => ({
+    titre: texte(p.titre, 150),
+    lien: video(p.lien),
+    legende: texte(p.legende, 200),
+  }),
+  // Add-ons : seulement des textes. L'activation de l'add-on n'est jamais lue d'ici.
+  Contact: (p) => ({
+    titre: texte(p.titre, 150),
+    introduction: texte(p.introduction, 500),
+    boutonTexte: texte(p.boutonTexte, 40),
+    confirmation: texte(p.confirmation, 200),
+  }),
+  Reservation: (p) => ({ surtitre: texte(p.surtitre, 80), titre: texte(p.titre, 150) }),
+  Abonnement: (p) => ({ surtitre: texte(p.surtitre, 80), titre: texte(p.titre, 150) }),
+  Sponsors: (p) => ({ titre: texte(p.titre, 150) }),
 };
 
 // Réglages communs à toute la page

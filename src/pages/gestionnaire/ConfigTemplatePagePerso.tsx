@@ -9,10 +9,12 @@ import type { Config, Data } from '@puckeditor/core';
 import '@puckeditor/core/no-external.css';
 import { Champ, ChampPhoto, Liste, ModalePhotos, styleBouton, styleChamp, televerser } from './CadreEditeurVitrine';
 import type { OutilsPhoto } from './CadreEditeurVitrine';
+import OngletFormulaireContact from './OngletFormulaireContact';
+import { FormulairePersoContext, completerFormulaire, lireFormulaire } from '../../addons/contact/formulairePersoVitrine';
 import { lienWeb, useLargeur, voile } from '../../templates/communVitrine';
-import { adressePolice, BLOCS_DEFAUT, completerPage, policeCSS, REGLAGES_DEFAUT } from '../../templates/pagePersoCommun';
-import type { PagePerso, PhotoGalerie, ReglagesPage } from '../../templates/pagePersoCommun';
-import { BlocGalerie, BlocTexteImage, BlocTitre, ContextePage } from '../../templates/BlocsPagePerso';
+import { adressePolice, AUCUN_ADDON, BLOCS_DEFAUT, blocsDuMenu, completerPage, lecteurVideo, policeCSS, REGLAGES_DEFAUT } from '../../templates/pagePersoCommun';
+import type { AddonsPage, BlocPage, PagePerso, PhotoGalerie, ReglagesPage } from '../../templates/pagePersoCommun';
+import { BlocAbonnement, BlocContact, BlocReservation, BlocSponsors, BlocFAQ, BlocGalerie, BlocHoraires, BlocServices, BlocTemoignages, BlocTexteImage, BlocTitre, BlocVideo, ContextePage } from '../../templates/BlocsPagePerso';
 
 const API = '/api';
 const MAX_BLOCS = 30;   // mêmes limites que le serveur
@@ -98,13 +100,62 @@ function ChampGalerie({ photos, onChange }: { photos: PhotoGalerie[]; onChange: 
   );
 }
 
+// Liste répétable (services, jours, témoignages, questions) : ajouter, retirer, monter, descendre
+function listeChamp(label: string, ajouter: string, max: number, vide: Record<string, string>, colonnes: [string, string, number, number?][], aide?: string): any {
+  return {
+    type: 'custom',
+    label,
+    render: ({ value, onChange }: any) => {
+      const elements: Record<string, string>[] = value || [];
+      return (
+        <div>
+          <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#333', marginBottom: aide ? 2 : 8 }}>{label} ({elements.length} / {max})</span>
+          {aide && <span style={{ display: 'block', fontSize: 11, color: '#888', marginBottom: 8 }}>{aide}</span>}
+          <Liste<Record<string, string>> elements={elements} onChange={onChange} vide={vide} ajouter={ajouter} max={max}
+            rendu={(el, maj) => (
+              <>
+                {colonnes.map(([cle, nom, taille, lignes]) => <Champ key={cle} label={nom} valeur={el[cle] || ''} max={taille} lignes={lignes} onChange={v => maj({ [cle]: v })} />)}
+              </>
+            )} />
+        </div>
+      );
+    },
+  };
+}
+
+function ChampVideo({ valeur, onChange }: { valeur: string; onChange: (v: string) => void }) {
+  const invalide = !!valeur.trim() && !lecteurVideo(valeur);
+  return (
+    <div>
+      <Champ label="Lien de la vidéo" valeur={valeur} max={1000} placeholder="https://www.youtube.com/watch?v=..." onChange={onChange} />
+      {invalide
+        ? <p role="alert" style={{ fontSize: 12, color: '#dc2626', margin: '-6px 0 0' }}>Lien non reconnu : YouTube ou Vimeo seulement.</p>
+        : <p style={{ fontSize: 11, color: '#888', margin: '-6px 0 0' }}>YouTube ou Vimeo seulement.</p>}
+    </div>
+  );
+}
+
+// Add-ons actifs et formulaire de contact, pour l'aperçu et les réglages
+const SiteContext = createContext<{ addons: AddonsPage; formulaire: any; ouvrirFormulaire: () => void }>({ addons: AUCUN_ADDON, formulaire: null, ouvrirFormulaire: () => {} });
+
+function BoutonFormulaire() {
+  const { ouvrirFormulaire } = useContext(SiteContext);
+  return (
+    <div>
+      <button type="button" style={styleBouton} onClick={ouvrirFormulaire}>📨 Champs et couleurs du formulaire</button>
+      <p style={{ fontSize: 11, color: '#888', margin: '6px 0 0' }}>Les messages arrivent dans MESSAGERIE. Si vous personnalisez le formulaire, ses textes remplacent ceux ci-dessus.</p>
+    </div>
+  );
+}
+
 // ─── APERÇU DE LA PAGE ────────────────────────────────────────────────────────
 
 function ApercuPage({ reglages: r, children }: { reglages: ReglagesPage; children: React.ReactNode }) {
   const { racine, largeur } = useLargeur();
   const mobile = largeur <= 768;
   const content = usePuckPage(s => s.appState.data.content) as any[];
-  const liens = content.filter(b => b.type !== 'Titre' && b.props.titre).slice(0, 5);
+  const { addons, formulaire } = useContext(SiteContext);
+  const liens = blocsDuMenu(content as BlocPage[], addons);
   return (
     <div ref={racine} className="pp" style={{ fontFamily: policeCSS(r.police), background: r.couleurFond, color: r.couleurTexte }}>
       <link rel="stylesheet" href={adressePolice(r.police)} />
@@ -124,9 +175,11 @@ function ApercuPage({ reglages: r, children }: { reglages: ReglagesPage; childre
           : <span style={{ display: 'flex', gap: 24, fontSize: 14, fontWeight: 500, minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap' }}>{liens.map(b => <span key={b.props.id}>{b.props.titre}</span>)}</span>
         )}
       </div>
-      <ContextePage.Provider value={{ reglages: r, mobile, edition: true }}>
-        <div style={{ minHeight: 240 }}>{children}</div>
-      </ContextePage.Provider>
+      <FormulairePersoContext.Provider value={formulaire}>
+        <ContextePage.Provider value={{ reglages: r, mobile, edition: true, addons }}>
+          <div style={{ minHeight: 240 }}>{children}</div>
+        </ContextePage.Provider>
+      </FormulairePersoContext.Provider>
       <div style={{ padding: '20px 16px', background: r.couleurSecondaire, textAlign: 'center', fontSize: 12, color: '#999' }}>
         Pied de page automatique : infolettre et politiques
       </div>
@@ -185,6 +238,88 @@ const CONFIG: Config<any> = {
       },
       defaultProps: BLOCS_DEFAUT.Galerie,
       render: (props: any) => <BlocGalerie {...props} />,
+    },
+    Services: {
+      label: 'Services et prix',
+      fields: {
+        titre: texte('Titre (aussi affiché dans le menu)', 150),
+        introduction: texte('Introduction (facultative)', 500, 3),
+        services: listeChamp('Services', '+ Ajouter un service', 20, { nom: '', description: '', prix: '' },
+          [['nom', 'Nom', 100], ['description', 'Description', 300, 2], ['prix', 'Prix (ex. : 25 $)', 40]]),
+      },
+      defaultProps: BLOCS_DEFAUT.Services,
+      render: (props: any) => <BlocServices {...props} />,
+    },
+    Horaires: {
+      label: 'Horaires',
+      fields: {
+        titre: texte('Titre (aussi affiché dans le menu)', 150),
+        jours: listeChamp('Jours', '+ Ajouter une ligne', 10, { jour: '', heures: '' },
+          [['jour', 'Jour', 40], ['heures', 'Heures (ex. : 9 h à 17 h, ou Fermé)', 60]], 'Une ligne sans heures n’est pas affichée.'),
+        note: texte('Note (facultative)', 200, 2),
+      },
+      defaultProps: BLOCS_DEFAUT.Horaires,
+      render: (props: any) => <BlocHoraires {...props} />,
+    },
+    Temoignages: {
+      label: 'Témoignages',
+      fields: {
+        titre: texte('Titre (aussi affiché dans le menu)', 150),
+        temoignages: listeChamp('Témoignages', '+ Ajouter un témoignage', 8, { texte: '', nom: '', precision: '' },
+          [['texte', 'Commentaire', 600, 4], ['nom', 'Nom du client', 80], ['precision', 'Précision (ville, service...)', 80]], 'Inscrivez de vrais commentaires de vos clients, avec leur accord.'),
+      },
+      defaultProps: BLOCS_DEFAUT.Temoignages,
+      render: (props: any) => <BlocTemoignages {...props} />,
+    },
+    FAQ: {
+      label: 'FAQ',
+      fields: {
+        titre: texte('Titre (aussi affiché dans le menu)', 150),
+        questions: listeChamp('Questions', '+ Ajouter une question', 20, { question: '', reponse: '' },
+          [['question', 'Question', 200], ['reponse', 'Réponse', 1000, 4]]),
+      },
+      defaultProps: BLOCS_DEFAUT.FAQ,
+      render: (props: any) => <BlocFAQ {...props} />,
+    },
+    Video: {
+      label: 'Vidéo',
+      fields: {
+        titre: texte('Titre (aussi affiché dans le menu)', 150),
+        lien: { type: 'custom', label: 'Lien de la vidéo', render: ({ value, onChange }: any) => <ChampVideo valeur={value || ''} onChange={onChange} /> },
+        legende: texte('Légende (facultative)', 200),
+      },
+      defaultProps: BLOCS_DEFAUT.Video,
+      render: (props: any) => <BlocVideo {...props} />,
+    },
+    Contact: {
+      label: 'Formulaire de contact',
+      fields: {
+        titre: texte('Titre (aussi affiché dans le menu)', 150),
+        introduction: texte('Introduction (facultative)', 500, 3),
+        boutonTexte: texte('Texte du bouton', 40),
+        confirmation: texte('Message après l’envoi', 200, 2),
+        reglagesFormulaire: { type: 'custom', label: 'Formulaire', render: () => <BoutonFormulaire /> },
+      },
+      defaultProps: BLOCS_DEFAUT.Contact,
+      render: (props: any) => <BlocContact {...props} />,
+    },
+    Reservation: {
+      label: 'Réservation (add-on)',
+      fields: { surtitre: texte('Petit texte au-dessus', 80), titre: texte('Titre (aussi affiché dans le menu)', 150) },
+      defaultProps: BLOCS_DEFAUT.Reservation,
+      render: (props: any) => <BlocReservation {...props} />,
+    },
+    Abonnement: {
+      label: 'Abonnement (add-on)',
+      fields: { surtitre: texte('Petit texte au-dessus', 80), titre: texte('Titre (aussi affiché dans le menu)', 150) },
+      defaultProps: BLOCS_DEFAUT.Abonnement,
+      render: (props: any) => <BlocAbonnement {...props} />,
+    },
+    Sponsors: {
+      label: 'Sponsors (add-on)',
+      fields: { titre: texte('Titre', 150) },
+      defaultProps: BLOCS_DEFAUT.Sponsors,
+      render: (props: any) => <BlocSponsors {...props} />,
     },
   },
 };
@@ -278,6 +413,22 @@ export default function ConfigTemplatePagePerso({ vendeurId }: { vendeurId: stri
   const [choisir, setChoisir] = useState<((url: string) => void) | null>(null);
   const donnees = useRef<any>(null);
   const enregistree = useRef('');
+  const [addons, setAddons] = useState<AddonsPage>(AUCUN_ADDON);
+  const [formulaire, setFormulaire] = useState<any>(null);
+  const [formulaireModifie, setFormulaireModifie] = useState(false);
+  const [formulaireOuvert, setFormulaireOuvert] = useState(false);
+  const versionFormulaire = useRef(0);
+
+  useEffect(() => {
+    let annule = false;
+    fetch(`${API}/gestionnaires/${vendeurId}/options`)
+      .then(r => (r.ok ? r.json() : {}))
+      .then((o: any) => { if (!annule) setAddons({ reservation: !!o?.reservation_ecole, abonnement: !!o?.abonnement_ecole, sponsors: !!o?.pub_sponsor }); })
+      .catch(() => {});
+    return () => { annule = true; };
+  }, [vendeurId]);
+
+  const contexteSite = useMemo(() => ({ addons, formulaire, ouvrirFormulaire: () => setFormulaireOuvert(true) }), [addons, formulaire]);
 
   // Tant que le chargement n'a pas réussi, rien ne peut être enregistré
   // (sinon la page de départ écraserait le vrai contenu).
@@ -296,6 +447,8 @@ export default function ConfigTemplatePagePerso({ vendeurId }: { vendeurId: stri
         const page = completerPage(site?.config?.pagePerso);
         donnees.current = page;
         enregistree.current = empreinte(page);
+        setFormulaire(lireFormulaire(site?.config) ?? null);
+        setFormulaireModifie(false);
         setDepart(page);
         setModifie(false);
       })
@@ -304,11 +457,11 @@ export default function ConfigTemplatePagePerso({ vendeurId }: { vendeurId: stri
   }, [vendeurId, essai]);
 
   useEffect(() => {
-    if (!modifie) return;
+    if (!modifie && !formulaireModifie) return;
     const avertir = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
     window.addEventListener('beforeunload', avertir);
     return () => window.removeEventListener('beforeunload', avertir);
-  }, [modifie]);
+  }, [modifie, formulaireModifie]);
 
   const outils = useMemo<OutilsPhoto>(() => ({
     envoyer: async f => {
@@ -341,12 +494,13 @@ export default function ConfigTemplatePagePerso({ vendeurId }: { vendeurId: stri
     }
     setMessage('');
     setEtat('saving');
+    const version = versionFormulaire.current;
     try {
       const res = await fetch(`${API}/studio/sites/${vendeurId}/config`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token') || ''}` },
         credentials: 'include',
-        body: JSON.stringify({ config: { pagePerso: page }, template_id: 'vitrine-perso' }),
+        body: JSON.stringify({ config: { pagePerso: page, ...(formulaireModifie ? { formulaireVitrine: formulaire } : {}) }, template_id: 'vitrine-perso' }),
       });
       if (!res.ok) {
         const corps = await res.json().catch(() => null);
@@ -355,7 +509,9 @@ export default function ConfigTemplatePagePerso({ vendeurId }: { vendeurId: stri
       enregistree.current = JSON.stringify(page);
       const encore = empreinte(donnees.current) !== enregistree.current;
       setModifie(encore);
-      setEtat(encore ? 'idle' : 'saved');
+      const formulaireChange = versionFormulaire.current !== version;
+      if (!formulaireChange) setFormulaireModifie(false);
+      setEtat(encore || formulaireChange ? 'idle' : 'saved');
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'L’enregistrement a échoué.');
       setEtat('error');
@@ -379,8 +535,8 @@ export default function ConfigTemplatePagePerso({ vendeurId }: { vendeurId: stri
     <div style={{ display: 'flex', flexDirection: 'column', height: 'calc(100vh - 130px)', minHeight: 560, fontFamily: "'Inter', sans-serif", background: '#fff', color: '#1a1a1a' }}>
       <style>{COULEURS_EDITEUR}</style>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', padding: '8px 12px', background: '#1a1a1a', flexShrink: 0 }}>
-        <span role="status" style={{ fontSize: 12, color: message ? '#fca5a5' : modifie ? '#fbbf24' : '#bbb' }}>
-          {message || (modifie ? 'Modifications non enregistrées' : 'Glissez un bloc dans la page, puis cliquez dessus pour le modifier.')}
+        <span role="status" style={{ fontSize: 12, color: message ? '#fca5a5' : modifie || formulaireModifie ? '#fbbf24' : '#bbb' }}>
+          {message || (modifie || formulaireModifie ? 'Modifications non enregistrées' : 'Glissez un bloc dans la page, puis cliquez dessus pour le modifier.')}
         </span>
         <button type="button" onClick={sauvegarder} disabled={etat === 'saving' || envoi}
           style={{ ...styleBouton, marginLeft: 'auto', border: 'none', color: '#fff', background: etat === 'saved' ? '#16a34a' : etat === 'error' ? '#dc2626' : '#a8873f' }}>
@@ -390,10 +546,28 @@ export default function ConfigTemplatePagePerso({ vendeurId }: { vendeurId: stri
 
       <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
         <OutilsContext.Provider value={outils}>
-          <Puck config={CONFIG} data={depart as any} onChange={surChangement} dictionary={FRANCAIS} viewports={ECRANS}
-            overrides={REMPLACEMENTS} headerTitle="Ma page personnalisée" height="100%" />
+          <SiteContext.Provider value={contexteSite}>
+            <Puck config={CONFIG} data={depart as any} onChange={surChangement} dictionary={FRANCAIS} viewports={ECRANS}
+              overrides={REMPLACEMENTS} headerTitle="Ma page personnalisée" height="100%" />
+          </SiteContext.Provider>
         </OutilsContext.Provider>
       </div>
+
+      {formulaireOuvert && (
+        <div onClick={() => setFormulaireOuvert(false)} style={{ position: 'fixed', inset: 0, zIndex: 3000, background: 'rgba(0,0,0,.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 }}>
+          <div role="dialog" aria-modal="true" aria-label="Formulaire de contact" onClick={e => e.stopPropagation()} style={{ background: '#fff', borderRadius: 14, width: '100%', maxWidth: 520, maxHeight: '88vh', display: 'flex', flexDirection: 'column' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', borderBottom: '1px solid #eee' }}>
+              <strong>Formulaire de contact</strong>
+              <button type="button" style={styleBouton} onClick={() => setFormulaireOuvert(false)}>Terminé</button>
+            </div>
+            <div style={{ padding: 16, overflowY: 'auto' }}>
+              <OngletFormulaireContact cle="pagePerso" valeur={completerFormulaire(formulaire)}
+                onChange={v => { versionFormulaire.current += 1; setFormulaire(v); setFormulaireModifie(true); setEtat('idle'); setMessage(''); }} />
+              <p style={{ fontSize: 12, color: '#888' }}>Fermez, puis cliquez sur « Enregistrer ».</p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {envoi && (
         <div role="alert" style={{ position: 'fixed', inset: 0, zIndex: 3100, background: 'rgba(0,0,0,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 16, fontWeight: 700 }}>

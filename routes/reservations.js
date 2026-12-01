@@ -70,7 +70,7 @@ function lirePrix(texte) {
 const TEMPLATES_ADDON_RESERVATION = new Set([
   'cours-danse', 'cours-peinture', 'cours-cuisine', 'cours-equitation', 'agricole', 'vitrine-portfolio', 'vitrine-cv', 'vitrine-carte', 'vitrine-evenementiel',
   'vitrine-retro', 'vitrine-bureau92', 'vitrine-gameretro', 'vitrine-pro-entrepreneur',
-  'vitrine-pro-tech', 'vitrine-pro-beaute', 'vitrine-pro-mariage', 'vitrine-pro-sante', 'vitrine-paysager', 'vitrine-avocat', 'vitrine-resto', 'salon-coiffure', 'vitrine-bistro', 'vitrine-foodtruck', 'vitrine-boulangerie', 'cours-yoga', 'cours-coach', 'cours-langues', 'cours-piano',
+  'vitrine-pro-tech', 'vitrine-pro-beaute', 'vitrine-pro-mariage', 'vitrine-pro-sante', 'vitrine-paysager', 'vitrine-avocat', 'vitrine-resto', 'salon-coiffure', 'vitrine-bistro', 'vitrine-foodtruck', 'vitrine-boulangerie', 'cours-yoga', 'cours-coach', 'cours-langues', 'cours-piano', 'vitrine-perso',
   'reservation-restaurant', // tables : réservées par routes/tables.js ; courriels par le SMTP du gestionnaire seulement
   'reservation-service',    // rendez-vous : pris par routes/rendezvous.js ; courriels par le SMTP du gestionnaire seulement
   'reservation-spectacle', // billets : réservés par routes/sieges.js ; courriels (rappel, annulation) par le SMTP du gestionnaire seulement
