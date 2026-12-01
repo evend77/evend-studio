@@ -68,7 +68,7 @@ import TemplateBoutiqueOrbite from '../templates/TemplateBoutiqueOrbite';
 import TemplateBoutiqueRetro from '../templates/TemplateBoutiqueRetro';
 import TemplateBoutiqueArcade from '../templates/TemplateBoutiqueArcade';
 import TemplateBoutiqueVapeur from '../templates/TemplateBoutiqueVapeur';
-import TemplateAgricole               from '../templates/TemplateAgricole';
+import TemplateAgricole, { lireConfigAgricole } from '../templates/TemplateAgricole';
 import TemplateVitrineProSante, { lireConfigProSante } from '../templates/TemplateVitrineProSante';
 import TemplateVitrineProMariage, { lireConfigProMariage } from '../templates/TemplateVitrineProMariage';
 import TemplateVitrineProBeaute, { lireConfigProBeaute } from '../templates/TemplateVitrineProBeaute';
@@ -2053,7 +2053,7 @@ const DEMO_CONFIG_GENERIQUE = {
 
 // Templates de la catégorie « Sites Vitrine » (même liste que le menu VITRINE du tableau de bord)
 // Ces vitrines affichent les politiques directement dans leur pied de page
-const VITRINES_POLITIQUES_INTEGREES = new Set(['salon-coiffure', 'vitrine-resto', 'cours-cuisine', 'cours-equitation']);
+const VITRINES_POLITIQUES_INTEGREES = new Set(['salon-coiffure', 'vitrine-resto', 'cours-cuisine', 'cours-equitation', 'agricole']);
 
 const IDS_SITES_VITRINE = new Set(
   templatesDeCategorie(CATEGORIES.find(c => c.id === 'vitrines')!, TEMPLATES).map(t => t.id)
@@ -2157,7 +2157,7 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
     if (templateId === 'vitrine-foodtruck')        return <TemplateFoodTruck config={lireConfigFoodTruck(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-boulangerie')      return <TemplateBoulangerie config={lireConfigBoulangerie(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'cours-coach')              return <TemplateCoachVie config={lireConfigCoach(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
-    if (templateId === 'agricole')                 return <TemplateAgricole config={config} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
+    if (templateId === 'agricole')                 return <TemplateAgricole config={lireConfigAgricole(config)} vendeurId={Number(vendeurId || 0)} siteId={siteId} reservationActive={!isDemo && !!options?.reservation_ecole} abonnementActive={!isDemo && !!options?.abonnement_ecole} pubActive={!isDemo && !!options?.pub_sponsor} />;
     if (templateId === 'vitrine-pro-sante')        return <TemplateVitrineProSante config={lireConfigProSante(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-pro-mariage')      return <TemplateVitrineProMariage config={lireConfigProMariage(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-pro-beaute')       return <TemplateVitrineProBeaute config={lireConfigProBeaute(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;

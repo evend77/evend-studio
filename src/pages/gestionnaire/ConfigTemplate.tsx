@@ -9,7 +9,7 @@ import ConfigTemplateLocationAstro      from './ConfigTemplateLocationAstro';
 import ConfigTemplateSpectacle          from '../studio/ConfigTemplateSpectacle';
 import ConfigTemplateCagnottePro        from '../studio/ConfigTemplateCagnottePro';
 import ConfigTemplateBoutiqueSimple     from '../studio/ConfigTemplateBoutiqueSimple';
-import ConfigTemplateAgricole           from '../studio/ConfigTemplateAgricole';
+import ConfigTemplateAgricole           from './ConfigTemplateAgricole';
 import ConfigTemplateVitrineProSante    from './ConfigTemplateVitrineProSante';
 import ConfigTemplateVitrineProMariage  from './ConfigTemplateVitrineProMariage';
 import ConfigTemplateVitrineProBeaute   from './ConfigTemplateVitrineProBeaute';
@@ -160,7 +160,7 @@ export default function ConfigTemplate({ vendeurId, templateId, ...resetProps }:
 
   // ── Agricole ──
   if (templateId === 'agricole') {
-    return <ConfigTemplateAgricole key="agricole" vendeurId={vendeurId.toString()} templateId="agricole" onSauvegarde={onSauvegarde} />;
+    return <ConfigTemplateAgricole key="agricole" vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />;
   }
 
   // ── Boutique ──

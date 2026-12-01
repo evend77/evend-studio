@@ -68,14 +68,14 @@ function lirePrix(texte) {
 // Templates où les réservations passent par l'add-on : l'option doit être active.
 // ⚠️ Ajouter ici chaque template branché à l'add-on. Les templates « reservation-* » ont leur propre formulaire.
 const TEMPLATES_ADDON_RESERVATION = new Set([
-  'cours-danse', 'cours-peinture', 'cours-cuisine', 'cours-equitation', 'vitrine-portfolio', 'vitrine-cv', 'vitrine-carte', 'vitrine-evenementiel',
+  'cours-danse', 'cours-peinture', 'cours-cuisine', 'cours-equitation', 'agricole', 'vitrine-portfolio', 'vitrine-cv', 'vitrine-carte', 'vitrine-evenementiel',
   'vitrine-retro', 'vitrine-bureau92', 'vitrine-gameretro', 'vitrine-pro-entrepreneur',
   'vitrine-pro-tech', 'vitrine-pro-beaute', 'vitrine-pro-mariage', 'vitrine-pro-sante', 'vitrine-paysager', 'vitrine-avocat', 'vitrine-resto', 'salon-coiffure', 'vitrine-bistro', 'vitrine-foodtruck', 'vitrine-boulangerie', 'cours-yoga', 'cours-coach', 'cours-langues', 'cours-piano',
 ]);
 
 // ── Construit le bloc de détails, n'affiche que ce qui s'applique au type de réservation ──
 function construireDetailsReservationHtml(reservation, dispo) {
-  const vitrine = String(dispo?.template_id || '').startsWith('vitrine-'); // mots neutres hors des cours
+  const vitrine = String(dispo?.template_id || '').startsWith('vitrine-') || dispo?.template_id === 'agricole'; // mots neutres hors des cours
   const dateDebut = new Date(reservation.date_debut).toLocaleString('fr-CA', {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
     hour: '2-digit', minute: '2-digit'

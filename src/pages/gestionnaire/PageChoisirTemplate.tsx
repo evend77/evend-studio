@@ -1121,7 +1121,7 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
         {
           titre: 'Ferme & producteurs',
           templates: [
-            { id: 'agricole', titre: 'Vitrine Agricole', desc: "Site vitrine de ferme, sans paiement en ligne : vos produits, Notre ferme, philosophie et visites. Le visiteur envoie une demande de commande par courriel (Messagerie), vous le contactez ensuite. Textes, couleurs et sections réglables.", icone: '🌾', couleur: '#c9854a', disponible: true },
+            { id: 'agricole', titre: 'Vitrine Agricole', desc: "Site vitrine de ferme, sans commande en ligne : vos produits, Notre ferme, philosophie, visites et vidéo d'entête. Le visiteur vous écrit et le message arrive dans votre Messagerie. Textes, couleurs et sections réglables.", icone: '🌾', couleur: '#c9854a', disponible: true },
           ]
         },
         {

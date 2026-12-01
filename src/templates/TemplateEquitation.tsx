@@ -263,7 +263,7 @@ export const CONFIG_EQUITATION_DEFAUT: ConfigEquitation = {
   couleurTexte: '#2c1f1a',
   couleurFondSombre: '#1a0f0a',
 
-  photoHero: 'https://images.pexels.com/photos/1134166/pexels-photo-1134166.jpeg?auto=compress&cs=tinysrgb&w=1600',
+  photoHero: 'https://images.pexels.com/photos/18889729/pexels-photo-18889729/free-photo-of-wooden-fence-on-a-meadow.jpeg?auto=compress&cs=tinysrgb&w=1600',
   photoAPropos1: 'https://images.pexels.com/photos/635499/pexels-photo-635499.jpeg?auto=compress&cs=tinysrgb&w=900',
   photoAPropos2: 'https://images.pexels.com/photos/1996333/pexels-photo-1996333.jpeg?auto=compress&cs=tinysrgb&w=900',
   photoAPropos3: 'https://images.pexels.com/photos/52500/horse-herd-fog-nature-52500.jpeg?auto=compress&cs=tinysrgb&w=900',
