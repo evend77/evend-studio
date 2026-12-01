@@ -77,7 +77,7 @@ export default function MesBilletsSpectacle({ gestionnaireId }: { gestionnaireId
   const reps = new Map<string, { id: string; titre: string; date: string; heure: string; capacite: number | null }>();
   config.representations.forEach(r => reps.set(r.id, { id: r.id, titre: r.artiste, date: r.date, heure: r.heure, capacite: nbSieges(config.salles.find(s => s.id === r.salleId)) }));
   donnees.billets.forEach(b => { if (!reps.has(b.representation_id)) reps.set(b.representation_id, { id: b.representation_id, titre: `${b.titre} (retirée)`, date: b.date, heure: b.heure, capacite: null }); });
-  const listeReps = [...reps.values()].sort((a, b) => `${a.date} ${a.heure}`.localeCompare(`${b.date} ${b.heure}`));
+  const listeReps = Array.from(reps.values()).sort((a, b) => `${a.date} ${a.heure}`.localeCompare(`${b.date} ${b.heure}`));
   const aujourdhui = new Date().toLocaleDateString('sv-SE');
   const rep = listeReps.find(r => r.id === choix) || listeReps.find(r => r.date >= aujourdhui) || listeReps[listeReps.length - 1];
 
