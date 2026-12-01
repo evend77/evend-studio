@@ -3,13 +3,13 @@
 // Le contenu est enregistré dans config.agricole du site (les anciens réglages « à plat » sont repris au chargement).
 
 import { useState } from 'react';
-import TemplateAgricole, { CONFIG_AGRICOLE_DEFAUT, completerAgricole, lireConfigAgricole } from '../../templates/TemplateAgricole';
+import TemplateAgricole, { BOEUFS_DEFAUT, CONFIG_AGRICOLE_DEFAUT, completerAgricole, lireConfigAgricole } from '../../templates/TemplateAgricole';
 import type { ConfigAgricole, SectionConfig, ProduitAgricole, EngagementFerme } from '../../templates/TemplateAgricole';
 import CadreEditeurVitrine, { Champ, ChampPhoto, Liste, Titre, styleBouton, styleChamp } from './CadreEditeurVitrine';
 
 const ONGLETS = [
   { id: 'identite', nom: '🌾 Identité' },
-  { id: 'entete', nom: '🎬 Entête et vidéo' },
+  { id: 'entete', nom: '🐂 Entête, bœufs et vidéo' },
   { id: 'apparence', nom: '🎨 Couleurs et police' },
   { id: 'sections', nom: '📐 Sections' },
   { id: 'produits', nom: '🧺 Produits' },
@@ -108,6 +108,15 @@ function Case({ label, coche, onChange }: { label: string; coche: boolean; onCha
 }
 
 // Prix : le texte tapé reste tel quel pendant la saisie (virgule ou point)
+function Curseur({ label, valeur, min, max, pas = 1, unite, onChange }: { label: string; valeur: number; min: number; max: number; pas?: number; unite: string; onChange: (v: number) => void }) {
+  return (
+    <label style={styleLibelle}>
+      {label} : {valeur} {unite}
+      <input type="range" aria-label={label} value={valeur} min={min} max={max} step={pas} onChange={e => onChange(Number(e.target.value))} style={{ width: '100%', display: 'block', marginTop: 6 }} />
+    </label>
+  );
+}
+
 function ChampPrix({ valeur, onChange }: { valeur: number; onChange: (v: number) => void }) {
   const [texte, setTexte] = useState(valeur ? String(valeur) : '');
   const lu = (t: string) => Number(t.replace(',', '.')) || 0;
@@ -160,6 +169,30 @@ export default function ConfigTemplateAgricole({ vendeurId, onSauvegarde }: Prop
 
             {onglet === 'entete' && (
               <>
+                <Titre>Attelage de bœufs</Titre>
+                <Case label="Afficher les bœufs" coche={config.boeufsActif} onChange={v => maj('boeufsActif', v)} />
+                <Curseur label="Grosseur" valeur={config.boeufsTaille} min={50} max={200} pas={5} unite="%" onChange={v => maj('boeufsTaille', v)} />
+                <Curseur label="Hauteur à partir du bas" valeur={config.boeufsHauteur} min={0} max={200} pas={5} unite="px" onChange={v => maj('boeufsHauteur', v)} />
+                <Curseur label="Durée d’une traversée (plus petit = plus vite)" valeur={config.boeufsDuree} min={5} max={40} unite="s" onChange={v => maj('boeufsDuree', v)} />
+                <Case label="Les bœufs repassent" coche={config.boeufsRepete} onChange={v => maj('boeufsRepete', v)} />
+                <Curseur label="Attente entre deux passages" valeur={config.boeufsPause} min={0} max={60} unite="s" onChange={v => maj('boeufsPause', v)} />
+                <Case label="Aller-retour (ils reviennent en sens inverse)" coche={config.boeufsAllerRetour} onChange={v => maj('boeufsAllerRetour', v)} />
+
+                <Titre>Lumière derrière les bœufs</Titre>
+                <Choix label="Lumière" valeur={config.lueurStyle} options={[['doree', 'Lueur dorée'], ['aucune', 'Sans lumière']]} onChange={v => maj('lueurStyle', v)} />
+                {config.lueurStyle === 'doree' && <Couleur label="Couleur de la lueur" valeur={config.couleurLueur} onChange={v => maj('couleurLueur', v)} />}
+
+                <Titre>Poussière et herbe</Titre>
+                <Case label="Poussière derrière la charrue" coche={config.poussiereActive} onChange={v => maj('poussiereActive', v)} />
+                {config.poussiereActive && <Couleur label="Couleur de la poussière" valeur={config.couleurPoussiere} onChange={v => maj('couleurPoussiere', v)} />}
+                <Case label="Herbe qui bouge au vent" coche={config.herbeActive} onChange={v => maj('herbeActive', v)} />
+                {config.herbeActive && <Couleur label="Couleur de l’herbe" valeur={config.couleurPrairie} onChange={v => maj('couleurPrairie', v)} />}
+
+                <Titre>Votre propre animation (facultatif)</Titre>
+                <Note>Il faut une image <strong>animée à fond transparent</strong> (GIF, ou WebP de moins de 1,5 Mo et de 2000 px maximum), tournée vers la droite. Vide : les bœufs fournis.</Note>
+                <ChampPhoto label="Image animée" valeur={config.boeufsImage} onChange={v => maj('boeufsImage', v)} outils={outils} />
+                {!config.boeufsImage && <img src={BOEUFS_DEFAUT} alt="Bœufs fournis" style={{ width: 200, maxWidth: '100%', display: 'block', background: '#ddd5c5', borderRadius: 8, marginBottom: 16 }} />}
+
                 <Titre>Vidéo de fond</Titre>
                 <Case label="Jouer la vidéo (sans son, en boucle)" coche={config.videoActive} onChange={v => maj('videoActive', v)} />
                 <Champ label="Adresse de la vidéo MP4" valeur={config.videoHero} onChange={v => maj('videoHero', v)} max={1000} placeholder="https://…/ma-video.mp4"

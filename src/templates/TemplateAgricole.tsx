@@ -5,7 +5,7 @@
 // Contenu enregistré dans config.agricole du site (les anciens réglages « à plat » sont encore lus).
 // Add-ons : Réservation, Abonnement, Contact → messagerie, Infolettre, Pub sponsor, politiques, « Cacher Propulsé par ».
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import AddonContactVitrine, { ChampFormulaire } from '../addons/contact/AddonContactVitrine';
 import AddonReservationEcole from '../addons/reservation-ecole/AddonReservationEcole';
 import AddonAbonnementEcole from '../addons/abonnement-ecole/AddonAbonnementEcole';
@@ -34,6 +34,11 @@ export interface ConfigAgricole {
   heroTitre1: string; heroTitre2: string; heroDescription: string;
   heroBouton: string; heroPhoto: string; heroSousTitre: string;
   videoActive: boolean; videoHero: string; noirceurHero: number;
+  // Attelage de bœufs, lueur, poussière, herbe
+  boeufsActif: boolean; boeufsImage: string; boeufsTaille: number; boeufsHauteur: number;
+  boeufsDuree: number; boeufsPause: number; boeufsRepete: boolean; boeufsAllerRetour: boolean;
+  lueurStyle: string; couleurLueur: string; poussiereActive: boolean; couleurPoussiere: string;
+  herbeActive: boolean; couleurPrairie: string;
   produitsTitre: string; produitsSousTitre: string;
   produits: ProduitAgricole[];
   prixVisibles: boolean; voirToutTexte: string; filtreTousTexte: string; ecrireProduitTexte: string;
@@ -79,7 +84,7 @@ export const CONFIG_AGRICOLE_DEFAUT: ConfigAgricole = {
   heroTitre1:'De la Terre,', heroTitre2:"pour l'Âme",
   heroDescription:'Des légumes cultivés avec soin, récoltés au petit matin, pour une fraîcheur incomparable à votre table.',
   heroBouton:'Découvrir nos récoltes', heroSousTitre:'FRAÎCHAGE · DE LA TERRE · RÉCOLTE DU JOUR',
-  heroPhoto:'https://images.pexels.com/photos/533280/pexels-photo-533280.jpeg?auto=compress&cs=tinysrgb&w=1600',
+  heroPhoto:'https://images.pexels.com/photos/8402141/pexels-photo-8402141.jpeg?auto=compress&cs=tinysrgb&w=1600',
   produitsTitre:'Nos Produits', produitsSousTitre:'RÉCOLTE DU MOMENT',
   produits:PRODUITS_DEFAUT,
   philosophieTitre:'Le goût authentique de la terre',
@@ -114,6 +119,10 @@ export const CONFIG_AGRICOLE_DEFAUT: ConfigAgricole = {
   telephone:'(450) 555-1234', email:'contact@terranostra.ca', heures:'Mer & Sam : 8h – 12h',
   sloganFooter:'Produits maraîchers cultivés avec passion, récoltés à la main, livrés à votre table.',
   videoActive:true, videoHero:'', noirceurHero:65,
+  boeufsActif:true, boeufsImage:'', boeufsTaille:100, boeufsHauteur:10,
+  boeufsDuree:12, boeufsPause:5, boeufsRepete:true, boeufsAllerRetour:false,
+  lueurStyle:'doree', couleurLueur:'#e8b45c', poussiereActive:true, couleurPoussiere:'#b08e62',
+  herbeActive:false, couleurPrairie:'#4a6b35',
   prixVisibles:true, voirToutTexte:'VOIR TOUT →', filtreTousTexte:'Tous', ecrireProduitTexte:'Nous écrire à propos de ce produit',
   philosophieSurtitre:'NOTRE PHILOSOPHIE',
   visiteSurtitre:'NOUS RENDRE VISITE', visiteBouton:'Nous écrire',
@@ -180,6 +189,14 @@ export function completerAgricole(c: any): ConfigAgricole {
     police: r.police === 'serif' || r.police === 'moderne' ? r.police : 'cursive',
     noirceurHero: Math.max(0, Math.min(90, Math.round(Number(r.noirceurHero) || 0))),
     sections,
+    lueurStyle: r.lueurStyle === 'aucune' ? 'aucune' : 'doree',
+    couleurLueur: couleurOu(r.couleurLueur, d.couleurLueur),
+    couleurPoussiere: couleurOu(r.couleurPoussiere, d.couleurPoussiere),
+    couleurPrairie: couleurOu(r.couleurPrairie, d.couleurPrairie),
+    boeufsTaille: entre(r.boeufsTaille, 50, 200),
+    boeufsHauteur: entre(r.boeufsHauteur, 0, 200),
+    boeufsDuree: entre(r.boeufsDuree, 5, 40),
+    boeufsPause: entre(r.boeufsPause, 0, 60),
     produits: objets(r.produits).map((x, i) => ({
       ...champsTexte(x, ['nom', 'unite', 'categorie', 'methode', 'photo', 'description']),
       id: chaine(x.id) || `p${i + 1}`,
@@ -274,6 +291,156 @@ function FondHero({ config }: { config: ConfigAgricole }) {
     </div>
   );
 }
+
+// ─── ATTELAGE DE BŒUFS (traversée), LUEUR, POUSSIÈRE ET HERBE ────────────────
+
+export const BOEUFS_DEFAUT = '/vitrine/boeufs-marche.webp';
+const BOEUFS_FIXE = '/vitrine/boeufs-fixe.webp';
+const RATIO_BOEUFS = 360 / 600;
+
+const entre = (v: any, min: number, max: number) => Math.max(min, Math.min(max, Math.round(Number(v) || 0)));
+
+export const largeurBoeufs = (largeur: number, taille: number) => Math.round(Math.max(220, Math.min(520, largeur * 0.34)) * entre(taille, 50, 200) / 100);
+
+function BoeufsTraversee({ config, largeur }: { config: ConfigAgricole; largeur: number }) {
+  const scene = useRef<HTMLDivElement>(null);
+  const bete = useRef<HTMLDivElement>(null);
+  const image = useRef<HTMLImageElement>(null);
+  const toile = useRef<HTMLCanvasElement>(null);
+  const [calme, setCalme] = useState(false);
+  const src = (config.boeufsImage || '').trim() ? urlSure(config.boeufsImage) || BOEUFS_DEFAUT : BOEUFS_DEFAUT;
+  const l = largeurBoeufs(largeur, config.boeufsTaille);
+  const duree = entre(config.boeufsDuree, 5, 40) * 1000;
+  const pause = entre(config.boeufsPause, 0, 60) * 1000;
+  const hauteur = entre(config.boeufsHauteur, 0, 200);
+  const { boeufsRepete, boeufsAllerRetour, poussiereActive, couleurPoussiere } = config;
+
+  useEffect(() => {
+    const m = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    setCalme(!!m?.matches);
+  }, []);
+
+  useEffect(() => {
+    const zone = scene.current, el = bete.current, img = image.current, cv = toile.current;
+    if (calme || !zone || !el || !img || !cv) return;
+    const ctx = cv.getContext('2d');
+    type Grain = { x: number; y: number; vx: number; vy: number; age: number; vie: number; r: number };
+    let grains: Grain[] = [];
+    let trame = 0, visible = true, avant = 0, ecoule = -900, sens = 1, passages = 0;
+    const dessiner = (t: number) => {
+      trame = requestAnimationFrame(dessiner);
+      const dt = avant ? Math.min(50, t - avant) : 16;
+      avant = t;
+      if (!visible) return;
+      const W = zone.clientWidth, H = zone.clientHeight;
+      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      const fini = !boeufsRepete && passages > 0;
+      if (!fini) ecoule += dt;
+      const enCourse = !fini && ecoule >= 0 && ecoule <= duree;
+      if (enCourse) {
+        const p = ecoule / duree;
+        const x = sens > 0 ? -l + (W + l) * p : W - (W + l) * p;
+        el.style.visibility = 'visible';
+        el.style.transform = `translate3d(${x}px,0,0)`;
+        img.style.transform = sens > 0 ? 'none' : 'scaleX(-1)';
+        if (poussiereActive) {
+          // la poussière sort derrière la charrue
+          const charrue = sens > 0 ? x + l * 0.24 : x + l * 0.76;
+          const sol = H - hauteur - l * 0.06;
+          for (let i = 0; i < 2; i++) {
+            grains.push({ x: charrue + (Math.random() - 0.5) * l * 0.24, y: sol - Math.random() * l * 0.04, vx: -sens * (0.2 + Math.random() * 1.1), vy: -Math.random() * 0.7, age: 0, vie: 900 + Math.random() * 900, r: (3 + Math.random() * 8) * (l / 400) });
+          }
+        }
+      } else {
+        el.style.visibility = 'hidden';
+        if (!fini && ecoule > duree + pause) {
+          ecoule = 0;
+          passages += 1;
+          if (boeufsAllerRetour) sens = -sens;
+        } else if (!boeufsRepete && ecoule > duree) {
+          passages += 1;
+        }
+      }
+      if (!ctx) return;
+      ctx.clearRect(0, 0, W, H);
+      grains = grains.filter(g => (g.age += dt) < g.vie).slice(-240);
+      for (const g of grains) {
+        const k = dt / 16;
+        g.x += g.vx * k; g.y += g.vy * k; g.r += 0.22 * k; g.vx *= 0.985;
+        const halo = ctx.createRadialGradient(g.x, g.y, 0, g.x, g.y, g.r);
+        halo.addColorStop(0, couleurPoussiere);
+        halo.addColorStop(1, `${couleurPoussiere}00`);
+        ctx.globalAlpha = 0.34 * (1 - g.age / g.vie);
+        ctx.fillStyle = halo;
+        ctx.beginPath(); ctx.arc(g.x, g.y, g.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    };
+    trame = requestAnimationFrame(dessiner);
+    const obs = typeof IntersectionObserver !== 'undefined' ? new IntersectionObserver(([e]) => { visible = e.isIntersecting; }) : null;
+    obs?.observe(zone);
+    return () => { cancelAnimationFrame(trame); obs?.disconnect(); };
+  }, [calme, l, duree, pause, hauteur, boeufsRepete, boeufsAllerRetour, poussiereActive, couleurPoussiere]);
+
+  const h = Math.round(l * RATIO_BOEUFS);
+  const fixe = calme && src === BOEUFS_DEFAUT ? BOEUFS_FIXE : src;
+  return (
+    <div ref={scene} data-boeufs aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: h + hauteur + 60, overflow: 'hidden', pointerEvents: 'none', zIndex: 1 }}>
+      <canvas ref={toile} style={{ position: 'absolute', inset: 0, zIndex: 2 }} />
+      <div ref={bete} style={{ position: 'absolute', left: 0, bottom: hauteur, width: l, willChange: 'transform', zIndex: 1, visibility: calme ? 'visible' : 'hidden', transform: calme ? `translate3d(${Math.max(0, largeur - l - 24)}px,0,0)` : undefined }}>
+        {config.lueurStyle === 'doree' && (
+          <div data-lueur style={{ position: 'absolute', left: '-25%', right: '-25%', top: '-18%', bottom: '-22%', background: `radial-gradient(ellipse at center, ${config.couleurLueur}a6 0%, ${config.couleurLueur}55 35%, ${config.couleurLueur}00 70%)` }} />
+        )}
+        <div style={{ position: 'absolute', left: '12%', right: '10%', bottom: '1%', height: 16, borderRadius: '50%', background: 'rgba(0,0,0,.45)', filter: 'blur(8px)' }} />
+        <img ref={image} src={fixe} alt="" style={{ display: 'block', width: '100%', height: 'auto', position: 'relative' }} />
+      </div>
+    </div>
+  );
+}
+
+// ─── HERBE ────────────────────────────────────────────────────────────────────
+
+// Hasard répétable : l'herbe ne change pas à chaque affichage
+const hasard = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+
+const melange = (a: string, b: string, p: number) => {
+  const v = (c: string, i: number) => parseInt(c.slice(1 + i * 2, 3 + i * 2), 16);
+  return `#${[0, 1, 2].map(i => Math.round(v(a, i) * (1 - p) + v(b, i) * p).toString(16).padStart(2, '0')).join('')}`;
+};
+
+function Herbe({ largeur, couleur, reflet, devant }: { largeur: number; couleur: string; reflet: string; devant: boolean }) {
+  const hauteur = devant ? 38 : 92;
+  const W = Math.max(320, Math.round(largeur / 40) * 40);
+  const touffes = useMemo(() => {
+    const couches = devant
+      ? [{ pas: 15, h: [10, 30], teinte: melange(couleur, reflet, 0.12), g: 900 }]
+      : [{ pas: 24, h: [38, 84], teinte: melange(couleur, '#000000', 0.45), g: 100 }, { pas: 20, h: [24, 58], teinte: melange(couleur, '#000000', 0.15), g: 500 }];
+    return couches.flatMap((c, k) => Array.from({ length: Math.ceil(W / c.pas) + 1 }, (_, i) => {
+      const n = c.g + i * 17;
+      const x = i * c.pas + (hasard(n) - 0.5) * c.pas;
+      const brins = Array.from({ length: 6 }, (_, j) => {
+        const bx = x + (hasard(n + j * 3 + 1) - 0.5) * c.pas * 0.9;
+        const bh = c.h[0] + hasard(n + j * 3 + 2) * (c.h[1] - c.h[0]);
+        const penche = (hasard(n + j * 3 + 3) - 0.5) * bh * 0.9;
+        const ep = 1.6 + hasard(n + j) * 1.8;
+        return `M${(bx - ep).toFixed(1)} ${hauteur}Q${(bx - ep * 0.3 + penche * 0.15).toFixed(1)} ${(hauteur - bh * 0.62).toFixed(1)} ${(bx + penche).toFixed(1)} ${(hauteur - bh).toFixed(1)}Q${(bx + ep * 0.5 + penche * 0.2).toFixed(1)} ${(hauteur - bh * 0.55).toFixed(1)} ${(bx + ep).toFixed(1)} ${hauteur}Z`;
+      }).join('');
+      return { cle: `${k}-${i}`, d: brins, teinte: c.teinte, delai: -((x / 260) + k * 0.7).toFixed(2), duree: 3.4 + k * 0.5, epi: hasard(n + 40) > 0.82 ? { x: x + (hasard(n + 41) - 0.5) * 12, y: hauteur - c.h[1] * 0.82 } : null };
+    }));
+  }, [W, couleur, reflet, devant, hauteur]);
+
+  return (
+    <svg data-herbe={devant ? 'avant' : 'arriere'} aria-hidden="true" width="100%" height={hauteur} viewBox={`0 0 ${W} ${hauteur}`} preserveAspectRatio="xMidYMax slice" style={{ position: 'absolute', left: 0, bottom: 0, pointerEvents: 'none', display: 'block' }}>
+      {touffes.map(t => (
+        <g key={t.cle} className="vag-touffe" style={{ animationDuration: `${t.duree}s`, animationDelay: `${t.delai}s` }}>
+          <path d={t.d} fill={t.teinte} />
+          {t.epi && !devant && <ellipse cx={t.epi.x} cy={t.epi.y} rx="1.8" ry="5" fill={reflet} opacity="0.75" />}
+        </g>
+      ))}
+    </svg>
+  );
+}
+
 
 // ─── CARTE ET FICHE PRODUIT ───────────────────────────────────────────────────
 
@@ -503,11 +670,17 @@ export default function TemplateAgricole({ config: configProp, vendeurId, isPrev
   const titreSection: React.CSSProperties = { fontFamily: police, fontWeight: 400, color: ct, fontStyle: 'italic' };
   const cartes = (liste: ProduitAgricole[]) => liste.map(p => <CarteProduit key={p.id} produit={p} config={config} police={police} onClick={() => setProduitActif(p)} />);
 
+  // place réservée au bas de l'entête pour que les bœufs ne cachent pas le bouton
+  const basHero = config.boeufsActif ? Math.round(largeurBoeufs(largeur, config.boeufsTaille) * RATIO_BOEUFS * (mobile ? 0.9 : 0.6)) + config.boeufsHauteur : 0;
+
   const sections: Record<string, React.ReactNode> = {
     hero: (
       <section style={{ position: 'relative', minHeight: isPreview ? 700 : '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', paddingTop: 64, overflow: 'hidden' }}>
         <FondHero config={config} />
-        <div style={{ position: 'relative', zIndex: 2, maxWidth: 800, padding: '0 24px', minWidth: 0 }}>
+        {config.herbeActive && <><style>{`@keyframes vag-vent{0%,100%{transform:skewX(-3deg)}50%{transform:skewX(4deg)}}.vag-touffe{transform-box:fill-box;transform-origin:50% 100%;animation:vag-vent 3.4s ease-in-out infinite}@media (prefers-reduced-motion:reduce){.vag-touffe{animation:none}}`}</style><Herbe largeur={largeur} couleur={config.couleurPrairie} reflet={cp} devant={false} /></>}
+        {config.boeufsActif && <BoeufsTraversee config={config} largeur={largeur} />}
+        {config.herbeActive && <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 38, zIndex: 1, pointerEvents: 'none' }}><Herbe largeur={largeur} couleur={config.couleurPrairie} reflet={cp} devant /></div>}
+        <div style={{ position: 'relative', zIndex: 2, maxWidth: 800, padding: `0 24px ${basHero}px`, minWidth: 0 }}>
           <p style={{ fontSize: 10, fontFamily: INTER, letterSpacing: '0.3em', color: voile(cp, 'cc'), marginBottom: 28, textTransform: 'uppercase' }}>{config.heroSousTitre}</p>
           <h1 style={{ fontFamily: police, fontSize: 'clamp(40px, 9vw, 96px)', fontWeight: 400, color: ct, lineHeight: 1.05, marginBottom: 4 }}>{config.heroTitre1}</h1>
           <h1 style={{ fontFamily: police, fontSize: 'clamp(40px, 9vw, 96px)', fontWeight: 400, color: cp, lineHeight: 1.05, marginBottom: 30, fontStyle: 'italic' }}>{config.heroTitre2}</h1>
