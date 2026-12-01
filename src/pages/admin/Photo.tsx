@@ -1,9 +1,10 @@
-
 // src/pages/admin/Photo.tsx
-// Gestionnaire de fichiers Cloudflare R2 - Logos, Divers & Audio (e-Vend Studio)
+// Gestionnaire de fichiers Cloudflare R2 - Logos, Divers, Audio & Vidéo (e-Vend Studio)
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { API_BASE } from '../../config/api';
+
+type Categorie = 'logo' | 'divers' | 'audio' | 'video';
 
 interface ImageItem {
   id: number;
@@ -13,7 +14,7 @@ interface ImageItem {
   taille: number;
   type: string;
   uploadedAt: string;
-  category: 'logo' | 'divers' | 'audio';
+  category: Categorie;
 }
 
 const THEME = {
@@ -28,9 +29,16 @@ const THEME = {
 };
 
 const MAX_FILE_SIZE = 15 * 1024 * 1024;
+const MAX_VIDEO_SIZE = 50 * 1024 * 1024;
+
+const NOMS: Record<Categorie, string> = { logo: 'Logos', divers: 'Divers', audio: 'Audio', video: 'Vidéo' };
+const ICONES: Record<Categorie, string> = { logo: '🏢', divers: '📁', audio: '🎵', video: '🎬' };
 
 export default function Photo() {
-  const [activeTab, setActiveTab] = useState<'logo' | 'divers' | 'audio'>('logo');
+  const [activeTab, setActiveTab] = useState<Categorie>('logo');
+  // onglet affiché au moment où un envoi se termine
+  const ongletAffiche = useRef<Categorie>(activeTab);
+  ongletAffiche.current = activeTab;
   const [images, setImages] = useState<ImageItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -63,9 +71,12 @@ export default function Photo() {
     setUploadSuccess(null);
 
     // Vérification immédiate de la taille du fichier
-    if (file.size > MAX_FILE_SIZE) {
+    const categorie = activeTab;
+    const maximum = categorie === 'video' ? MAX_VIDEO_SIZE : MAX_FILE_SIZE;
+    const maximumTexte = `${maximum / (1024 * 1024)} Mo`;
+    if (file.size > maximum) {
       setUploadError(
-        `Fichier trop volumineux : ${file.name} pèse ${formatSize(file.size)}. La taille maximale autorisée est de 15 Mo. Veuillez choisir un fichier plus petit.`
+        `Fichier trop volumineux : ${file.name} pèse ${formatSize(file.size)}. La taille maximale autorisée est de ${maximumTexte}. Veuillez choisir un fichier plus petit.`
       );
       if (fileInputRef.current) fileInputRef.current.value = '';
       return;
@@ -74,7 +85,7 @@ export default function Photo() {
     setUploading(true);
 
     const formData = new FormData();
-    formData.append('category', activeTab);
+    formData.append('category', categorie);
     formData.append('image', file);
 
     try {
@@ -94,7 +105,7 @@ export default function Photo() {
           data.error?.toLowerCase().includes('trop volumineux')
         ) {
           throw new Error(
-            'Fichier trop volumineux. La taille maximale autorisée est de 15 Mo. Veuillez choisir un fichier plus petit.'
+            `Fichier trop volumineux. La taille maximale autorisée est de ${maximumTexte}. Veuillez choisir un fichier plus petit.`
           );
         }
 
@@ -102,7 +113,7 @@ export default function Photo() {
       }
 
       if (data.image) {
-        setImages(prev => [data.image, ...prev]);
+        if (ongletAffiche.current === categorie) setImages(prev => [data.image, ...prev]);
         setUploadSuccess(`« ${file.name} » a été envoyé avec succès !`);
       } else {
         throw new Error('Le serveur a reçu le fichier, mais aucune confirmation n’a été retournée.');
@@ -194,7 +205,7 @@ export default function Photo() {
         <input
           ref={fileInputRef}
           type="file"
-          accept={activeTab === 'audio' ? 'audio/mpeg,.mp3' : 'image/*'}
+          accept={activeTab === 'audio' ? 'audio/mpeg,.mp3' : activeTab === 'video' ? 'video/mp4,.mp4' : 'image/*'}
           style={{ display: 'none' }}
           onChange={e => e.target.files?.[0] && uploadImage(e.target.files[0])}
         />
@@ -262,7 +273,7 @@ export default function Photo() {
       )}
 
       {/* Onglets */}
-      <div style={{ display: 'flex', gap: '4px', background: '#fff', padding: '4px', borderRadius: '10px', border: `1px solid ${THEME.border}`, width: 'fit-content', marginBottom: '20px' }}>
+      <div style={{ display: 'flex', gap: '4px', background: '#fff', padding: '4px', borderRadius: '10px', border: `1px solid ${THEME.border}`, width: 'fit-content', maxWidth: '100%', flexWrap: 'wrap', marginBottom: '20px' }}>
         <button
           style={{
             padding: '8px 24px',
@@ -305,6 +316,20 @@ export default function Photo() {
         >
           🎵 Audio
         </button>
+        <button
+          style={{
+            padding: '8px 24px',
+            border: 'none',
+            borderRadius: '7px',
+            fontWeight: 600,
+            cursor: 'pointer',
+            background: activeTab === 'video' ? THEME.accent : 'transparent',
+            color: activeTab === 'video' ? '#fff' : THEME.textLight,
+          }}
+          onClick={() => setActiveTab('video')}
+        >
+          🎬 Vidéo
+        </button>
       </div>
 
       {/* Grille */}
@@ -315,8 +340,8 @@ export default function Photo() {
           </div>
         ) : images.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '60px 20px' }}>
-            <p style={{ fontSize: '48px', marginBottom: '16px' }}>{activeTab === 'logo' ? '🏢' : activeTab === 'audio' ? '🎵' : '📁'}</p>
-            <p style={{ color: THEME.textLight }}>Aucun fichier dans {activeTab === 'logo' ? 'Logos' : activeTab === 'audio' ? 'Audio' : 'Divers'}</p>
+            <p style={{ fontSize: '48px', marginBottom: '16px' }}>{ICONES[activeTab]}</p>
+            <p style={{ color: THEME.textLight }}>Aucun fichier dans {NOMS[activeTab]}</p>
             <button
               style={{ marginTop: '16px', padding: '8px 20px', background: THEME.accent, color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer' }}
               onClick={() => fileInputRef.current?.click()}
@@ -325,11 +350,13 @@ export default function Photo() {
             </button>
           </div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '16px', padding: '20px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))', gap: '16px', padding: '20px' }}>
             {images.map(img => (
               <div key={img.id} className="image-card" style={{ background: '#fff', border: `1px solid ${THEME.border}`, borderRadius: '12px', overflow: 'hidden' }}>
                 <div style={{ height: '160px', background: '#f8fafc', borderBottom: `1px solid ${THEME.border}` }}>
-                  {img.category === 'audio' ? (
+                  {img.category === 'video' ? (
+                    <video controls playsInline preload="metadata" src={img.url} style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#000' }} />
+                  ) : img.category === 'audio' ? (
                     <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '12px' }}>
                       <span style={{ fontSize: '40px' }}>🎵</span>
                       <audio controls src={img.url} style={{ width: '90%', height: '32px' }} />

@@ -1,6 +1,5 @@
-
 // routes/images.js
-// Gestionnaire de fichiers Cloudflare R2 - Logos, Divers & Audio
+// Gestionnaire de fichiers Cloudflare R2 - Logos, Divers, Audio & Vidéo
 // e-Vend Studio, indépendant du blog
 
 const express = require('express');
@@ -30,17 +29,20 @@ const BUCKET = process.env.R2_BUCKET_ADMIN;
 
 // ─── CONFIGURATION UPLOAD ─────────────────────────────────────────────────
 
-const MAX_FILE_SIZE = 15 * 1024 * 1024; // 15 Mo
+const MAX_FILE_SIZE = 15 * 1024 * 1024; // 15 Mo (images et audio)
+const MAX_VIDEO_SIZE = 50 * 1024 * 1024; // 50 Mo (vidéo)
+
+const CATEGORIES = ['logo', 'divers', 'audio', 'video'];
 
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: MAX_FILE_SIZE,
+    fileSize: MAX_VIDEO_SIZE, // plus grande limite ; les 15 Mo sont vérifiés ensuite
     files: 1,
   },
   fileFilter: (req, file, cb) => {
     const allowed =
-      /^(image\/jpeg|image\/png|image\/gif|image\/webp|audio\/mpeg)$/i.test(file.mimetype);
+      /^(image\/jpeg|image\/png|image\/gif|image\/webp|audio\/mpeg|video\/mp4)$/i.test(file.mimetype);
 
     if (!allowed) {
       return cb(new Error('TYPE_FICHIER_INVALIDE'));
@@ -56,6 +58,7 @@ const EXTENSIONS_PAR_CATEGORIE = {
   logo: ['jpg', 'jpeg', 'png', 'gif', 'webp'],
   divers: ['jpg', 'jpeg', 'png', 'gif', 'webp'],
   audio: ['mp3'],
+  video: ['mp4'],
 };
 
 // ─── UPLOAD VERS R2 ───────────────────────────────────────────────────────
@@ -78,7 +81,9 @@ async function uploadToR2(buffer, originalName, mimetype, folder, category) {
     const err = new Error(
       category === 'audio'
         ? "Le fichier envoyé n'est pas un MP3 valide."
-        : "Le fichier envoyé n'est pas une image valide."
+        : category === 'video'
+          ? "Le fichier envoyé n'est pas un MP4 valide."
+          : "Le fichier envoyé n'est pas une image valide."
     );
 
     err.status = 400;
@@ -108,14 +113,14 @@ async function uploadToR2(buffer, originalName, mimetype, folder, category) {
 // Réservé aux administrateurs du Studio.
 router.use(authenticateToken, isAdmin);
 
-// ─── GET /api/images?category=logo|divers|audio ────────────────────────────
+// ─── GET /api/images?category=logo|divers|audio|video ────────────────────────────
 
 router.get('/', async (req, res) => {
   const { category } = req.query;
 
-  if (!category || !['logo', 'divers', 'audio'].includes(category)) {
+  if (!category || !CATEGORIES.includes(category)) {
     return res.status(400).json({
-      error: 'category must be "logo", "divers" or "audio"',
+      error: 'category must be "logo", "divers", "audio" or "video"',
     });
   }
 
@@ -150,8 +155,8 @@ router.post('/upload', (req, res, next) => {
         if (err.code === 'LIMIT_FILE_SIZE') {
           return res.status(413).json({
             code: 'LIMIT_FILE_SIZE',
-            error: 'Fichier trop volumineux. La taille maximale autorisée est de 15 Mo.',
-            maxSize: MAX_FILE_SIZE,
+            error: 'Fichier trop volumineux. Maximum : 50 Mo pour une vidéo, 15 Mo pour les autres fichiers.',
+            maxSize: MAX_VIDEO_SIZE,
           });
         }
 
@@ -163,7 +168,7 @@ router.post('/upload', (req, res, next) => {
 
       if (err.message === 'TYPE_FICHIER_INVALIDE') {
         return res.status(400).json({
-          error: 'Format de fichier non autorisé. Utilisez JPG, PNG, GIF, WEBP ou MP3 selon la catégorie.',
+          error: 'Format de fichier non autorisé. Utilisez JPG, PNG, GIF, WEBP, MP3 ou MP4 selon la catégorie.',
         });
       }
 
@@ -183,9 +188,17 @@ router.post('/upload', (req, res, next) => {
 
   const { category } = req.body;
 
-  if (!category || !['logo', 'divers', 'audio'].includes(category)) {
+  if (!category || !CATEGORIES.includes(category)) {
     return res.status(400).json({
-      error: 'category must be "logo", "divers" or "audio"',
+      error: 'category must be "logo", "divers", "audio" or "video"',
+    });
+  }
+
+  if (category !== 'video' && req.file.size > MAX_FILE_SIZE) {
+    return res.status(413).json({
+      code: 'LIMIT_FILE_SIZE',
+      error: 'Fichier trop volumineux. La taille maximale autorisée est de 15 Mo.',
+      maxSize: MAX_FILE_SIZE,
     });
   }
 
@@ -195,7 +208,9 @@ router.post('/upload', (req, res, next) => {
         ? 'logos'
         : category === 'audio'
           ? 'audio'
-          : 'divers';
+          : category === 'video'
+            ? 'video'
+            : 'divers';
 
     const { url, key } = await uploadToR2(
       req.file.buffer,
