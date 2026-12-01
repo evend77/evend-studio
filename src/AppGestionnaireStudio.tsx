@@ -21,6 +21,7 @@ import { ouvrirApercu } from './utils/apercu';
 import ConfigMesPagesCagnotte         from './pages/gestionnaire/ConfigMesPagesCagnotte';
 import ModelesCourrielStudio from './pages/gestionnaire/ModelesCourrielStudio';
 import GestionReservations   from './pages/studio/GestionReservations';
+import MesBilletsSpectacle   from './pages/gestionnaire/MesBilletsSpectacle';
 import MesReservationsEcole  from './pages/gestionnaire/MesReservationsEcole';
 import MesAbonnementsEcole   from './pages/gestionnaire/MesAbonnementsEcole';
 import MesSponsorsGestionnaire from './pages/gestionnaire/MesSponsorsGestionnaire';
@@ -464,7 +465,7 @@ const VITRINES_FORMULAIRE_EN_ONGLET = [
   'vitrine-portfolio', 'vitrine-cv', 'vitrine-carte', 'vitrine-evenementiel', 'vitrine-retro', 'vitrine-bureau92', 'vitrine-gameretro',
   'vitrine-pro-entrepreneur', 'vitrine-pro-tech', 'vitrine-pro-beaute', 'vitrine-pro-mariage', 'vitrine-pro-sante', 'vitrine-paysager',
   'vitrine-avocat', 'vitrine-resto', 'vitrine-bistro', 'vitrine-foodtruck', 'vitrine-boulangerie', 'salon-coiffure',
-  'cours-yoga', 'cours-coach', 'cours-langues', 'cours-piano', 'cours-danse', 'cours-peinture', 'cours-cuisine', 'cours-equitation', 'agricole', 'cours-web',
+  'cours-yoga', 'cours-coach', 'cours-langues', 'cours-piano', 'cours-danse', 'cours-peinture', 'cours-cuisine', 'cours-equitation', 'agricole', 'cours-web', 'reservation-spectacle',
 ];
 
 function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = false }: AppGestionnaireProps) {
@@ -1281,6 +1282,7 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
         id: 'commandes', label: 'RÉSERVATIONS', icon: '📅',
         sousMenu: [
           { id: 'commandes-reservations', label: 'Gestion des réservations', icon: '📅' },
+          ...(templateActif === 'reservation-spectacle' ? [{ id: 'billets-spectacle', label: 'Billets de spectacle', icon: '🎫' }] : []),
           { id: 'commandes-liste',        label: 'Liste des commandes',      icon: '📋' },
           { id: 'commandes-paiements',    label: 'Paiements',                icon: '💰' },
           { id: 'commandes-documents',    label: 'Documents',                icon: '📄' },
@@ -1894,6 +1896,7 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
     if (pageActive === 'config-expedition') return <MethodesExpedition gestionnaireId={gestionnaire.id} onRetour={() => setPageActive('dashboard')} />;
     if (pageActive === 'config-modeles-courriel') return <ModelesCourrielStudio vendeurId={gestionnaire.id} />;
     if (pageActive === 'commandes-reservations') return <GestionReservations vendeurId={gestionnaire.id} />;
+    if (pageActive === 'billets-spectacle') return <MesBilletsSpectacle gestionnaireId={gestionnaire.id} />;
     if (pageActive === 'mes-reservations') return <MesReservationsEcole gestionnaireId={gestionnaire.id} vitrine={IDS_SITES_VITRINE.has(templateActif) && !templateActif.startsWith('cours-')} />;
     if (pageActive === 'abonnements-clients') return <MesAbonnementsEcole gestionnaireId={gestionnaire.id} vitrine={IDS_SITES_VITRINE.has(templateActif) && !templateActif.startsWith('cours-')} />;
     if (pageActive === 'mes-sponsors') return <MesSponsorsGestionnaire gestionnaireId={gestionnaire.id} />;

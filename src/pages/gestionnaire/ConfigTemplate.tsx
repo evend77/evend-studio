@@ -6,7 +6,7 @@ import React from 'react';
 import ConfigTemplateVitrine            from '../studio/ConfigTemplateVitrine';
 import ConfigTemplateReservation        from '../studio/ConfigTemplateReservation';
 import ConfigTemplateLocationAstro      from './ConfigTemplateLocationAstro';
-import ConfigTemplateSpectacle          from '../studio/ConfigTemplateSpectacle';
+import ConfigTemplateSpectacle          from './ConfigTemplateSpectacle';
 import ConfigTemplateCagnottePro        from '../studio/ConfigTemplateCagnottePro';
 import ConfigTemplateBoutiqueSimple     from '../studio/ConfigTemplateBoutiqueSimple';
 import ConfigTemplateAgricole           from './ConfigTemplateAgricole';

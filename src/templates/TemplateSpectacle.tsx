@@ -1,89 +1,26 @@
-// src/templates/TemplateSpectacle.tsx
-// e-Vend Studio — Template Spectacle avec plan de salle interactif
+// CHEMIN : src/templates/TemplateSpectacle.tsx
+// e-Vend Studio — Template Spectacle : plusieurs représentations et salles, plan de salle interactif,
+// billet imprimable et « Retrouver mon billet ».
+// Contenu : sites.config.spectacle · Sièges et billets : /api/sieges (routes/sieges.js)
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import AddonContactVitrine from '../addons/contact/AddonContactVitrine';
+import type { ChampFormulaire } from '../addons/contact/AddonContactVitrine';
+import AddonAbonnementEcole from '../addons/abonnement-ecole/AddonAbonnementEcole';
+import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
+import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
+import PolitiquesVitrine from '../components/PolitiquesVitrine';
+import { texteSur, useCacherBadge, useLargeur, voile } from './communVitrine';
+import BilletSpectacle from './BilletSpectacle';
+import {
+  argent, cleSiege, completerSpectacle, dateLongue, genererNumeros, heureCourte, lireConfigSpectacle, lirePrix, momentDe, zonesDe,
+} from './spectacleCommun';
+import type { Billet, ConfigSpectacle, Representation, Salle } from './spectacleCommun';
 
-// ─── TYPES ────────────────────────────────────────────────────────────────────
+export { CONFIG_SPECTACLE_DEFAUT, completerSpectacle, lireConfigSpectacle } from './spectacleCommun';
+export type { ConfigSpectacle, ConfigRangee, Salle, Representation } from './spectacleCommun';
 
-export interface ConfigRangee {
-  label: string;           // ex: 'A', 'B', '1', '2'
-  nb_sieges: number;
-  debut_numero: number;
-  type_num: 'sequentiel' | 'impair_pair' | 'centre_ext' | 'allee';
-  allee_centrale: boolean;
-  zone: string;            // ex: 'VIP', 'Parterre', 'Balcon'
-  couleur_zone: string;    // couleur de la zone
-}
-
-export interface ConfigSpectacle {
-  nomEntreprise: string;
-  slogan: string;
-  description: string;
-  logoUrl: string;
-  photoHeroUrl: string;
-  couleurPrincipale: string;
-  couleurSecondaire: string;
-  couleurFond: string;
-  couleurTexte: string;
-  police: 'moderne' | 'classique' | 'manuscrite';
-
-  // Événement
-  dateEvenement: string;
-  lieu: string;
-  duree: string;
-  artiste: string;
-  descriptionEvenement: string;
-  photoEvenement: string;
-
-  // Plan de salle
-  rangees: ConfigRangee[];
-  labelScene: string;      // ex: 'SCÈNE', 'PODIUM', 'PISTE'
-  orientationScene: 'haut' | 'bas'; // scène en haut ou en bas du plan
-  maxSiegesParSelection: number;
-
-  // Contact
-  adresse: string;
-  ville: string;
-  email: string;
-  telephone: string;
-  messageConfirmation: string;
-}
-
-export const CONFIG_SPECTACLE_DEFAUT: ConfigSpectacle = {
-  nomEntreprise: 'Grand Théâtre',
-  slogan: 'Une soirée inoubliable vous attend',
-  description: 'Vivez une expérience unique dans notre salle mythique.',
-  logoUrl: '',
-  photoHeroUrl: 'https://images.pexels.com/photos/1763075/pexels-photo-1763075.jpeg?auto=compress&cs=tinysrgb&w=1600',
-  couleurPrincipale: '#c9a96e',
-  couleurSecondaire: '#1a1a1a',
-  couleurFond: '#0d0d0d',
-  couleurTexte: '#f0f0f0',
-  police: 'classique',
-  dateEvenement: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-  lieu: 'Grand Théâtre de Montréal',
-  duree: '2h30 (incluant entracte)',
-  artiste: 'Artiste Principal',
-  descriptionEvenement: 'Une performance exceptionnelle qui vous transportera dans un univers magique. Ne manquez pas cet événement unique.',
-  photoEvenement: 'https://images.pexels.com/photos/1763075/pexels-photo-1763075.jpeg?auto=compress&cs=tinysrgb&w=1600',
-  rangees: [
-    { label: 'A', nb_sieges: 10, debut_numero: 1, type_num: 'sequentiel', allee_centrale: false, zone: 'VIP',      couleur_zone: '#c9a96e' },
-    { label: 'B', nb_sieges: 12, debut_numero: 1, type_num: 'sequentiel', allee_centrale: false, zone: 'Parterre', couleur_zone: '#6366f1' },
-    { label: 'C', nb_sieges: 12, debut_numero: 1, type_num: 'sequentiel', allee_centrale: false, zone: 'Parterre', couleur_zone: '#6366f1' },
-    { label: 'D', nb_sieges: 14, debut_numero: 1, type_num: 'sequentiel', allee_centrale: true,  zone: 'Parterre', couleur_zone: '#6366f1' },
-    { label: 'E', nb_sieges: 14, debut_numero: 1, type_num: 'sequentiel', allee_centrale: true,  zone: 'Parterre', couleur_zone: '#6366f1' },
-    { label: 'F', nb_sieges: 16, debut_numero: 1, type_num: 'sequentiel', allee_centrale: true,  zone: 'Balcon',   couleur_zone: '#0ea5e9' },
-    { label: 'G', nb_sieges: 16, debut_numero: 1, type_num: 'sequentiel', allee_centrale: true,  zone: 'Balcon',   couleur_zone: '#0ea5e9' },
-  ],
-  labelScene: 'SCÈNE',
-  orientationScene: 'haut',
-  maxSiegesParSelection: 6,
-  adresse: '1234 rue Saint-Denis',
-  ville: 'Montréal, QC',
-  email: 'info@grandtheatre.ca',
-  telephone: '(514) 555-0123',
-  messageConfirmation: 'Merci! Vos sièges sont réservés. Un courriel de confirmation vous a été envoyé. Présentez-vous avec cette confirmation le soir de l\'événement.',
-};
+const API = '/api/sieges';
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 
@@ -102,10 +39,39 @@ function getGoogleFonts(police: string): string {
   }
 }
 
-function useCompteur(dateISO: string) {
+async function appel(url: string, corps?: unknown): Promise<any> {
+  let res: Response;
+  try {
+    res = await fetch(url, corps === undefined ? undefined : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
+  } catch {
+    throw new Error('Impossible de joindre le serveur.');
+  }
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(data?.message || 'Une erreur est survenue.');
+  return data;
+}
+
+// Billets mémorisés sur l'appareil, seulement si le visiteur l'a demandé
+const cleMemoire = (siteId: number | string) => `evend_billets_${siteId}`;
+function lireMemoire(siteId?: number | string): string[] {
+  if (!siteId) return [];
+  try {
+    const l = JSON.parse(localStorage.getItem(cleMemoire(siteId)) || '[]');
+    return Array.isArray(l) ? l.filter(x => typeof x === 'string').slice(-10) : [];
+  } catch { return []; }
+}
+function ecrireMemoire(siteId: number | string, liste: string[]) {
+  try {
+    if (liste.length) localStorage.setItem(cleMemoire(siteId), JSON.stringify(liste.slice(-10)));
+    else localStorage.removeItem(cleMemoire(siteId));
+  } catch { /* stockage indisponible */ }
+}
+
+const adresseBillet = (jeton: string) => `${window.location.origin}${window.location.pathname}?billet=${jeton}`;
+
+function useCompteur(cible: number) {
   const calc = () => {
-    const diff = new Date(dateISO).getTime() - Date.now();
-    if (diff <= 0) return { jours: 0, heures: 0, minutes: 0, secondes: 0 };
+    const diff = Math.max(0, cible - Date.now()) || 0;
     return {
       jours:    Math.floor(diff / 86400000),
       heures:   Math.floor((diff % 86400000) / 3600000),
@@ -113,578 +79,709 @@ function useCompteur(dateISO: string) {
       secondes: Math.floor((diff % 60000) / 1000),
     };
   };
-  const [t, setT] = useState(calc);
+  const [, setTic] = useState(0);
   useEffect(() => {
-    const id = setInterval(() => setT(calc()), 1000);
+    const id = setInterval(() => setTic(n => n + 1), 1000);
     return () => clearInterval(id);
-  }, [dateISO]);
-  return t;
-}
-
-function genererNumeros(rangee: ConfigRangee): number[] {
-  const { nb_sieges, debut_numero = 1, type_num = 'sequentiel' } = rangee;
-  const nums: number[] = [];
-  switch (type_num) {
-    case 'impair_pair': {
-      const m = Math.floor(nb_sieges / 2);
-      for (let i = 0; i < m; i++) nums.push(1 + i * 2);
-      for (let i = 0; i < nb_sieges - m; i++) nums.push(2 + i * 2);
-      break;
-    }
-    case 'centre_ext': {
-      const c = Math.floor(nb_sieges / 2);
-      for (let i = c; i >= 1; i--) nums.push(i * 2);
-      for (let i = 1; i <= nb_sieges - c; i++) nums.push(i * 2 - 1);
-      break;
-    }
-    default:
-      for (let i = 0; i < nb_sieges; i++) nums.push(debut_numero + i);
-  }
-  return nums;
+  }, []);
+  return calc();
 }
 
 // ─── PLAN DE SALLE ────────────────────────────────────────────────────────────
 
-interface Siege {
-  id: number;
-  rangee: string;
-  numero: number;
-  statut: 'libre' | 'reserve' | 'selectionne';
-  zone: string;
-  couleur_zone: string;
-}
+function PlanSalle({ config, salle, occupes, selection, onToggle, inactif }: {
+  config: ConfigSpectacle; salle: Salle; occupes: Set<string>; selection: string[]; onToggle: (cle: string) => void; inactif: boolean;
+}) {
+  const cp = config.couleurPrincipale;
+  const ct = config.couleurTexte;
+  const cr = config.couleurReserve;
+  const rangees = salle.orientationScene === 'haut' ? salle.rangees : [...salle.rangees].reverse();
 
-interface PlanSalleProps {
-  config: ConfigSpectacle;
-  cp: string; cs: string;
-  siegesBD: { id: number; rangee: string; numero: number; statut: string }[];
-  selectionnes: number[];
-  onToggle: (siegeId: number) => void;
-  isPreview?: boolean;
-}
-
-function PlanSalle({ config, cp, cs, siegesBD, selectionnes, onToggle, isPreview }: PlanSalleProps) {
-  const maxSieges = Math.max(...config.rangees.map(r => r.nb_sieges), 1);
-
-  const getStatutSiege = (rangee: string, numero: number): 'libre' | 'reserve' | 'selectionne' => {
-    const bd = siegesBD.find(s => s.rangee === rangee && s.numero === numero);
-    if (!bd) return 'libre';
-    if (bd.statut === 'reserve') return 'reserve';
-    if (selectionnes.includes(bd.id)) return 'selectionne';
-    return 'libre';
-  };
-
-  const getSiegeId = (rangee: string, numero: number): number | null => {
-    const bd = siegesBD.find(s => s.rangee === rangee && s.numero === numero);
-    return bd?.id || null;
-  };
-
-  // Zones uniques pour la légende
-  const zones = config.rangees.reduce<{ zone: string; couleur: string }[]>((acc, r) => {
-    if (!acc.find(z => z.zone === r.zone)) acc.push({ zone: r.zone, couleur: r.couleur_zone });
-    return acc;
-  }, []);
-
-  const rangeesPlan = config.orientationScene === 'haut'
-    ? [...config.rangees]
-    : [...config.rangees].reverse();
+  const scene = (
+    <div style={{ display: 'inline-block', background: voile(cp, '30'), border: `2px solid ${cp}`, borderRadius: 8, padding: '10px 60px', fontSize: 13, fontWeight: 800, color: cp, letterSpacing: '4px' }}>
+      {salle.labelScene}
+    </div>
+  );
+  const barre = <div style={{ width: '80%', height: 4, background: `linear-gradient(to right, transparent, ${voile(cp, '60')}, transparent)`, margin: '8px auto' }} />;
+  const legende = (nom: string, fond: string, bord: string) => (
+    <div key={nom} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
+      <div style={{ width: 14, height: 14, borderRadius: 3, background: fond, border: `1px solid ${bord}` }} />
+      <span style={{ color: voile(ct, 'aa') }}>{nom}</span>
+    </div>
+  );
 
   return (
     <div style={{ userSelect: 'none' }}>
-      {/* Scène */}
-      {config.orientationScene === 'haut' && (
-        <div style={{ textAlign: 'center', marginBottom: 24 }}>
-          <div style={{ display: 'inline-block', background: `${cp}30`, border: `2px solid ${cp}`, borderRadius: 8, padding: '10px 60px', fontSize: 13, fontWeight: 800, color: cp, letterSpacing: '4px' }}>
-            {config.labelScene}
+      {/* La salle défile de gauche à droite sur les petits écrans */}
+      <div className="spk-defile" style={{ overflowX: 'auto', paddingBottom: 8 }}>
+        <div style={{ width: 'max-content', minWidth: '100%', padding: '4px 6px' }}>
+          {salle.orientationScene === 'haut' && <div style={{ textAlign: 'center', marginBottom: 16 }}>{scene}{barre}</div>}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center' }}>
+            {rangees.map(rangee => {
+              const numeros = genererNumeros(rangee);
+              const moitie = rangee.allee_centrale ? Math.floor(numeros.length / 2) : -1;
+              const etiquette = <div style={{ width: 24, textAlign: 'center', fontSize: 11, fontWeight: 700, color: rangee.couleur_zone, flexShrink: 0 }}>{rangee.label}</div>;
+              return (
+                <div key={rangee.label} style={{ display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'center' }}>
+                  {etiquette}
+                  <div style={{ display: 'flex', gap: 3, alignItems: 'center' }}>
+                    {numeros.map((num, idx) => {
+                      const cle = cleSiege(rangee.label, num);
+                      const pris = occupes.has(cle);
+                      const choisi = selection.includes(cle);
+                      return (
+                        <button
+                          type="button" key={num} className="spk-siege"
+                          disabled={pris || inactif}
+                          aria-pressed={choisi}
+                          aria-label={`Rangée ${rangee.label}, siège ${num}, ${rangee.zone}${pris ? ', réservé' : ''}`}
+                          title={pris ? config.legendeReserve : `${rangee.label}${num} — ${rangee.zone}`}
+                          onClick={() => onToggle(cle)}
+                          style={{
+                            marginLeft: idx === moitie ? 14 : 0,
+                            width: 22, height: 20, borderRadius: '4px 4px 0 0', padding: 0, flexShrink: 0,
+                            background: pris ? cr : choisi ? cp : voile(rangee.couleur_zone, '80'),
+                            border: pris ? `2px solid ${cr}` : choisi ? `2px solid ${cp}` : `1px solid ${voile(rangee.couleur_zone, '60')}`,
+                            cursor: pris || inactif ? 'not-allowed' : 'pointer',
+                            fontSize: 8, color: '#fff', fontWeight: 700,
+                            transform: choisi ? 'scale(1.15)' : 'none',
+                          }}
+                        >
+                          {choisi ? '✓' : pris ? '✗' : ''}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {etiquette}
+                </div>
+              );
+            })}
           </div>
-          <div style={{ width: '80%', height: 4, background: `linear-gradient(to right, transparent, ${cp}60, transparent)`, margin: '8px auto 0' }} />
+          {salle.orientationScene === 'bas' && <div style={{ textAlign: 'center', marginTop: 16 }}>{barre}{scene}</div>}
         </div>
-      )}
-
-      {/* Rangées */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center' }}>
-        {rangeesPlan.map((rangee) => {
-          const numeros = genererNumeros(rangee);
-          const moitie = rangee.allee_centrale ? Math.floor(rangee.nb_sieges / 2) : null;
-
-          return (
-            <div key={rangee.label} style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%', justifyContent: 'center' }}>
-              {/* Label rangée gauche */}
-              <div style={{ width: 24, textAlign: 'center', fontSize: 11, fontWeight: 700, color: rangee.couleur_zone, flexShrink: 0 }}>
-                {rangee.label}
-              </div>
-
-              {/* Sièges */}
-              <div style={{ display: 'flex', gap: 3, alignItems: 'center' }}>
-                {numeros.map((num, idx) => {
-                  const statut = getStatutSiege(rangee.label, num);
-                  const siegeId = getSiegeId(rangee.label, num);
-
-                  const couleur = statut === 'reserve'
-                    ? '#dc2626'
-                    : statut === 'selectionne'
-                    ? cp
-                    : rangee.couleur_zone + '80';
-
-                  const border = statut === 'selectionne'
-                    ? `2px solid ${cp}`
-                    : statut === 'reserve'
-                    ? '2px solid #dc2626'
-                    : `1px solid ${rangee.couleur_zone}60`;
-
-                  return (
-                    <>
-                      {/* Allée centrale */}
-                      {moitie !== null && idx === moitie && (
-                        <div key="allee" style={{ width: 12 }} />
-                      )}
-                      <div
-                        key={num}
-                        title={statut === 'reserve' ? 'Réservé' : `${rangee.label}${num} — ${rangee.zone}`}
-                        onClick={() => {
-                          if (statut === 'reserve' || isPreview) return;
-                          if (siegeId) onToggle(siegeId);
-                        }}
-                        style={{
-                          width: 22, height: 20,
-                          borderRadius: '4px 4px 0 0',
-                          background: couleur,
-                          border,
-                          cursor: statut === 'reserve' || isPreview ? 'not-allowed' : 'pointer',
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          fontSize: 7, color: statut === 'libre' ? 'transparent' : '#fff',
-                          fontWeight: 700,
-                          transition: 'transform 0.1s, background 0.15s',
-                          transform: statut === 'selectionne' ? 'scale(1.15)' : 'scale(1)',
-                          position: 'relative',
-                        }}
-                        onMouseEnter={e => {
-                          if (statut !== 'reserve' && !isPreview)
-                            (e.currentTarget as HTMLElement).style.transform = 'scale(1.2)';
-                        }}
-                        onMouseLeave={e => {
-                          (e.currentTarget as HTMLElement).style.transform = statut === 'selectionne' ? 'scale(1.15)' : 'scale(1)';
-                        }}
-                      >
-                        {statut === 'selectionne' && '✓'}
-                        {statut === 'reserve' && '✗'}
-                      </div>
-                    </>
-                  );
-                })}
-              </div>
-
-              {/* Label rangée droite */}
-              <div style={{ width: 24, textAlign: 'center', fontSize: 11, fontWeight: 700, color: rangee.couleur_zone, flexShrink: 0 }}>
-                {rangee.label}
-              </div>
-            </div>
-          );
-        })}
       </div>
-
-      {/* Scène en bas */}
-      {config.orientationScene === 'bas' && (
-        <div style={{ textAlign: 'center', marginTop: 24 }}>
-          <div style={{ width: '80%', height: 4, background: `linear-gradient(to right, transparent, ${cp}60, transparent)`, margin: '0 auto 8px' }} />
-          <div style={{ display: 'inline-block', background: `${cp}30`, border: `2px solid ${cp}`, borderRadius: 8, padding: '10px 60px', fontSize: 13, fontWeight: 800, color: cp, letterSpacing: '4px' }}>
-            {config.labelScene}
-          </div>
-        </div>
-      )}
-
-      {/* Légende */}
-      <div style={{ display: 'flex', gap: 16, justifyContent: 'center', flexWrap: 'wrap', marginTop: 20 }}>
-        {zones.map(z => (
-          <div key={z.zone} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
-            <div style={{ width: 14, height: 14, borderRadius: 3, background: z.couleur + '80', border: `1px solid ${z.couleur}` }} />
-            <span style={{ color: '#aaa' }}>{z.zone}</span>
-          </div>
-        ))}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
-          <div style={{ width: 14, height: 14, borderRadius: 3, background: cp, border: `2px solid ${cp}` }} />
-          <span style={{ color: '#aaa' }}>Sélectionné</span>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
-          <div style={{ width: 14, height: 14, borderRadius: 3, background: '#dc2626', border: '2px solid #dc2626' }} />
-          <span style={{ color: '#aaa' }}>Réservé</span>
-        </div>
+      <div style={{ display: 'flex', gap: 16, justifyContent: 'center', flexWrap: 'wrap', marginTop: 16 }}>
+        {zonesDe(salle).map(z => legende(z.zone, voile(z.couleur, '80'), z.couleur))}
+        {legende(config.legendeSelection, cp, cp)}
+        {legende(config.legendeReserve, cr, cr)}
       </div>
     </div>
   );
 }
 
-// ─── FORMULAIRE RÉSERVATION SPECTACLE ─────────────────────────────────────────
+// ─── CHAMP DE FORMULAIRE ──────────────────────────────────────────────────────
 
-interface FormulaireSpectacleProps {
-  config: ConfigSpectacle;
-  cp: string; cs: string;
-  siegesSelectionnes: number[];
-  siegesBD: { id: number; rangee: string; numero: number }[];
-  siteId?: number;
-  onSuccess: () => void;
+function Saisie({ label, config, ...props }: { label: string; config: ConfigSpectacle } & React.InputHTMLAttributes<HTMLInputElement>) {
+  const ct = config.couleurTexte;
+  return (
+    <label style={{ display: 'block', minWidth: 0 }}>
+      <span style={{ fontSize: 11, fontWeight: 700, color: voile(ct, '88'), textTransform: 'uppercase', letterSpacing: '0.08em', display: 'block', marginBottom: 6 }}>{label}</span>
+      <input {...props} style={{ width: '100%', padding: '9px 12px', border: `1.5px solid ${voile(config.couleurPrincipale, '40')}`, borderRadius: 8, fontSize: 16, background: voile(ct, '0d'), color: ct, boxSizing: 'border-box', fontFamily: 'inherit' }} />
+    </label>
+  );
 }
 
-function FormulaireSpectacle({ config, cp, cs, siegesSelectionnes, siegesBD, siteId, onSuccess }: FormulaireSpectacleProps) {
-  const [form, setForm]   = useState({ nom: '', email: '', telephone: '', notes: '' });
-  const [etape, setEtape] = useState<'form' | 'envoi' | 'succes' | 'erreur'>('form');
-  const [message, setMessage] = useState('');
+// ─── FORMULAIRE DE RÉSERVATION ────────────────────────────────────────────────
 
-  const siegesLabels = siegesSelectionnes.map(id => {
-    const s = siegesBD.find(s => s.id === id);
-    return s ? `${s.rangee}${s.numero}` : id;
-  }).join(', ');
+function FormulaireReservation({ config, siteId, rep, sieges, courrielActif, onReserve, onEchec }: {
+  config: ConfigSpectacle; siteId: number | string; rep: Representation; sieges: { rangee: string; numero: number }[];
+  courrielActif: boolean; onReserve: (b: Billet, souvenir: boolean, courrielEnvoye: boolean) => void; onEchec: () => void;
+}) {
+  const [form, setForm] = useState({ nom: '', email: '', telephone: '', code: '', honeypot: '' });
+  const [souvenir, setSouvenir] = useState(false);
+  const [envoi, setEnvoi] = useState(false);
+  const [erreur, setErreur] = useState('');
+  const debut = useRef(Date.now());
+  const cp = config.couleurPrincipale;
+  const ct = config.couleurTexte;
+  const maj = (champ: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm(f => ({ ...f, [champ]: e.target.value }));
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const envoyer = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!siegesSelectionnes.length) return;
-    setEtape('envoi');
+    setErreur('');
+    if (!/^\d{6}$/.test(form.code)) { setErreur('Choisissez un code secret de 6 chiffres.'); return; }
+    setEnvoi(true);
     try {
-      const res = await fetch('/api/sieges/reserver', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          site_id:    siteId,
-          siege_ids:  siegesSelectionnes,
-          nom_client: form.nom,
-          email_client: form.email,
-          telephone:  form.telephone,
-          notes:      form.notes,
-        }),
+      const data = await appel(`${API}/reserver`, {
+        site_id: siteId, representation_id: rep.id, sieges,
+        nom_client: form.nom, email_client: form.email, telephone: form.telephone, code: form.code,
+        honeypot: form.honeypot, duree_ms: Date.now() - debut.current,
       });
-      const data = await res.json();
-      if (res.ok) {
-        setEtape('succes');
-        setMessage(data.message || config.messageConfirmation);
-        onSuccess();
-      } else {
-        setEtape('erreur');
-        setMessage(data.message || 'Une erreur est survenue.');
-      }
-    } catch {
-      setEtape('erreur');
-      setMessage('Impossible de joindre le serveur.');
+      onReserve(data.billet, souvenir, data.courriel_envoye);
+    } catch (err) {
+      setErreur(err instanceof Error ? err.message : 'Une erreur est survenue.');
+      setEnvoi(false);
+      onEchec();
     }
   };
 
-  if (etape === 'succes') return (
-    <div style={{ textAlign: 'center', padding: '32px 16px' }}>
-      <div style={{ fontSize: 56, marginBottom: 16 }}>🎭</div>
-      <h3 style={{ fontSize: 20, fontWeight: 800, color: cp, marginBottom: 12 }}>Sièges confirmés!</h3>
-      <div style={{ background: `${cp}20`, border: `1px solid ${cp}40`, borderRadius: 10, padding: '12px 20px', marginBottom: 16, fontSize: 15, fontWeight: 700, color: cp }}>
-        {siegesLabels}
+  return (
+    <form onSubmit={envoyer} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 12 }}>
+        <Saisie config={config} label="Nom complet *" required maxLength={100} autoComplete="name" placeholder="Marie Dupont" value={form.nom} onChange={maj('nom')} />
+        <Saisie config={config} label="Courriel *" required type="email" maxLength={160} autoComplete="email" placeholder="marie@exemple.com" value={form.email} onChange={maj('email')} />
       </div>
-      <p style={{ fontSize: 14, color: '#aaa', lineHeight: 1.6 }}>{message}</p>
-    </div>
+      <Saisie config={config} label="Téléphone" type="tel" maxLength={30} autoComplete="tel" placeholder="(514) 555-0123" value={form.telephone} onChange={maj('telephone')} />
+      <Saisie config={config} label="Code secret (6 chiffres) *" required inputMode="numeric" pattern="\d{6}" maxLength={6} autoComplete="off" placeholder="123456" value={form.code}
+        onChange={e => setForm(f => ({ ...f, code: e.target.value.replace(/\D/g, '') }))} />
+      <p style={{ fontSize: 11, color: voile(ct, '88'), lineHeight: 1.5, marginTop: -8 }}>Notez-le : avec votre courriel et la date, il permet de retrouver votre billet.</p>
+      <input type="text" name="site_web" tabIndex={-1} autoComplete="off" aria-hidden="true" value={form.honeypot} onChange={maj('honeypot')} style={{ position: 'absolute', left: -9999, width: 1, height: 1, opacity: 0 }} />
+      <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: voile(ct, 'bb'), cursor: 'pointer' }}>
+        <input type="checkbox" checked={souvenir} onChange={e => setSouvenir(e.target.checked)} style={{ marginTop: 2 }} />
+        Se souvenir de ce billet sur cet appareil
+      </label>
+      {erreur && <p role="alert" style={{ color: '#f87171', fontSize: 13, lineHeight: 1.5 }}>{erreur}</p>}
+      <button type="submit" disabled={!sieges.length || envoi}
+        style={{ padding: 13, background: sieges.length ? cp : '#444', border: 'none', borderRadius: 10, color: config.couleurTexteBouton, fontSize: 15, fontWeight: 700, cursor: sieges.length ? 'pointer' : 'not-allowed', fontFamily: 'inherit' }}>
+        {envoi ? '⏳ Réservation en cours...' : `🎫 Confirmer ${sieges.length} siège(s)`}
+      </button>
+      <p style={{ fontSize: 11, color: voile(ct, '77'), textAlign: 'center' }}>
+        {config.mentionPaiement}{courrielActif ? ' Votre billet sera aussi envoyé par courriel.' : ''}
+      </p>
+    </form>
   );
+}
 
-  if (etape === 'erreur') return (
-    <div style={{ textAlign: 'center', padding: '24px' }}>
-      <div style={{ fontSize: 40, marginBottom: 12 }}>❌</div>
-      <p style={{ color: '#dc2626', fontSize: 14, marginBottom: 16 }}>{message}</p>
-      <button onClick={() => setEtape('form')} style={{ padding: '9px 24px', background: cp, border: 'none', borderRadius: 8, color: '#fff', cursor: 'pointer', fontWeight: 600 }}>Réessayer</button>
-    </div>
+// ─── RETROUVER MON BILLET ─────────────────────────────────────────────────────
+
+function RetrouverBillet({ config, siteId, courrielActif, memorises, onOuvrir, onOublier }: {
+  config: ConfigSpectacle; siteId?: number | string; courrielActif: boolean; memorises: Billet[];
+  onOuvrir: (b: Billet) => void; onOublier: () => void;
+}) {
+  const [form, setForm] = useState({ courriel: '', date: '', code: '' });
+  const [resultats, setResultats] = useState<Billet[]>([]);
+  const [message, setMessage] = useState<{ ok: boolean; texte: string } | null>(null);
+  const [attente, setAttente] = useState(false);
+  const cp = config.couleurPrincipale;
+  const ct = config.couleurTexte;
+
+  const agir = async (action: () => Promise<void>) => {
+    if (!siteId) { setMessage({ ok: false, texte: 'Disponible sur le site publié.' }); return; }
+    setAttente(true);
+    setMessage(null);
+    try { await action(); }
+    catch (err) { setMessage({ ok: false, texte: err instanceof Error ? err.message : 'Une erreur est survenue.' }); }
+    setAttente(false);
+  };
+
+  const chercher = (e: React.FormEvent) => {
+    e.preventDefault();
+    agir(async () => {
+      setResultats([]);
+      const data = await appel(`${API}/retrouver`, { site_id: siteId, ...form });
+      setResultats(data.billets);
+      if (data.billets.length === 1) onOuvrir(data.billets[0]);
+    });
+  };
+
+  const recevoir = () => agir(async () => {
+    const data = await appel(`${API}/envoyer-lien`, { site_id: siteId, courriel: form.courriel, date: form.date });
+    setMessage({ ok: true, texte: data.message });
+  });
+
+  const ligne = (b: Billet) => (
+    <button type="button" key={b.jeton} onClick={() => onOuvrir(b)}
+      style={{ display: 'block', width: '100%', textAlign: 'left', padding: '10px 14px', marginTop: 8, borderRadius: 8, border: `1px solid ${voile(cp, '40')}`, background: voile(cp, '14'), color: ct, cursor: 'pointer', fontSize: 13, fontFamily: 'inherit', overflowWrap: 'anywhere' }}>
+      🎫 <strong>{b.titre}</strong> — {dateLongue(b.date)} · {b.statut === 'annulee' ? 'annulée' : b.sieges.map(s => `${s.rangee}${s.numero}`).join(', ')}
+    </button>
   );
 
   return (
-    <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={{ background: `${cp}20`, border: `1px solid ${cp}40`, borderRadius: 8, padding: '10px 14px', fontSize: 13, color: cp, fontWeight: 700 }}>
-        🎫 Sièges sélectionnés : {siegesLabels || 'Aucun'}
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-        <div>
-          <label style={{ fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: '0.08em', display: 'block', marginBottom: 6 }}>Nom complet *</label>
-          <input required value={form.nom} onChange={e => setForm(p => ({ ...p, nom: e.target.value }))} placeholder="Marie Dupont"
-            style={{ width: '100%', padding: '9px 12px', border: `1.5px solid ${cp}40`, borderRadius: 8, fontSize: 14, outline: 'none', background: 'rgba(255,255,255,0.05)', color: '#fff', boxSizing: 'border-box' as any }} />
+    <div style={{ maxWidth: 460, margin: '0 auto' }}>
+      {memorises.length > 0 && (
+        <div style={{ marginBottom: 24 }}>
+          <p style={{ fontSize: 12, color: voile(ct, '88') }}>Billets enregistrés sur cet appareil</p>
+          {memorises.map(ligne)}
+          <button type="button" onClick={onOublier} style={{ marginTop: 8, background: 'transparent', border: 'none', color: cp, fontSize: 12, cursor: 'pointer', textDecoration: 'underline', fontFamily: 'inherit', padding: '6px 0' }}>Effacer de cet appareil</button>
         </div>
-        <div>
-          <label style={{ fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: '0.08em', display: 'block', marginBottom: 6 }}>Courriel *</label>
-          <input required type="email" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} placeholder="marie@exemple.com"
-            style={{ width: '100%', padding: '9px 12px', border: `1.5px solid ${cp}40`, borderRadius: 8, fontSize: 14, outline: 'none', background: 'rgba(255,255,255,0.05)', color: '#fff', boxSizing: 'border-box' as any }} />
-        </div>
-      </div>
-      <div>
-        <label style={{ fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: '0.08em', display: 'block', marginBottom: 6 }}>Téléphone</label>
-        <input value={form.telephone} onChange={e => setForm(p => ({ ...p, telephone: e.target.value }))} placeholder="(514) 555-0123"
-          style={{ width: '100%', padding: '9px 12px', border: `1.5px solid ${cp}40`, borderRadius: 8, fontSize: 14, outline: 'none', background: 'rgba(255,255,255,0.05)', color: '#fff', boxSizing: 'border-box' as any }} />
-      </div>
-      <button type="submit" disabled={!siegesSelectionnes.length || etape === 'envoi'}
-        style={{ padding: '13px', background: siegesSelectionnes.length ? cp : '#444', border: 'none', borderRadius: 10, color: '#fff', fontSize: 15, fontWeight: 700, cursor: siegesSelectionnes.length ? 'pointer' : 'not-allowed' }}>
-        {etape === 'envoi' ? '⏳ Réservation en cours...' : `🎫 Confirmer ${siegesSelectionnes.length} siège(s)`}
-      </button>
-      <p style={{ fontSize: 11, color: '#555', textAlign: 'center', margin: 0 }}>
-        Un courriel de confirmation sera envoyé immédiatement. Paiement sur place.
-      </p>
-    </form>
+      )}
+      <form onSubmit={chercher} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <Saisie config={config} label="Courriel *" required type="email" maxLength={160} value={form.courriel} onChange={e => setForm(f => ({ ...f, courriel: e.target.value }))} />
+        <Saisie config={config} label="Date du spectacle *" required type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} />
+        <Saisie config={config} label="Code secret (6 chiffres) *" required inputMode="numeric" pattern="\d{6}" maxLength={6} autoComplete="off" value={form.code} onChange={e => setForm(f => ({ ...f, code: e.target.value.replace(/\D/g, '') }))} />
+        <button type="submit" disabled={attente} className="btn-or" style={{ width: '100%' }}>{attente ? '⏳ Recherche...' : 'Retrouver mon billet'}</button>
+      </form>
+      {courrielActif && (
+        <button type="button" onClick={recevoir} disabled={attente || !form.courriel || !form.date}
+          style={{ width: '100%', marginTop: 10, padding: 10, background: 'transparent', border: `1px solid ${voile(cp, '40')}`, borderRadius: 8, color: cp, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit', opacity: form.courriel && form.date ? 1 : 0.55 }}>
+          ✉️ Code oublié ? Recevoir mon lien par courriel
+        </button>
+      )}
+      {!courrielActif && <p style={{ fontSize: 12, color: voile(ct, '77'), textAlign: 'center', marginTop: 12 }}>Code oublié ? Contactez-nous.</p>}
+      {message && <p role="status" style={{ fontSize: 13, textAlign: 'center', marginTop: 12, color: message.ok ? cp : '#f87171' }}>{message.texte}</p>}
+      {resultats.length > 1 && resultats.map(ligne)}
+    </div>
   );
 }
 
 // ─── COMPOSANT PRINCIPAL ──────────────────────────────────────────────────────
 
 interface Props {
-  config?: Partial<ConfigSpectacle>;
+  config?: any;                 // sites.config au complet (ou { spectacle })
   isPreviewMobile?: boolean;
-  siteId?: number;
+  siteId?: number | string;
+  vendeurId?: number | string;
+  abonnementActive?: boolean;
+  pubActive?: boolean;
 }
 
-export default function TemplateSpectacle({ config: configPartiel, isPreviewMobile = false, siteId }: Props) {
-  const config: ConfigSpectacle = { ...CONFIG_SPECTACLE_DEFAUT, ...configPartiel };
-  const isMobile = isPreviewMobile || (typeof window !== 'undefined' && window.innerWidth <= 768);
-  const police   = getPoliceCSS(config.police);
+export default function TemplateSpectacle({ config: configSite, isPreviewMobile = false, siteId, vendeurId, abonnementActive, pubActive }: Props) {
+  const config: ConfigSpectacle = completerSpectacle(lireConfigSpectacle(configSite));
+  const { racine, largeur } = useLargeur();
+  const mobile = isPreviewMobile || largeur <= 768;
+  const vid = Number(vendeurId || 0);
+  const cacherBadge = useCacherBadge(vid || undefined);
+  const police = getPoliceCSS(config.police);
   const cp = config.couleurPrincipale;
   const cs = config.couleurSecondaire;
   const cf = config.couleurFond;
   const ct = config.couleurTexte;
+  const surCs = texteSur(cs);
 
-  const [siegesBD, setSiegesBD]             = useState<any[]>([]);
-  const [selectionnes, setSelectionnes]     = useState<number[]>([]);
+  const maintenant = Date.now();
+  const aVenir = config.representations
+    .filter(r => r.actif && config.salles.some(s => s.id === r.salleId) && (momentDe(r.date, r.heure || '23:59')?.getTime() ?? 0) > maintenant)
+    .sort((a, b) => `${a.date} ${a.heure}`.localeCompare(`${b.date} ${b.heure}`));
+
+  const [repId, setRepId] = useState('');
+  const rep: Representation | undefined = aVenir.find(r => r.id === repId) || aVenir[0];
+  const salle = config.salles.find(s => s.id === rep?.salleId);
+
+  const [ouvertes, setOuvertes] = useState<string[] | null>(null);
+  const [courrielActif, setCourrielActif] = useState(false);
+  const [occupes, setOccupes] = useState<Set<string>>(new Set());
+  const [selection, setSelection] = useState<string[]>([]);
   const [showFormulaire, setShowFormulaire] = useState(false);
-  const temps = useCompteur(config.dateEvenement);
+  const [confirmation, setConfirmation] = useState('');
+  const [billet, setBillet] = useState<{ b: Billet; message?: string } | null>(null);
+  const [memorises, setMemorises] = useState<Billet[]>([]);
+  const [menu, setMenu] = useState(false);
+  const [rafraichir, setRafraichir] = useState(0);
+  const [annulation, setAnnulation] = useState<'' | 'confirmer' | 'envoi'>('');
+  const [erreurBillet, setErreurBillet] = useState('');
 
-  // En preview (pas de siteId) — générer les sièges depuis la config
   useEffect(() => {
-    if (siteId) {
-      fetch(`/api/sieges/public/${siteId}`)
-        .then(r => r.ok ? r.json() : null)
-        .then(data => { if (data?.sieges) setSiegesBD(data.sieges); })
-        .catch(() => {});
-    } else {
-      // Preview mode — générer les sièges virtuels depuis config.rangees
-      let idCounter = 1;
-      const siegesVirtuels: any[] = [];
-      config.rangees.forEach(rangee => {
-        for (let i = 0; i < rangee.nb_sieges; i++) {
-          siegesVirtuels.push({
-            id: idCounter++,
-            rangee: rangee.label,
-            numero: rangee.debut_numero + i,
-            statut: 'libre',
-          });
-        }
-      });
-      setSiegesBD(siegesVirtuels);
+    if (!siteId) return;
+    appel(`${API}/public/${siteId}`)
+      .then(d => { setOuvertes(d.ouvertes || []); setCourrielActif(!!d.courriel_actif); })
+      .catch(() => setOuvertes([]));
+  }, [siteId]);
+
+  useEffect(() => {
+    setOccupes(new Set());
+    if (!siteId || !rep) return;
+    let annule = false;
+    const charger = () => appel(`${API}/public/${siteId}/places/${encodeURIComponent(rep.id)}`)
+      .then(d => {
+        if (annule) return;
+        const pris = new Set<string>((d.occupes || []).map((p: any) => cleSiege(p.rangee, p.numero)));
+        setOccupes(pris);
+        setSelection(s => s.filter(c => !pris.has(c)));
+      })
+      .catch(() => {});
+    charger();
+    const id = setInterval(charger, 30000);
+    return () => { annule = true; clearInterval(id); };
+  }, [siteId, rep?.id, rafraichir]);
+
+  // Lien privé « ?billet=… » et billets mémorisés sur l'appareil
+  useEffect(() => {
+    if (!siteId) return;
+    const jeton = new URLSearchParams(window.location.search).get('billet');
+    if (jeton && /^[a-f0-9]{48}$/.test(jeton)) {
+      appel(`${API}/billet/${jeton}`).then(d => setBillet({ b: d.billet })).catch(() => {});
     }
-  }, [siteId, config.rangees]);
+    Promise.all(lireMemoire(siteId).map(j => appel(`${API}/billet/${j}`).then(d => d.billet as Billet).catch(() => null)))
+      .then(l => setMemorises(l.filter((x): x is Billet => !!x)));
+  }, [siteId]);
 
-  const toggleSiege = useCallback((siegeId: number) => {
-    setSelectionnes(prev => {
-      if (prev.includes(siegeId)) return prev.filter(id => id !== siegeId);
-      if (prev.length >= config.maxSiegesParSelection) return prev;
-      return [...prev, siegeId];
-    });
-  }, [config.maxSiegesParSelection]);
+  const choisirRep = (id: string) => {
+    setRepId(id);
+    setSelection([]);
+    setShowFormulaire(false);
+    setConfirmation('');
+  };
 
-  const dateFormatee = new Date(config.dateEvenement).toLocaleDateString('fr-CA', {
-    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+  const basculer = (cle: string) => {
+    setConfirmation('');
+    setSelection(s => (s.includes(cle) ? s.filter(x => x !== cle) : s.length >= config.maxSiegesParSelection ? s : [...s, cle]));
+  };
+
+  const sieges = selection.map(c => { const [rangee, numero] = c.split('|'); return { rangee, numero: Number(numero) }; });
+  const prixSelection = sieges.map(s => {
+    const zone = salle?.rangees.find(r => r.label === s.rangee)?.zone || '';
+    return lirePrix(rep?.prix?.[zone]);
   });
-  const heureFormatee = new Date(config.dateEvenement).toLocaleTimeString('fr-CA', {
-    hour: '2-digit', minute: '2-digit'
-  });
+  const total = sieges.length && prixSelection.every(p => p !== null) ? prixSelection.reduce((t: number, p) => t + (p as number), 0) : null;
+  const ouverte = !!rep && !!siteId && !!ouvertes?.includes(rep.id);
+
+  const reserve = (b: Billet, souvenir: boolean, courrielEnvoye: boolean) => {
+    if (siteId && souvenir) {
+      ecrireMemoire(siteId, [...lireMemoire(siteId).filter(j => j !== b.jeton), b.jeton]);
+      setMemorises(l => [...l, b]);
+    }
+    setSelection([]);
+    setShowFormulaire(false);
+    setConfirmation(config.messageConfirmation);
+    setRafraichir(n => n + 1);
+    setBillet({ b, message: `${config.messageConfirmation}${courrielEnvoye ? ' Il vous a aussi été envoyé par courriel.' : ''}` });
+  };
+
+  const oublier = () => {
+    if (siteId) ecrireMemoire(siteId, []);
+    setMemorises([]);
+  };
+
+  const fermerBillet = () => {
+    setBillet(null);
+    setAnnulation('');
+    setErreurBillet('');
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('billet')) {
+      url.searchParams.delete('billet');
+      window.history.replaceState(null, '', url.toString());
+    }
+  };
+
+  const annulerBillet = async () => {
+    if (!billet) return;
+    if (annulation !== 'confirmer') { setAnnulation('confirmer'); return; }
+    setAnnulation('envoi');
+    try {
+      const d = await appel(`${API}/billet/${billet.b.jeton}/annuler`, {});
+      setBillet({ b: d.billet });
+      setMemorises(l => l.map(x => (x.jeton === d.billet.jeton ? d.billet : x)));
+      setRafraichir(n => n + 1);
+    } catch (err) {
+      setErreurBillet(err instanceof Error ? err.message : 'Une erreur est survenue.');
+    }
+    setAnnulation('');
+  };
+
+  const aller = (id: string) => {
+    setMenu(false);
+    racine.current?.querySelector(`[data-ancre="${id}"]`)?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const premiere = momentDe(rep?.date || '', rep?.heure || '00:00')?.getTime() ?? 0;
+  const temps = useCompteur(premiere);
+
+  const photo = rep?.photoEvenement ?? '';
+  const artiste = rep?.artiste || '';
+  const quand = rep ? `${dateLongue(rep.date)}${rep.heure ? ` à ${heureCourte(rep.heure)}` : ''}` : '';
+  const lieu = rep?.lieu || salle?.nom || '';
+
+  const liens: [string, string][] = [
+    ...(config.evenementActif && rep ? [['evenement', config.menuEvenement] as [string, string]] : []),
+    ['plan', config.menuPlan],
+    ['billets', config.menuBillets],
+    ...(config.contactActif ? [['contact', config.contactSurtitre] as [string, string]] : []),
+  ];
+
+  const surtitre = (texte: string) => <p style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.16em', textTransform: 'uppercase', color: cp, marginBottom: 12 }}>{texte}</p>;
+  const titre = (texte: string) => <h2 style={{ fontSize: 'clamp(22px, 3.5vw, 36px)', fontWeight: 700, color: ct, marginBottom: 8 }}>{texte}</h2>;
+  const trait = <div style={{ width: 48, height: 3, background: cp, borderRadius: 2, margin: '0 auto 16px' }} />;
+  const marge = mobile ? '56px 16px' : '80px 24px';
+
+  const champsContact: ChampFormulaire[] = [
+    { id: 'nom', type: 'text', label: 'Nom', placeholder: 'Votre nom', requis: true },
+    { id: 'email', type: 'email', label: 'Courriel', placeholder: 'votre@courriel.ca', requis: true },
+    { id: 'telephone', type: 'tel', label: 'Téléphone', largeurPleine: true },
+    { id: 'message', type: 'textarea', label: 'Message', requis: true, largeurPleine: true },
+  ];
+  const themeAddon = { primary: cp, bg: cf, cardBg: voile(cs, '99'), border: voile(cp, '30'), text: ct, textDim: voile(ct, '99'), fontTitre: police, fontTexte: police };
 
   return (
-    <div style={{ fontFamily: police, background: cf, color: ct, minHeight: '100vh', overflowX: 'hidden' }}>
+    <div ref={racine} className="spk" style={{ fontFamily: police, background: cf, color: ct, minHeight: '100vh', overflowX: 'hidden', position: 'relative' }}>
       <link rel="stylesheet" href={getGoogleFonts(config.police)} />
       <style>{`
-        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
-        html { scroll-behavior: smooth; }
-        .nav-link { transition: color 0.2s; }
-        .nav-link:hover { color: ${cp} !important; }
-        .btn-or {
-          background: linear-gradient(135deg, ${cp}, ${cp}cc);
-          color: #fff; border: none; padding: 13px 32px;
+        :where(.spk) *, :where(.spk) *::before, :where(.spk) *::after { margin: 0; padding: 0; box-sizing: border-box; }
+        .spk [data-ancre] { scroll-margin-top: 60px; }
+        .spk .nav-link { transition: color 0.2s; background: none; border: none; cursor: pointer; font-family: inherit; }
+        .spk .nav-link:hover { color: ${cp} !important; }
+        .spk .btn-or {
+          background: linear-gradient(135deg, ${cp}, ${voile(cp, 'cc')});
+          color: ${config.couleurTexteBouton}; border: none; padding: 13px 32px; font-family: inherit;
           border-radius: 6px; font-size: 15px; font-weight: 700;
           cursor: pointer; text-decoration: none; display: inline-block;
           transition: transform 0.2s, box-shadow 0.2s;
-          box-shadow: 0 4px 20px ${cp}44;
+          box-shadow: 0 4px 20px ${voile(cp, '44')};
         }
-        .btn-or:hover { transform: translateY(-2px); box-shadow: 0 8px 28px ${cp}66; }
-        @keyframes bounce { 0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(8px)} }
-        ::-webkit-scrollbar { width: 4px; }
-        ::-webkit-scrollbar-thumb { background: ${cp}60; border-radius: 2px; }
+        .spk .btn-or:hover { transform: translateY(-2px); box-shadow: 0 8px 28px ${voile(cp, '66')}; }
+        .spk .spk-siege:not(:disabled):hover { transform: scale(1.2) !important; }
+        @keyframes spkBounce { 0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(8px)} }
+        .spk .spk-defile::-webkit-scrollbar { height: 6px; }
+        .spk .spk-defile::-webkit-scrollbar-thumb { background: ${voile(cp, '60')}; border-radius: 3px; }
       `}</style>
 
       {/* NAV */}
-      <nav style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 200, background: `${cf}ee`, backdropFilter: 'blur(14px)', borderBottom: `1px solid ${cp}22`, height: 60, display: 'flex', alignItems: 'center' }}>
-        <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 24px', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <span style={{ fontSize: 18, fontWeight: 700, color: ct }}>
-            {config.logoUrl ? <img src={config.logoUrl} alt="logo" style={{ height: 34, objectFit: 'contain' }} /> : config.nomEntreprise}
+      <nav style={{ position: siteId ? 'fixed' : 'sticky', top: 0, left: 0, right: 0, zIndex: 200, background: voile(cf, 'ee'), backdropFilter: 'blur(14px)', borderBottom: `1px solid ${voile(cp, '22')}` }}>
+        <div style={{ maxWidth: 1100, margin: '0 auto', padding: mobile ? '0 16px' : '0 24px', height: 60, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <span style={{ fontSize: 18, fontWeight: 700, color: ct, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {config.logoUrl ? <img src={config.logoUrl} alt={config.nomEntreprise} style={{ height: 34, objectFit: 'contain', verticalAlign: 'middle' }} /> : config.nomEntreprise}
           </span>
-          {!isMobile && (
-            <div style={{ display: 'flex', gap: 28, alignItems: 'center' }}>
-              <a href="#evenement" className="nav-link" style={{ color: ct, textDecoration: 'none', fontSize: 14, fontWeight: 500 }}>L'événement</a>
-              <a href="#plan" className="nav-link" style={{ color: ct, textDecoration: 'none', fontSize: 14, fontWeight: 500 }}>Plan de salle</a>
-              <a href="#plan" className="btn-or" style={{ padding: '8px 20px', fontSize: 13 }}>Choisir mes sièges</a>
+          {mobile ? (
+            <button type="button" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(m => !m)} style={{ background: 'none', border: 'none', color: ct, fontSize: 24, cursor: 'pointer', padding: 8, flexShrink: 0 }}>{menu ? '✕' : '☰'}</button>
+          ) : (
+            <div style={{ display: 'flex', gap: 24, alignItems: 'center', flexShrink: 0 }}>
+              {liens.map(([id, nom]) => <button type="button" key={id} className="nav-link" onClick={() => aller(id)} style={{ color: ct, fontSize: 14, fontWeight: 500 }}>{nom}</button>)}
+              <button type="button" className="btn-or" onClick={() => aller('plan')} style={{ padding: '8px 20px', fontSize: 13 }}>{config.menuBouton}</button>
             </div>
           )}
         </div>
+        {mobile && menu && (
+          <div style={{ background: cf, borderTop: `1px solid ${voile(cp, '22')}`, padding: '8px 16px 16px' }}>
+            {liens.map(([id, nom]) => <button type="button" key={id} className="nav-link" onClick={() => aller(id)} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '13px 0', color: ct, fontSize: 15 }}>{nom}</button>)}
+            <button type="button" className="btn-or" onClick={() => aller('plan')} style={{ width: '100%', marginTop: 8 }}>{config.menuBouton}</button>
+          </div>
+        )}
       </nav>
 
       {/* HERO */}
-      <section style={{ minHeight: '100vh', backgroundImage: `url(${config.photoHeroUrl})`, backgroundSize: 'cover', backgroundPosition: 'center', position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
-        <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, ${cs}bb 0%, ${cs}ee 100%)` }} />
-        <div style={{ position: 'relative', zIndex: 2, maxWidth: 700, padding: '0 24px' }}>
-          <p style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.2em', textTransform: 'uppercase', color: cp, marginBottom: 16 }}>🎭 Spectacle</p>
-          <h1 style={{ fontSize: `clamp(36px, 7vw, 72px)`, fontWeight: 700, color: '#fff', lineHeight: 1.08, marginBottom: 12 }}>{config.nomEntreprise}</h1>
-          <p style={{ fontSize: `clamp(16px, 2.5vw, 22px)`, color: cp, fontWeight: 600, marginBottom: 8 }}>{config.artiste}</p>
-          <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.65)', marginBottom: 36, textTransform: 'capitalize' }}>
-            📅 {dateFormatee} à {heureFormatee} &nbsp;|&nbsp; 📍 {config.lieu}
+      <section style={{ minHeight: siteId ? '100vh' : 560, backgroundImage: config.photoHeroUrl ? `url("${config.photoHeroUrl}")` : undefined, backgroundColor: cs, backgroundSize: 'cover', backgroundPosition: 'center', position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
+        <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, ${voile(cs, 'bb')} 0%, ${voile(cs, 'ee')} 100%)` }} />
+        <div style={{ position: 'relative', zIndex: 2, maxWidth: 700, padding: '80px 24px', minWidth: 0 }}>
+          <p style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.2em', textTransform: 'uppercase', color: cp, marginBottom: 16 }}>{config.heroSurtitre}</p>
+          <h1 style={{ fontSize: 'clamp(36px, 7vw, 72px)', fontWeight: 700, color: surCs, lineHeight: 1.08, marginBottom: 12, overflowWrap: 'anywhere' }}>{config.nomEntreprise}</h1>
+          {artiste && <p style={{ fontSize: 'clamp(16px, 2.5vw, 22px)', color: cp, fontWeight: 600, marginBottom: 8 }}>{artiste}</p>}
+          <p style={{ fontSize: 14, color: voile(surCs === '#fff' ? '#ffffff' : '#111111', 'a6'), marginBottom: 36 }}>
+            {rep ? <><span style={{ textTransform: 'capitalize' }}>📅 {quand}</span>{lieu && <> &nbsp;|&nbsp; 📍 {lieu}</>}</> : config.messageAucune}
           </p>
-          <a href="#plan" className="btn-or" style={{ fontSize: 16, padding: '14px 40px' }}>Choisir mes sièges →</a>
+          <button type="button" className="btn-or" onClick={() => aller('plan')} style={{ fontSize: 16, padding: '14px 40px' }}>{config.heroBouton}</button>
         </div>
-        <div style={{ position: 'absolute', bottom: 32, left: '50%', color: 'rgba(255,255,255,0.4)', fontSize: 20, animation: 'bounce 2s infinite' }}>↓</div>
+        <div style={{ position: 'absolute', bottom: 32, left: '50%', color: voile(surCs === '#fff' ? '#ffffff' : '#111111', '66'), fontSize: 20, animation: 'spkBounce 2s infinite' }}>↓</div>
       </section>
+
+      {/* PROGRAMMATION (seulement s'il y a au moins deux représentations) */}
+      {aVenir.length > 1 && (
+        <section style={{ padding: mobile ? '40px 16px' : '56px 24px', background: cf }}>
+          <div style={{ maxWidth: 1000, margin: '0 auto', textAlign: 'center' }}>
+            {surtitre(config.programmeSurtitre)}
+            {titre(config.programmeTitre)}
+            {trait}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12, textAlign: 'left' }}>
+              {aVenir.map(r => {
+                const actif = r.id === rep?.id;
+                return (
+                  <button type="button" key={r.id} aria-pressed={actif} onClick={() => choisirRep(r.id)}
+                    style={{ padding: 16, borderRadius: 12, border: `2px solid ${actif ? cp : voile(cp, '30')}`, background: actif ? voile(cp, '22') : voile(cs, '66'), color: ct, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', minWidth: 0, overflowWrap: 'anywhere' }}>
+                    <div style={{ fontSize: 12, color: cp, fontWeight: 700, textTransform: 'capitalize' }}>{dateLongue(r.date)}</div>
+                    <div style={{ fontSize: 12, color: voile(ct, '99'), marginTop: 2 }}>{heureCourte(r.heure)}</div>
+                    <div style={{ fontSize: 16, fontWeight: 700, marginTop: 8 }}>{r.artiste}</div>
+                    <div style={{ fontSize: 12, color: voile(ct, '88'), marginTop: 4 }}>📍 {r.lieu || config.salles.find(s => s.id === r.salleId)?.nom}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* COMPTEUR */}
-      <section style={{ padding: '60px 24px', background: `${cp}12`, borderBottom: `1px solid ${cp}20` }}>
-        <div style={{ maxWidth: 700, margin: '0 auto', textAlign: 'center' }}>
-          <p style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.16em', textTransform: 'uppercase', color: cp, marginBottom: 20 }}>L'événement approche</p>
-          <div style={{ display: 'flex', gap: isMobile ? 12 : 24, justifyContent: 'center', flexWrap: 'wrap' }}>
-            {[
-              { v: temps.jours,    l: 'Jours' },
-              { v: temps.heures,   l: 'Heures' },
-              { v: temps.minutes,  l: 'Minutes' },
-              { v: temps.secondes, l: 'Secondes' },
-            ].map((item, i) => (
-              <div key={i} style={{ textAlign: 'center', background: `${cs}80`, borderRadius: 10, padding: isMobile ? '14px 18px' : '18px 28px', border: `1px solid ${cp}30`, minWidth: 80 }}>
-                <div style={{ fontSize: isMobile ? 32 : 44, fontWeight: 800, color: cp, fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>
-                  {String(item.v).padStart(2, '0')}
-                </div>
-                <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: '#666', marginTop: 6 }}>{item.l}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* L'ÉVÉNEMENT */}
-      <section id="evenement" style={{ padding: '80px 24px', background: cf }}>
-        <div style={{ maxWidth: 900, margin: '0 auto', display: 'flex', flexDirection: isMobile ? 'column' : 'row', gap: 48, alignItems: 'center' }}>
-          {config.photoEvenement && (
-            <div style={{ flexShrink: 0 }}>
-              <img src={config.photoEvenement} alt="événement" style={{ width: isMobile ? '100%' : 380, height: 280, objectFit: 'cover', borderRadius: 12, boxShadow: `0 20px 60px ${cs}40` }} />
-            </div>
-          )}
-          <div>
-            <p style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.16em', textTransform: 'uppercase', color: cp, marginBottom: 12 }}>À propos</p>
-            <h2 style={{ fontSize: `clamp(22px, 3.5vw, 36px)`, fontWeight: 700, color: ct, marginBottom: 16 }}>{config.artiste}</h2>
-            <div style={{ width: 48, height: 3, background: cp, borderRadius: 2, marginBottom: 20 }} />
-            <p style={{ fontSize: 15, color: `${ct}88`, lineHeight: 1.75, marginBottom: 24 }}>{config.descriptionEvenement}</p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {config.compteurActif && rep && (
+        <section style={{ padding: mobile ? '44px 16px' : '60px 24px', background: voile(cp, '12'), borderBottom: `1px solid ${voile(cp, '20')}` }}>
+          <div style={{ maxWidth: 700, margin: '0 auto', textAlign: 'center' }}>
+            <p style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.16em', textTransform: 'uppercase', color: cp, marginBottom: 20 }}>{config.compteurTitre}</p>
+            <div style={{ display: 'flex', gap: mobile ? 8 : 24, justifyContent: 'center' }}>
               {[
-                { icone: '📅', label: 'Date', val: `${dateFormatee} à ${heureFormatee}` },
-                { icone: '📍', label: 'Lieu',  val: `${config.lieu}${config.ville ? ', ' + config.ville : ''}` },
-                { icone: '⏱',  label: 'Durée', val: config.duree },
-              ].filter(i => i.val).map((item, i) => (
-                <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'center', fontSize: 14 }}>
-                  <span style={{ fontSize: 18, flexShrink: 0 }}>{item.icone}</span>
-                  <span style={{ color: `${ct}66`, minWidth: 50 }}>{item.label} :</span>
-                  <span style={{ fontWeight: 600, color: ct }}>{item.val}</span>
+                { v: temps.jours,    l: config.compteurJours },
+                { v: temps.heures,   l: config.compteurHeures },
+                { v: temps.minutes,  l: config.compteurMinutes },
+                { v: temps.secondes, l: config.compteurSecondes },
+              ].map((item, i) => (
+                <div key={i} style={{ textAlign: 'center', background: voile(cs, '80'), borderRadius: 10, padding: mobile ? '12px 4px' : '18px 28px', border: `1px solid ${voile(cp, '30')}`, minWidth: mobile ? 0 : 80, flex: mobile ? 1 : undefined }}>
+                  <div style={{ fontSize: mobile ? 28 : 44, fontWeight: 800, color: cp, fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>{String(item.v).padStart(2, '0')}</div>
+                  <div style={{ fontSize: mobile ? 9 : 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: mobile ? 0 : '0.1em', color: voile(ct, '66'), marginTop: 6 }}>{item.l}</div>
                 </div>
               ))}
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
+
+      {/* L'ÉVÉNEMENT */}
+      {config.evenementActif && rep && (
+        <section data-ancre="evenement" style={{ padding: marge, background: cf }}>
+          <div style={{ maxWidth: 900, margin: '0 auto', display: 'flex', flexDirection: mobile ? 'column' : 'row', gap: mobile ? 28 : 48, alignItems: 'center' }}>
+            {photo && (
+              <div style={{ flexShrink: 0, width: mobile ? '100%' : 380 }}>
+                <img src={photo} alt={artiste || 'événement'} style={{ width: '100%', height: 280, objectFit: 'cover', borderRadius: 12, boxShadow: `0 20px 60px ${voile(cs, '40')}`, display: 'block' }} />
+              </div>
+            )}
+            <div style={{ minWidth: 0, width: mobile ? '100%' : undefined }}>
+              {surtitre(config.aproposSurtitre)}
+              <h2 style={{ fontSize: 'clamp(22px, 3.5vw, 36px)', fontWeight: 700, color: ct, marginBottom: 16 }}>{artiste}</h2>
+              <div style={{ width: 48, height: 3, background: cp, borderRadius: 2, marginBottom: 20 }} />
+              <p style={{ fontSize: 15, color: voile(ct, '88'), lineHeight: 1.75, marginBottom: 24, whiteSpace: 'pre-line' }}>{rep.descriptionEvenement}</p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {[
+                  { icone: '📅', label: config.labelDate, val: quand },
+                  { icone: '📍', label: config.labelLieu, val: [lieu, config.ville].filter(Boolean).join(', ') },
+                  { icone: '⏱',  label: config.labelDuree, val: rep.duree },
+                ].filter(i => i.val).map((item, i) => (
+                  <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'center', fontSize: 14 }}>
+                    <span style={{ fontSize: 18, flexShrink: 0 }}>{item.icone}</span>
+                    <span style={{ color: voile(ct, '66'), minWidth: 50 }}>{item.label} :</span>
+                    <span style={{ fontWeight: 600, color: ct, minWidth: 0 }}>{item.val}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* PLAN DE SALLE */}
-      <section id="plan" style={{ padding: '80px 24px', background: `${cs}` }}>
+      <section data-ancre="plan" style={{ padding: marge, background: cs, color: ct }}>
         <div style={{ maxWidth: 1100, margin: '0 auto' }}>
-          <div style={{ textAlign: 'center', marginBottom: 48 }}>
-            <p style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.16em', textTransform: 'uppercase', color: cp, marginBottom: 12 }}>Réservation</p>
-            <h2 style={{ fontSize: `clamp(22px, 3.5vw, 36px)`, fontWeight: 700, color: ct, marginBottom: 8 }}>Choisissez vos sièges</h2>
-            <div style={{ width: 48, height: 3, background: cp, borderRadius: 2, margin: '0 auto 16px' }} />
-            <p style={{ fontSize: 14, color: `${ct}66` }}>
-              Cliquez sur les sièges disponibles pour les sélectionner (max {config.maxSiegesParSelection}).
-            </p>
-          </div>
-
-          <div style={{ display: 'flex', gap: 32, flexDirection: isMobile ? 'column' : 'row', alignItems: 'flex-start' }}>
-            {/* Plan */}
-            <div style={{ flex: 1, background: `${cf}22`, borderRadius: 16, padding: isMobile ? 20 : 32, border: `1px solid ${cp}20`, overflowX: 'auto' }}>
-              <PlanSalle
-                config={config}
-                cp={cp} cs={cs}
-                siegesBD={siegesBD}
-                selectionnes={selectionnes}
-                onToggle={toggleSiege}
-                isPreview={!siteId}
-              />
-            </div>
-
-            {/* Formulaire */}
-            <div style={{ width: isMobile ? '100%' : 340, flexShrink: 0, background: `${cf}44`, borderRadius: 16, padding: 24, border: `1px solid ${cp}20` }}>
-              <h3 style={{ fontSize: 16, fontWeight: 700, color: ct, marginBottom: 20 }}>
-                🎫 Réserver {selectionnes.length > 0 ? `(${selectionnes.length} siège${selectionnes.length > 1 ? 's' : ''})` : ''}
-              </h3>
-              {!showFormulaire && selectionnes.length === 0 && (
-                <p style={{ fontSize: 13, color: `${ct}55`, lineHeight: 1.6 }}>
-                  Sélectionnez vos sièges sur le plan à gauche, puis remplissez le formulaire pour confirmer votre réservation.
-                </p>
-              )}
-              {selectionnes.length > 0 && !showFormulaire && (
-                <div>
-                  <div style={{ background: `${cp}20`, border: `1px solid ${cp}40`, borderRadius: 8, padding: '10px 14px', marginBottom: 16, fontSize: 13, color: cp, fontWeight: 700 }}>
-                    {selectionnes.map(id => {
-                      const s = siegesBD.find(s => s.id === id);
-                      return s ? `${s.rangee}${s.numero}` : id;
-                    }).join(', ')}
+          <div style={{ textAlign: 'center', marginBottom: mobile ? 28 : 48 }}>
+            {surtitre(config.planSurtitre)}
+            {titre(config.planTitre)}
+            {trait}
+            {rep && salle ? (
+              <>
+                <p style={{ fontSize: 14, color: voile(ct, '88') }}>{config.planAide} (max {config.maxSiegesParSelection}).</p>
+                <p style={{ fontSize: 14, color: cp, fontWeight: 700, marginTop: 8 }}>{rep.artiste} — {quand} · {salle.nom}</p>
+                {Object.values(rep.prix || {}).some(p => lirePrix(p) !== null) && (
+                  <div style={{ display: 'flex', gap: 14, justifyContent: 'center', flexWrap: 'wrap', marginTop: 10, fontSize: 13 }}>
+                    {zonesDe(salle).map(z => {
+                      const p = lirePrix(rep.prix?.[z.zone]);
+                      return p === null ? null : <span key={z.zone} style={{ color: ct }}><span style={{ color: z.couleur }}>●</span> {z.zone} : <strong>{argent(p)}</strong></span>;
+                    })}
                   </div>
-                  <button onClick={() => setShowFormulaire(true)} className="btn-or" style={{ width: '100%', padding: 12, fontSize: 15 }}>
-                    Continuer →
-                  </button>
-                  <button onClick={() => setSelectionnes([])} style={{ width: '100%', marginTop: 8, padding: '9px', background: 'transparent', border: `1px solid ${cp}40`, borderRadius: 8, color: cp, fontSize: 13, cursor: 'pointer' }}>
-                    Effacer la sélection
-                  </button>
-                </div>
-              )}
-              {showFormulaire && (
-                <FormulaireSpectacle
-                  config={config}
-                  cp={cp} cs={cs}
-                  siegesSelectionnes={selectionnes}
-                  siegesBD={siegesBD}
-                  siteId={siteId}
-                  onSuccess={() => {
-                    setSelectionnes([]);
-                    setShowFormulaire(false);
-                    // Recharger les sièges
-                    if (siteId) {
-                      fetch(`/api/sieges/public/${siteId}`)
-                        .then(r => r.ok ? r.json() : null)
-                        .then(data => { if (data?.sieges) setSiegesBD(data.sieges); })
-                        .catch(() => {});
-                    }
-                  }}
-                />
-              )}
-              {showFormulaire && (
-                <button onClick={() => setShowFormulaire(false)} style={{ width: '100%', marginTop: 8, padding: '8px', background: 'transparent', border: `1px solid ${cp}30`, borderRadius: 8, color: `${ct}66`, fontSize: 12, cursor: 'pointer' }}>
-                  ← Modifier la sélection
-                </button>
-              )}
-            </div>
+                )}
+              </>
+            ) : <p style={{ fontSize: 15, color: voile(ct, '99') }}>{config.messageAucune}</p>}
           </div>
+
+          {rep && salle && (
+            <div style={{ display: 'flex', gap: mobile ? 20 : 32, flexDirection: mobile || largeur < 960 ? 'column' : 'row', alignItems: 'stretch' }}>
+              <div style={{ flex: 1, minWidth: 0, background: voile(cf, '22'), borderRadius: 16, padding: mobile ? 12 : 32, border: `1px solid ${voile(cp, '20')}` }}>
+                {mobile && <p style={{ fontSize: 11, color: voile(ct, '77'), textAlign: 'center', marginBottom: 8 }}>← Glissez pour voir toute la salle →</p>}
+                <PlanSalle config={config} salle={salle} occupes={occupes} selection={selection} onToggle={basculer} inactif={!siteId} />
+              </div>
+
+              <div style={{ width: mobile || largeur < 960 ? '100%' : 340, flexShrink: 0, background: voile(cf, '44'), borderRadius: 16, padding: mobile ? 18 : 24, border: `1px solid ${voile(cp, '20')}`, alignSelf: 'flex-start' }}>
+                <h3 style={{ fontSize: 16, fontWeight: 700, color: ct, marginBottom: 20 }}>
+                  {config.panneauTitre} {selection.length > 0 ? `(${selection.length} siège${selection.length > 1 ? 's' : ''})` : ''}
+                </h3>
+                {siteId && ouvertes && !ouverte && <p style={{ fontSize: 13, color: voile(ct, '99'), lineHeight: 1.6 }}>{config.messageBientot}</p>}
+                {confirmation && selection.length === 0 && (
+                  <div style={{ textAlign: 'center', padding: '8px 0 16px' }}>
+                    <div style={{ fontSize: 44, marginBottom: 8 }}>🎭</div>
+                    <p style={{ fontSize: 18, fontWeight: 800, color: cp, marginBottom: 8 }}>{config.succesTitre}</p>
+                    <p style={{ fontSize: 13, color: voile(ct, '99'), lineHeight: 1.6 }}>{confirmation}</p>
+                  </div>
+                )}
+                {!confirmation && selection.length === 0 && (!siteId || ouverte) && (
+                  <p style={{ fontSize: 13, color: voile(ct, '77'), lineHeight: 1.6 }}>{config.panneauAide}</p>
+                )}
+                {selection.length > 0 && (
+                  <div style={{ background: voile(cp, '20'), border: `1px solid ${voile(cp, '40')}`, borderRadius: 8, padding: '10px 14px', marginBottom: 16, fontSize: 13, color: cp, fontWeight: 700 }}>
+                    🎫 {sieges.map(s => `${s.rangee}${s.numero}`).join(', ')}
+                    {total !== null && <div style={{ marginTop: 4 }}>Total : {argent(total)}</div>}
+                  </div>
+                )}
+                {selection.length > 0 && !showFormulaire && ouverte && (
+                  <>
+                    <button type="button" onClick={() => setShowFormulaire(true)} className="btn-or" style={{ width: '100%', padding: 12 }}>{config.boutonContinuer}</button>
+                    <button type="button" onClick={() => setSelection([])} style={{ width: '100%', marginTop: 8, padding: 9, background: 'transparent', border: `1px solid ${voile(cp, '40')}`, borderRadius: 8, color: cp, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>{config.boutonEffacer}</button>
+                  </>
+                )}
+                {selection.length > 0 && showFormulaire && ouverte && siteId && (
+                  <>
+                    <FormulaireReservation config={config} siteId={siteId} rep={rep} sieges={sieges} courrielActif={courrielActif} onReserve={reserve} onEchec={() => setRafraichir(n => n + 1)} />
+                    <button type="button" onClick={() => setShowFormulaire(false)} style={{ width: '100%', marginTop: 8, padding: 8, background: 'transparent', border: `1px solid ${voile(cp, '30')}`, borderRadius: 8, color: voile(ct, '88'), fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>← Modifier la sélection</button>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </section>
+
+      {/* MES BILLETS */}
+      <section data-ancre="billets" style={{ padding: marge, background: cf, borderTop: `1px solid ${voile(cp, '20')}` }}>
+        <div style={{ textAlign: 'center', marginBottom: 28 }}>
+          {surtitre(config.billetsSurtitre)}
+          {titre(config.billetsTitre)}
+          {trait}
+          <p style={{ fontSize: 14, color: voile(ct, '88'), maxWidth: 460, margin: '0 auto', lineHeight: 1.6 }}>{config.billetsAide}</p>
+        </div>
+        <RetrouverBillet config={config} siteId={siteId} courrielActif={courrielActif} memorises={memorises} onOuvrir={b => setBillet({ b })} onOublier={oublier} />
+      </section>
+
+      {/* Add-on « Vitrine Abonnement » */}
+      {config.abonnementsActifs && abonnementActive && !!siteId && (
+        <AddonAbonnementEcole theme={themeAddon} data={{ siteId, abonnementActif: true, titreLabel: config.abonnementsSurtitre, titre: config.abonnementsTitre, titreAccent: config.abonnementsAccent }} />
+      )}
+
+      {/* Add-on « Espace Sponsors » */}
+      {config.partenairesActifs && pubActive && !!vid && (
+        <AddonPubSponsor theme={themeAddon} data={{ siteId: vid, gestionnaireId: vid, pubActive: true, categorieSite: 'reservation', titreLabel: config.partenairesTitre }} />
+      )}
 
       {/* CONTACT */}
-      <section style={{ padding: '60px 24px', background: `${cf}`, borderTop: `1px solid ${cp}20` }}>
-        <div style={{ maxWidth: 600, margin: '0 auto', textAlign: 'center' }}>
-          <p style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.16em', textTransform: 'uppercase', color: cp, marginBottom: 16 }}>Contact</p>
-          <h2 style={{ fontSize: 26, fontWeight: 700, color: ct, marginBottom: 20 }}>Des questions?</h2>
-          <div style={{ display: 'flex', gap: 20, justifyContent: 'center', flexWrap: 'wrap' }}>
-            {config.adresse && <p style={{ color: `${ct}77`, fontSize: 14 }}>📍 {config.adresse}, {config.ville}</p>}
-            {config.telephone && <p style={{ color: `${ct}77`, fontSize: 14 }}>📞 {config.telephone}</p>}
-            {config.email && <a href={`mailto:${config.email}`} style={{ color: cp, fontSize: 14, textDecoration: 'none', fontWeight: 600 }}>✉️ {config.email}</a>}
+      {config.contactActif && (
+        <section data-ancre="contact" style={{ padding: mobile ? '44px 16px' : '60px 24px', background: cf, borderTop: `1px solid ${voile(cp, '20')}` }}>
+          <div style={{ maxWidth: 600, margin: '0 auto', textAlign: 'center' }}>
+            <p style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.16em', textTransform: 'uppercase', color: cp, marginBottom: 16 }}>{config.contactSurtitre}</p>
+            <h2 style={{ fontSize: 26, fontWeight: 700, color: ct, marginBottom: 20 }}>{config.contactTitre}</h2>
+            <div style={{ display: 'flex', gap: 20, justifyContent: 'center', flexWrap: 'wrap' }}>
+              {config.adresse && <p style={{ color: voile(ct, '77'), fontSize: 14 }}>📍 {config.adresse}, {config.ville}</p>}
+              {config.telephone && <a href={`tel:${config.telephone.replace(/[^+\d]/g, '')}`} style={{ color: voile(ct, '77'), fontSize: 14, textDecoration: 'none' }}>📞 {config.telephone}</a>}
+              {config.email && <a href={`mailto:${config.email}`} style={{ color: cp, fontSize: 14, textDecoration: 'none', fontWeight: 600, overflowWrap: 'anywhere' }}>✉️ {config.email}</a>}
+            </div>
+            {config.formulaireActif && !!vid && (
+              <div style={{ marginTop: 32, textAlign: 'left' }}>
+                <AddonContactVitrine
+                  isMobile={mobile}
+                  theme={{ primary: cp, primaryText: config.couleurTexteBouton, bg: cf, text: ct, textDim: voile(ct, '99'), border: voile(cp, '30'), fontTitre: police, fontTexte: police }}
+                  data={{
+                    titre: config.formulaireTitre, champs: champsContact, boutonTexte: config.formulaireBouton,
+                    messageSuccesTitre: config.formulaireSuccesTitre, messageSuccesTexte: config.formulaireSuccesTexte,
+                    endpoint: '/api/vitrines-contact', vendeurId: vid, templateId: 'reservation-spectacle',
+                  }}
+                />
+              </div>
+            )}
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
-      <footer style={{ padding: 20, background: cs, borderTop: `1px solid ${cp}15`, textAlign: 'center' }}>
-        <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.25)' }}>
-          {config.nomEntreprise} — Propulsé par <span style={{ color: cp }}>e-Vend Studio</span>
+      <footer style={{ padding: 20, background: cs, borderTop: `1px solid ${voile(cp, '15')}`, textAlign: 'center' }}>
+        {!!vid && (
+          <div style={{ maxWidth: 900, margin: '0 auto 16px' }}>
+            <BoutiqueInfolettre gestionnaireId={vid} couleur={cp}
+              theme={{ titre: ct, doux: voile(ct, '99'), bord: 'transparent', champFond: cf, champBord: voile(cp, '40'), champTexte: ct, boutonTexte: config.couleurTexteBouton }} />
+          </div>
+        )}
+        <p style={{ fontSize: 12, color: voile(surCs === '#fff' ? '#ffffff' : '#111111', '40') }}>
+          {config.nomEntreprise}
+          {!cacherBadge && <> — Propulsé par <a href="https://e-vendstudio.ca" target="_blank" rel="noopener noreferrer" style={{ color: cp, textDecoration: 'none' }}>e-Vend Studio</a></>}
         </p>
+        {!!vid && (
+          <div style={{ fontSize: 12, color: voile(surCs === '#fff' ? '#ffffff' : '#111111', '8c'), marginTop: 10 }}>
+            <PolitiquesVitrine gestionnaireId={vid} toujours={[{ slug: 'confidentialite', nom: 'Politique de confidentialité' }]} />
+          </div>
+        )}
       </footer>
+
+      {billet && (
+        <BilletSpectacle
+          billet={billet.b} nomSalle={config.nomEntreprise} logoUrl={config.logoUrl}
+          adresse={[config.adresse, config.ville, config.telephone].filter(Boolean).join(' · ')}
+          lien={adresseBillet(billet.b.jeton)} message={billet.message} onFermer={fermerBillet}
+        >
+          {billet.b.annulable && (
+            <button type="button" onClick={annulerBillet} disabled={annulation === 'envoi'}
+              style={{ flex: '1 1 150px', padding: '11px 16px', borderRadius: 8, border: '1.5px solid #fca5a5', background: annulation === 'confirmer' ? '#dc2626' : '#fff', color: annulation === 'confirmer' ? '#fff' : '#dc2626', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+              {annulation === 'confirmer' ? 'Confirmer l’annulation' : 'Annuler ma réservation'}
+            </button>
+          )}
+          {erreurBillet && <p role="alert" style={{ color: '#fecaca', fontSize: 13, width: '100%' }}>{erreurBillet}</p>}
+        </BilletSpectacle>
+      )}
     </div>
   );
 }
