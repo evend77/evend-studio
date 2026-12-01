@@ -967,6 +967,10 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
   const avecPwa = (m: MenuItem): MenuItem => addonsBoutique.pwa_boutique ? { ...m, sousMenu: [...(m.sousMenu || []), { id: 'boutique-pwa', label: 'App installable', icon: '📲' }] } : m;
   const avecEffets = (m: MenuItem): MenuItem => addonsBoutique.effets_boutique ? { ...m, sousMenu: [...(m.sousMenu || []), { id: 'boutique-effets', label: 'Effets de boutique', icon: '✨' }] } : m;
 
+  // « Importer mes annonces e-Vend » : boutiques et multivendeurs seulement
+  const itemsImportEvend: SousMenuItem[] = templateActif.startsWith('boutique') || templateActif.startsWith('multi-vendeur')
+    ? [{ id: 'studio-import-evend', label: 'Importer mes annonces e-Vend', icon: '📦' }] : [];
+
   // ── Menus Studio (communs à tous) ────────────────────────────────────────
   const menuStudio: MenuItem = {
     id: 'studio', label: 'MON SITE STUDIO', icon: '🎨',
@@ -975,7 +979,7 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
       { id: 'studio-choisir-template',  label: 'Choisir un template',         icon: '🗂️' },
       { id: 'studio-config-template',   label: 'Modifier mon site',           icon: '✏️' },
       { id: 'studio-domaine',           label: 'Mon domaine',                 icon: '🌐' },
-      { id: 'studio-import-evend',      label: 'Importer mes annonces e-Vend',icon: '📦' },
+      ...itemsImportEvend,
     ]
   };
 
@@ -1168,7 +1172,7 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
     id: 'branding-options', label: 'Branding & options', icon: '⚙️',
   };
 
-  const menuStudioSimplisse: MenuItem = { id:'studio',label:'MON SITE STUDIO',icon:'🎨',sousMenu:[{ id:'studio-apercu',label:'Aperçu de mon site',icon:'👁',onClick:()=>ouvrirApercu(`/site-preview?vendeurId=${gestionnaire.id}`) },{ id:'studio-choisir-template',label:'Choisir un template',icon:'🗂️' },{ id:'studio-domaine',label:'Mon domaine',icon:'🌐' }] };
+  const menuStudioSimplisse: MenuItem = { id:'studio',label:'MON SITE STUDIO',icon:'🎨',sousMenu:[{ id:'studio-apercu',label:'Aperçu de mon site',icon:'👁',onClick:()=>ouvrirApercu(`/site-preview?vendeurId=${gestionnaire.id}`) },{ id:'studio-choisir-template',label:'Choisir un template',icon:'🗂️' },{ id:'studio-domaine',label:'Mon domaine',icon:'🌐' }, ...itemsImportEvend] };
   const menuVosAnnoncesSimplisse: MenuItem = { id:'annonces',label:'VOS ANNONCES',icon:'📦',sousMenu:[{ id:'annonces-liste',label:'Liste des produits',icon:'📋' },{ id:'annonces-encheres',label:'Mes enchères',icon:'🔨',cleAcces:'modeEncheres' },{ id:'annonces-make-offer',label:'Mes offres reçues',icon:'💬' },{ id:'annonces-tags',label:'Tags produits',icon:'🏷️' },{ id:'annonces-types',label:'Types produits',icon:'📑' },{ id:'annonces-categories',label:'Collections',icon:'🗂️',cleAcces:'collections' },{ id:'annonces-promos',label:'Réductions & codes',icon:'🏷️',cleAcces:'codesPromo' },{ id:'annonces-creer',label:'Ajouter un produit',icon:'➕' }] };
   // Mono-produit : UN produit. « Produit vendu » = choix de l'annonce affichée ; pas de tags, types, collections ni enchères (sans objet pour un seul produit)
   const menuVosAnnoncesMono: MenuItem = { id:'annonces',label:'VOS ANNONCES',icon:'📦',sousMenu:[{ id:'annonces-liste',label:'Liste des produits',icon:'📋' },{ id:'mono-produit',label:'Produit vendu',icon:'🎯' },{ id:'annonces-promos',label:'Réductions & codes',icon:'🏷️',cleAcces:'codesPromo' },{ id:'annonces-creer',label:'Ajouter un produit',icon:'➕' }] };
@@ -1209,18 +1213,18 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
   const menuConfigComplete: MenuItem = { id:'config-mes-pages',label:'CONFIG MES PAGES',icon:'🏪',sousMenu:[{ id:'complete-config-pages',label:'Configurer mes pages',icon:'✏️' },{ id:'complete-plan',label:'Mon plan & limites',icon:'📊' }] };
   const menuConfigMesPages: MenuItem = { id:'config-mes-pages',label:'CONFIG MES PAGES',icon:'🎨',sousMenu:[{ id:'simplisse-config-pages',label:'Configurer mes pages',icon:'✏️' },{ id:'simplisse-plan',label:'Mon plan & limites',icon:'📊' }] };
 
-  const menuStudioPremium: MenuItem = { id:'studio',label:'MON SITE STUDIO',icon:'🎨',sousMenu:[{ id:'studio-apercu',label:'Aperçu de mon site',icon:'👁',onClick:()=>ouvrirApercu(`/site-preview?vendeurId=${gestionnaire.id}`) },{ id:'studio-choisir-template',label:'Choisir un template',icon:'🗂️' },{ id:'studio-domaine',label:'Mon domaine',icon:'🌐' }] };
+  const menuStudioPremium: MenuItem = { id:'studio',label:'MON SITE STUDIO',icon:'🎨',sousMenu:[{ id:'studio-apercu',label:'Aperçu de mon site',icon:'👁',onClick:()=>ouvrirApercu(`/site-preview?vendeurId=${gestionnaire.id}`) },{ id:'studio-choisir-template',label:'Choisir un template',icon:'🗂️' },{ id:'studio-domaine',label:'Mon domaine',icon:'🌐' }, ...itemsImportEvend] };
   const menuVosAnnoncesPremium: MenuItem = { id:'annonces',label:'VOS ANNONCES',icon:'📦',sousMenu:[{ id:'annonces-liste',label:'Liste des produits',icon:'📋' },{ id:'annonces-encheres',label:'Mes enchères',icon:'🔨',cleAcces:'modeEncheres' },{ id:'annonces-make-offer',label:'Mes offres reçues',icon:'💬' },{ id:'annonces-tags',label:'Tags produits',icon:'🏷️' },{ id:'annonces-types',label:'Types produits',icon:'📑' },{ id:'annonces-categories',label:'Collections',icon:'🗂️',cleAcces:'collections' },{ id:'annonces-promos',label:'Réductions & codes',icon:'🏷️',cleAcces:'codesPromo' },{ id:'annonces-creer',label:'Ajouter un produit',icon:'➕' }] };
   const menuConfigPremium: MenuItem = { id:'config-premium',label:'CONFIG MES PAGES',icon:'💎',sousMenu:[{ id:'premium-config-pages',label:'Configurer mes pages',icon:'✏️' },{ id:'premium-plan',label:'Mon plan & limites',icon:'📊' }] };
 
-  const menuStudioMode: MenuItem = { id:'studio',label:'MON SITE STUDIO',icon:'🎨',sousMenu:[{ id:'studio-apercu',label:'Aperçu de mon site',icon:'👁',onClick:()=>ouvrirApercu(`/site-preview?vendeurId=${gestionnaire.id}`) },{ id:'studio-choisir-template',label:'Choisir un template',icon:'🗂️' },{ id:'studio-domaine',label:'Mon domaine',icon:'🌐' }] };
+  const menuStudioMode: MenuItem = { id:'studio',label:'MON SITE STUDIO',icon:'🎨',sousMenu:[{ id:'studio-apercu',label:'Aperçu de mon site',icon:'👁',onClick:()=>ouvrirApercu(`/site-preview?vendeurId=${gestionnaire.id}`) },{ id:'studio-choisir-template',label:'Choisir un template',icon:'🗂️' },{ id:'studio-domaine',label:'Mon domaine',icon:'🌐' }, ...itemsImportEvend] };
   const menuVosAnnoncesMode: MenuItem = { id:'annonces',label:'VOS ANNONCES',icon:'👗',sousMenu:[{ id:'annonces-liste',label:'Liste des produits',icon:'📋' },{ id:'annonces-tags',label:'Tags produits',icon:'🏷️' },{ id:'annonces-categories',label:'Collections',icon:'🗂️',cleAcces:'collections' },{ id:'annonces-promos',label:'Réductions & codes',icon:'🏷️',cleAcces:'codesPromo' },{ id:'annonces-creer',label:'Ajouter un produit',icon:'➕' }] };
   const menuConfigMode: MenuItem = { id:'config-mode',label:'CONFIG MES PAGES',icon:'👗',sousMenu:[{ id:'mode-config-pages',label:'Configurer mes pages',icon:'✏️' },{ id:'mode-plan',label:'Mon plan & limites',icon:'📊' }] };
 
-  const menuStudioBeaute: MenuItem = { id:'studio',label:'MON SITE STUDIO',icon:'🎨',sousMenu:[{ id:'studio-apercu',label:'Aperçu de mon site',icon:'👁',onClick:()=>ouvrirApercu(`/site-preview?vendeurId=${gestionnaire.id}`) },{ id:'studio-choisir-template',label:'Choisir un template',icon:'🗂️' },{ id:'studio-domaine',label:'Mon domaine',icon:'🌐' }] };
+  const menuStudioBeaute: MenuItem = { id:'studio',label:'MON SITE STUDIO',icon:'🎨',sousMenu:[{ id:'studio-apercu',label:'Aperçu de mon site',icon:'👁',onClick:()=>ouvrirApercu(`/site-preview?vendeurId=${gestionnaire.id}`) },{ id:'studio-choisir-template',label:'Choisir un template',icon:'🗂️' },{ id:'studio-domaine',label:'Mon domaine',icon:'🌐' }, ...itemsImportEvend] };
   const menuVosAnnoncesBeaute: MenuItem = { id:'annonces',label:'VOS PRODUITS',icon:'💄',sousMenu:[{ id:'annonces-liste',label:'Liste des produits',icon:'📋' },{ id:'annonces-categories',label:'Collections',icon:'🗂️',cleAcces:'collections' },{ id:'annonces-promos',label:'Réductions & codes',icon:'🏷️',cleAcces:'codesPromo' },{ id:'annonces-creer',label:'Ajouter un produit',icon:'➕' }] };
   const menuConfigBeaute: MenuItem = { id:'config-beaute',label:'CONFIG MES PAGES',icon:'💄',sousMenu:[{ id:'beaute-config-pages',label:'Configurer mes pages',icon:'✏️' },{ id:'beaute-plan',label:'Mon plan & limites',icon:'📊' }] };
-  const menuStudioMV: MenuItem     = { id:'studio',label:'MON SITE STUDIO',icon:'🎨',sousMenu:[{ id:'studio-apercu',label:'Aperçu de mon site',icon:'👁',onClick:()=>ouvrirApercu(`/site-preview?vendeurId=${gestionnaire.id}`) },{ id:'studio-choisir-template',label:'Choisir un template',icon:'🗂️' },{ id:'studio-domaine',label:'Mon domaine',icon:'🌐' }] };
+  const menuStudioMV: MenuItem     = { id:'studio',label:'MON SITE STUDIO',icon:'🎨',sousMenu:[{ id:'studio-apercu',label:'Aperçu de mon site',icon:'👁',onClick:()=>ouvrirApercu(`/site-preview?vendeurId=${gestionnaire.id}`) },{ id:'studio-choisir-template',label:'Choisir un template',icon:'🗂️' },{ id:'studio-domaine',label:'Mon domaine',icon:'🌐' }, ...itemsImportEvend] };
   const menuConfigMV: MenuItem     = { id:'config-mv',label:'MULTI-VENDEUR',icon:'🏪',sousMenu:[{ id:'mv-contact',label:'Contact',icon:'✉️',badge: contactNonLus > 0 ? contactNonLus : undefined },{ id:'mv-premium-plan',label:'Mon plan & limites',icon:'📊' },{ id:'mv-premium-config-pages',label:'Configurer mes pages',icon:'✏️' },{ id:'config-multivendeur',label:'Config multi',icon:'⚙️' },{ id:'mv-produits',label:'Produits',icon:'📦' },{ id:'annonces-studio-categories',label:'Catégories',icon:'🗂️' },{ id:'mv-commandes',label:'Commandes',icon:'🛒' },{ id:'mv-avis',label:'Avis',icon:'⭐',badge: avisAttente > 0 ? avisAttente : undefined },...(addonsMV.questions_produit ? [{ id:'mv-questions',label:'Questions produits',icon:'💬',badge: questionsSignalees > 0 ? questionsSignalees : undefined }] : []),...(addonsMV.offres_du_jour ? [{ id:'mv-offres',label:'Offres du jour',icon:'🔥' }] : []),...(addonsMV.faire_une_offre ? [{ id:'mv-negociations',label:'Faire une offre',icon:'🤝' }] : []),...(addonsMV.plans_collab ? [{ id:'mv-plans-collab',label:'Plans collaborateurs',icon:'🧾' }] : []),...(addonsMV.encheres_visibles ? [{ id:'mv-encheres',label:'Enchères',icon:'🔨' }] : []),...(options?.verificateur_age ? [itemVerificateurAge] : []), ...(options?.popup_annonce ? [itemPopupAnnonce] : []), ...(addonsMV.parution_future ? [itemParutionFutur] : []), ...(addonsMV.favoris ? [itemFavoris] : []), ...(addonsMV.chatbot ? [{ id:'mes-chatbot', label:'Chatbot 💬', icon:'💬' }] : []),...(addonsMV.analytique ? [{ id:'mes-analytique', label:'Analytique 📈', icon:'📈' }] : []),...(addonsMV.connecteur_ebay ? [{ id:'mv-ebay', label:'Connecteur eBay', icon:'🏷️' }] : []),...(addonsMV.connecteur_etsy ? [{ id:'mv-etsy', label:'Connecteur Etsy', icon:'🧶' }] : []),...(addonsMV.pwa_boutique ? [{ id:'mv-pwa', label:'App installable', icon:'📲' }] : []),...(addonsMV.favicon_boutique ? [{ id:'mv-favicon', label:'Favicon', icon:'🖼️' }] : []),...(addonsMV.effets_boutique ? [{ id:'mv-effets', label:'Effets de boutique', icon:'🎃' }] : [])], badge: (contactNonLus + avisAttente + questionsSignalees) > 0 ? (contactNonLus + avisAttente + questionsSignalees) : undefined };
 
   // ── Construction du menu selon le template ────────────────────────────────
@@ -1282,7 +1286,6 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
         id: 'commandes', label: 'RÉSERVATIONS', icon: '📅',
         sousMenu: [
           { id: 'commandes-reservations', label: 'Gestion des réservations', icon: '📅' },
-          ...(templateActif === 'reservation-spectacle' ? [{ id: 'billets-spectacle', label: 'Billets de spectacle', icon: '🎫' }] : []),
           { id: 'commandes-liste',        label: 'Liste des commandes',      icon: '📋' },
           { id: 'commandes-paiements',    label: 'Paiements',                icon: '💰' },
           { id: 'commandes-documents',    label: 'Documents',                icon: '📄' },
@@ -1710,9 +1713,11 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
       id: 'vitrine-menu', label: 'VITRINE', icon: '🖼️',
       sousMenu: [
         { id: 'vitrine-plan', label: 'Mon plan & add-ons', icon: '📊' },
+        ...(templateActif === 'reservation-spectacle' ? [{ id: 'billets-spectacle', label: 'Billets de spectacle', icon: '🎫' }] : []),
         ...(options?.verificateur_age ? [itemVerificateurAge] : []),
         ...(options?.popup_annonce ? [itemPopupAnnonce] : []),
-        ...(options?.reservation_ecole ? [{ id: 'mes-reservations', label: 'Vitrine Réservation', icon: '📅' }] : []),
+        // Spectacle : l'add-on sert au paiement en ligne (réglé dans « Billets de spectacle »), pas à la page des cours
+        ...(options?.reservation_ecole && templateActif !== 'reservation-spectacle' ? [{ id: 'mes-reservations', label: 'Vitrine Réservation', icon: '📅' }] : []),
         ...(options?.abonnement_ecole ? [{ id: 'abonnements-clients', label: 'Vitrine Abonnement', icon: '💳' }] : []),
         ...(options?.reservation_ecole || options?.abonnement_ecole ? [{ id: 'vitrine-smtp', label: 'Serveur de courriel (SMTP)', icon: '📮' }] : []),
         ...(options?.pub_sponsor ? [{ id: 'mes-sponsors', label: 'Mes sponsors', icon: '⭐' }] : []),
@@ -1730,6 +1735,8 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
     menuItems = menuItems
       .filter(m => !anciens.includes(m.id))
       .map(m => m.sousMenu ? { ...m, sousMenu: m.sousMenu.filter(x => !anciensSousMenus.includes(x.id)) } : m);
+    // Spectacle : tout est dans VITRINE → « Billets de spectacle », la section RÉSERVATIONS ne sert pas
+    if (templateActif === 'reservation-spectacle') menuItems = menuItems.filter(m => m.id !== 'commandes');
     menuItems.splice(1, 0, menuVitrine);   // juste sous « Tableau de bord »
   }
 
@@ -1896,7 +1903,7 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
     if (pageActive === 'config-expedition') return <MethodesExpedition gestionnaireId={gestionnaire.id} onRetour={() => setPageActive('dashboard')} />;
     if (pageActive === 'config-modeles-courriel') return <ModelesCourrielStudio vendeurId={gestionnaire.id} />;
     if (pageActive === 'commandes-reservations') return <GestionReservations vendeurId={gestionnaire.id} />;
-    if (pageActive === 'billets-spectacle') return <MesBilletsSpectacle gestionnaireId={gestionnaire.id} />;
+    if (pageActive === 'billets-spectacle') return <MesBilletsSpectacle gestionnaireId={gestionnaire.id} naviguerVers={setPageActive} />;
     if (pageActive === 'mes-reservations') return <MesReservationsEcole gestionnaireId={gestionnaire.id} vitrine={IDS_SITES_VITRINE.has(templateActif) && !templateActif.startsWith('cours-')} />;
     if (pageActive === 'abonnements-clients') return <MesAbonnementsEcole gestionnaireId={gestionnaire.id} vitrine={IDS_SITES_VITRINE.has(templateActif) && !templateActif.startsWith('cours-')} />;
     if (pageActive === 'mes-sponsors') return <MesSponsorsGestionnaire gestionnaireId={gestionnaire.id} />;

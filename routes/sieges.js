@@ -6,7 +6,7 @@
 // Monté dans server.js sur : /api/sieges
 //   Public : GET /public/:siteId · GET /public/:siteId/places/:repId · POST /reserver · GET /billet/:jeton
 //            POST /billet/:jeton/annuler|payer|verifier · POST /retrouver · POST /envoyer-lien
-// Paiement en ligne : add-on « Vitrine Réservation » + interrupteur « paiement en ligne » + Stripe/PayPal de
+// Paiement en ligne : add-on « Vitrine Réservation » + mode choisi dans la config + Stripe/PayPal de
 // « Config paiement ». Montant calculé ici ; sièges retenus le temps de payer ; rien n'est cru du navigateur.
 //   Gestionnaire : GET /gestion · PUT /gestion/billet/:id/annuler|liberer|paiement · POST /gestion/billet/:id/envoyer
 
@@ -258,9 +258,9 @@ function enFile(id, fn) {
 
 async function optionsPaiement(site) {
   const r = (await pool.query(
-    `SELECT reservation_ecole, reservation_ecole_paiement, stripe_account_id, stripe_verifie
+    `SELECT reservation_ecole, stripe_account_id, stripe_verifie
      FROM options_gestionnaire WHERE gestionnaire_id = $1`, [site.gestionnaire_id])).rows[0] || {};
-  const addon = !!(r.reservation_ecole && r.reservation_ecole_paiement);
+  const addon = !!r.reservation_ecole;
   return {
     addon,
     compte: r.stripe_account_id,
@@ -274,10 +274,10 @@ async function moyensOfferts(site) {
   const { mode } = lireSpectacle(site.config);
   if (mode === 'sur_place') return { sur_place: true, stripe: false, paypal: false };
   const o = await optionsPaiement(site);
-  const stripe = o.addon && o.stripe;
-  const paypal = o.addon && o.paypal;
-  // « En ligne obligatoire » sans moyen prêt : aucune réservation (jamais gratuit par accident)
-  return { sur_place: mode === 'choix', stripe, paypal };
+  // Sans l'add-on : réservation et paiement sur place
+  if (!o.addon) return { sur_place: true, stripe: false, paypal: false };
+  // « En ligne obligatoire » sans Stripe ni PayPal : aucune réservation (jamais gratuit par accident)
+  return { sur_place: mode === 'choix', stripe: o.stripe, paypal: o.paypal };
 }
 
 async function stripeDuSite(site) {

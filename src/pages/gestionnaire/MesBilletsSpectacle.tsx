@@ -1,11 +1,13 @@
 // CHEMIN : src/pages/gestionnaire/MesBilletsSpectacle.tsx
-// e-Vend Studio — Tableau de bord « Billets de spectacle » : sièges vendus par représentation,
-// libérer, annuler, marquer payé, réimprimer, renvoyer le billet.
+// e-Vend Studio — VITRINE → « Billets de spectacle », à onglets : billets vendus (libérer, annuler, marquer payé,
+// réimprimer, renvoyer), représentations, salles et paiement.
 
 import { useCallback, useEffect, useState } from 'react';
 import BilletSpectacle from '../../templates/BilletSpectacle';
 import { argent, completerSpectacle, dateLongue, heureCourte, lireConfigSpectacle, nbSieges } from '../../templates/spectacleCommun';
 import type { Billet, ConfigSpectacle } from '../../templates/spectacleCommun';
+import ConfigBilletterieSpectacle from './ConfigBilletterieSpectacle';
+import type { EtatPaiement, OngletBilletterie } from './ConfigBilletterieSpectacle';
 
 const API = '/api';
 const entetes = () => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token') || ''}` });
@@ -24,7 +26,7 @@ interface Donnees {
 }
 const aRembourser = (b: Ligne) => b.statut === 'annulee' && b.paye;
 
-export default function MesBilletsSpectacle({ gestionnaireId }: { gestionnaireId: number }) {
+function BilletsVendus({ gestionnaireId }: { gestionnaireId: number }) {
   const [donnees, setDonnees] = useState<Donnees | null>(null);
   const [config, setConfig] = useState<ConfigSpectacle | null>(null);
   const [erreur, setErreur] = useState('');
@@ -70,7 +72,7 @@ export default function MesBilletsSpectacle({ gestionnaireId }: { gestionnaireId
 
   if (!donnees || !config) {
     return (
-      <div style={{ minHeight: 'calc(100vh - 96px)', background: C.bg, color: C.doux, padding: 40, textAlign: 'center' }}>
+      <div style={{ color: C.doux, padding: 40, textAlign: 'center' }}>
         {erreur || 'Chargement…'}
         {erreur && <div style={{ marginTop: 12 }}><button type="button" style={bouton} onClick={charger}>Réessayer</button></div>}
       </div>
@@ -93,7 +95,8 @@ export default function MesBilletsSpectacle({ gestionnaireId }: { gestionnaireId
   const remboursements = donnees.billets.filter(aRembourser).length;
   const pay = donnees.paiement;
   const alertePaiement = !pay || pay.mode === 'sur_place' || (pay.addon && (pay.stripe || pay.paypal)) ? ''
-    : `⚠️ Le paiement en ligne n’est pas prêt (${!pay.addon ? 'add-on « Vitrine Réservation » et son paiement en ligne à activer' : 'Stripe ou PayPal à connecter dans « Config paiement »'}).${pay.mode === 'en_ligne' ? ' Les réservations sont fermées sur le site.' : ' Seul le paiement sur place est offert.'}`;
+    : !pay.addon ? '⚠️ L’add-on « Vitrine Réservation » n’est pas actif : vos clients réservent et paient sur place.'
+    : `⚠️ Stripe ou PayPal à connecter (onglet « Paiement »).${pay.mode === 'en_ligne' ? ' Les réservations sont fermées sur le site.' : ' Seul le paiement sur place est offert.'}`;
   const q = recherche.trim().toLowerCase();
   const affichees = (voirAnnulees ? deLaRep : deLaRep.filter(b => b.statut !== 'annulee' || b.paye))
     .filter(b => !q || [b.nom, b.courriel, b.telephone, b.numero, b.sieges.map(s => `${s.rangee}${s.numero}`).join(' ')].join(' ').toLowerCase().includes(q));
@@ -106,9 +109,8 @@ export default function MesBilletsSpectacle({ gestionnaireId }: { gestionnaireId
   );
 
   return (
-    <div style={{ width: '100%', minHeight: 'calc(100vh - 96px)', background: C.bg, color: C.texte, fontFamily: "'Inter', sans-serif" }}>
-      <div style={{ maxWidth: 1100, margin: '0 auto', padding: '24px 14px 40px', boxSizing: 'border-box' }}>
-        <h1 style={{ fontSize: 22, margin: '0 0 6px' }}>🎫 Billets de spectacle</h1>
+    <div>
+      <div>
         <p style={{ fontSize: 13, color: C.doux, margin: '0 0 18px', lineHeight: 1.5 }}>
           {donnees.courriel_actif ? '✉️ Les billets sont envoyés par votre serveur de courriels (SMTP).' : 'ℹ️ Aucun SMTP configuré : le client imprime son billet à l’écran, aucun courriel n’est envoyé.'}
         </p>
@@ -117,7 +119,7 @@ export default function MesBilletsSpectacle({ gestionnaireId }: { gestionnaireId
         {message && <p role="status" style={{ color: message.ok ? C.vert : C.rouge, fontSize: 13 }}>{message.texte}</p>}
 
         {!rep ? (
-          <p style={{ color: C.doux }}>Aucune représentation. Ajoutez-en dans la configuration du template, onglet « Représentations ».</p>
+          <p style={{ color: C.doux }}>Aucune représentation. Ajoutez-en dans l’onglet « Représentations ».</p>
         ) : (
           <>
             <select aria-label="Représentation" value={rep.id} onChange={e => { setChoix(e.target.value); setAConfirmer(''); }} style={{ ...champ, width: '100%', marginBottom: 14, fontWeight: 700 }}>
@@ -204,6 +206,53 @@ export default function MesBilletsSpectacle({ gestionnaireId }: { gestionnaireId
           lien={billet.lien} onFermer={() => setBillet(null)}
         />
       )}
+    </div>
+  );
+}
+
+const ONGLETS = [
+  ['billets', '🎫 Billets vendus'],
+  ['representations', '🎭 Représentations'],
+  ['salles', '🗺️ Salles'],
+  ['paiement', '💳 Paiement'],
+] as const;
+
+export default function MesBilletsSpectacle({ gestionnaireId, naviguerVers }: { gestionnaireId: number; naviguerVers: (page: string) => void }) {
+  const [onglet, setOnglet] = useState<'billets' | OngletBilletterie>('billets');
+  const [etatPaiement, setEtatPaiement] = useState<EtatPaiement | null>(null);
+  const [version, setVersion] = useState(0); // relire les billets après un enregistrement
+  const [modifie, setModifie] = useState(false);
+  const [quitter, setQuitter] = useState('');
+
+  useEffect(() => {
+    if (onglet !== 'paiement') return;
+    fetch(`${API}/sieges/gestion`, { headers: entetes() })
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => setEtatPaiement(d?.paiement || null))
+      .catch(() => {});
+  }, [onglet, version]);
+
+  // Avertit avant de quitter la page avec des changements non enregistrés
+  const aller = (page: string) => { if (modifie && quitter !== page) setQuitter(page); else naviguerVers(page); };
+
+  return (
+    <div style={{ width: '100%', minHeight: 'calc(100vh - 96px)', background: C.bg, color: C.texte, fontFamily: "'Inter', sans-serif" }}>
+      <div style={{ maxWidth: 1100, margin: '0 auto', padding: '24px 14px 40px', boxSizing: 'border-box' }}>
+        <h1 style={{ fontSize: 22, margin: '0 0 14px' }}>🎫 Billets de spectacle</h1>
+        <div role="tablist" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 18 }}>
+          {ONGLETS.map(([id, nom]) => (
+            <button key={id} type="button" role="tab" aria-selected={onglet === id} onClick={() => { setOnglet(id); setQuitter(''); }}
+              style={{ ...bouton, fontSize: 13, padding: '10px 14px', borderColor: onglet === id ? C.ambre : C.bord, color: onglet === id ? C.ambre : C.texte }}>
+              {nom}
+            </button>
+          ))}
+        </div>
+        {quitter && <p role="alert" style={{ color: C.ambre, fontSize: 13 }}>Changements non enregistrés. Cliquez de nouveau sur le bouton pour quitter sans enregistrer.</p>}
+        {modifie && onglet === 'billets' && <p style={{ color: C.ambre, fontSize: 13 }}>Des changements ne sont pas encore enregistrés.</p>}
+        {onglet === 'billets' && <BilletsVendus key={version} gestionnaireId={gestionnaireId} />}
+        <ConfigBilletterieSpectacle gestionnaireId={gestionnaireId} onglet={onglet === 'billets' ? null : onglet}
+          etatPaiement={etatPaiement} aller={aller} onEnregistre={() => setVersion(v => v + 1)} onModifie={setModifie} />
+      </div>
     </div>
   );
 }

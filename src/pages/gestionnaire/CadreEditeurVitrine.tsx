@@ -41,7 +41,7 @@ async function reduirePhoto(fichier: File): Promise<Blob> {
   }
 }
 
-async function televerser(gestionnaireId: string, fichier: File): Promise<string> {
+export async function televerser(gestionnaireId: string, fichier: File): Promise<string> {
   const donnees = new FormData();
   donnees.append('photo', await reduirePhoto(fichier), fichier.name);
   const res = await fetch(`${API}/studio/photos/${gestionnaireId}/upload`, { method: 'POST', headers: entetes(), body: donnees });
@@ -131,7 +131,7 @@ export function Liste<T>({ elements, onChange, vide, ajouter, max, rendu }: {
 
 interface PhotoStockee { id: number; url: string; nom?: string; }
 
-function ModalePhotos({ gestionnaireId, onChoisir, onFermer }: { gestionnaireId: string; onChoisir: (url: string) => void; onFermer: () => void }) {
+export function ModalePhotos({ gestionnaireId, onChoisir, onFermer }: { gestionnaireId: string; onChoisir: (url: string) => void; onFermer: () => void }) {
   const [photos, setPhotos] = useState<PhotoStockee[] | null>(null);
   const [max, setMax] = useState(25);
   const [aSupprimer, setASupprimer] = useState<number | null>(null);

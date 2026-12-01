@@ -135,6 +135,9 @@ export const CONFIG_SPECTACLE_DEFAUT: ConfigSpectacle = {
 // Ancien message par défaut : il promettait un courriel qui ne part pas sans SMTP.
 const ANCIEN_MESSAGE = 'Merci! Vos sièges sont réservés. Un courriel de confirmation vous a été envoyé. Présentez-vous avec cette confirmation le soir de l\'événement.';
 
+// Réglages gérés dans « Billets de spectacle » ; le reste appartient à « Modifier mon site »
+export const CLES_BILLETTERIE = ['salles', 'representations', 'maxSiegesParSelection', 'modePaiement'] as const;
+
 export const completerSpectacle = (c: any): ConfigSpectacle => {
   const r = completer(CONFIG_SPECTACLE_DEFAUT, c);
   if (r.messageConfirmation === ANCIEN_MESSAGE) r.messageConfirmation = CONFIG_SPECTACLE_DEFAUT.messageConfirmation;
