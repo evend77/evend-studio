@@ -595,8 +595,8 @@ export const TEMPLATES: Template[] = [
     id: 'cours-equitation',
     nom: "Centre d'Équitation",
     groupe: 'cours',
-    description: 'Centre équestre noble. Cheval SVG au galop, herbe animée, carrousel 3D chevaux, palmarès, cours, instructeurs, événements. Bordeaux & or.',
-    fonctionnalites: ['Cheval SVG au galop', 'Herbe animée', 'Carrousel 3D chevaux', 'Palmarès & instructeurs'],
+    description: 'Centre équestre noble. Vrai cheval au galop, herbe animée, carrousel 3D chevaux, palmarès, cours, instructeurs, événements. Bordeaux & or.',
+    fonctionnalites: ['Vrai cheval au galop', 'Herbe animée', 'Carrousel 3D chevaux', 'Palmarès & instructeurs'],
     disponible: true, nouveau: true, couleur: '#8b2635',
   },
   {

@@ -27,7 +27,7 @@ import ConfigTemplateLangues          from './ConfigTemplateLangues';
 import ConfigTemplateFormationWeb       from '../studio/ConfigTemplateFormationWeb';
 import ConfigTemplateEcoleCuisine       from './ConfigTemplateEcoleCuisine';
 import ConfigTemplateStudioYoga         from './ConfigTemplateStudioYoga';
-import ConfigTemplateEquitation         from '../studio/ConfigTemplateEquitation';
+import ConfigTemplateEquitation         from './ConfigTemplateEquitation';
 import ConfigTemplateEcolePeinture      from './ConfigTemplateEcolePeinture';
 import ConfigTemplateEcoleDanse         from './ConfigTemplateEcoleDanse';
 import ConfigTemplateFoodTruck          from './ConfigTemplateFoodTruck';
@@ -199,7 +199,7 @@ export default function ConfigTemplate({ vendeurId, templateId, ...resetProps }:
     if (templateId === 'cours-yoga')
       return wrapper('Studio Yoga & Pilates', '#c17f5a', <ConfigTemplateStudioYoga key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
     if (templateId === 'cours-equitation')
-      return wrapper("Centre d'Équitation", '#8b2635', <ConfigTemplateEquitation key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
+      return <ConfigTemplateEquitation key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />;
     if (templateId === 'cours-peinture')
       return <ConfigTemplateEcolePeinture key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />;
     if (templateId === 'cours-danse')
