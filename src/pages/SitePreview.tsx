@@ -32,6 +32,7 @@ import TemplateLocationAstro          from '../templates/TemplateLocationAstro';
 import TemplateSpectacle              from '../templates/TemplateSpectacle';
 import TemplateReservationTable       from '../templates/TemplateReservationTable';
 import TemplatePriseRdv               from '../templates/TemplatePriseRdv';
+import TemplatePagePerso              from '../templates/TemplatePagePerso';
 import TemplateCagnotteClassique      from '../templates/TemplateCagnotteClassique';
 import TemplateCagnotteCause          from '../templates/TemplateCagnotteCause';
 import TemplateCagnotteHorizon        from '../templates/TemplateCagnotteHorizon';
@@ -2055,7 +2056,7 @@ const DEMO_CONFIG_GENERIQUE = {
 
 // Templates de la catégorie « Sites Vitrine » (même liste que le menu VITRINE du tableau de bord)
 // Ces vitrines affichent les politiques directement dans leur pied de page
-const VITRINES_POLITIQUES_INTEGREES = new Set(['salon-coiffure', 'vitrine-resto', 'cours-cuisine', 'cours-equitation', 'agricole', 'cours-web', 'reservation-spectacle', 'reservation-restaurant', 'reservation-service']);
+const VITRINES_POLITIQUES_INTEGREES = new Set(['salon-coiffure', 'vitrine-resto', 'cours-cuisine', 'cours-equitation', 'agricole', 'cours-web', 'reservation-spectacle', 'reservation-restaurant', 'reservation-service', 'vitrine-perso']);
 
 const IDS_SITES_VITRINE = new Set(
   templatesDeCategorie(CATEGORIES.find(c => c.id === 'vitrines')!, TEMPLATES).map(t => t.id)
@@ -2381,6 +2382,7 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
     if (templateId === 'cagnotte-horizon')         return <TemplateCagnotteHorizon config={{ ...(config as any), ...(((config as any).cagnotte && typeof (config as any).cagnotte === 'object') ? (config as any).cagnotte : {}) }} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
     if (templateId === 'cagnotte-cause')           return <TemplateCagnotteCause config={{ ...(config as any), ...(((config as any).cagnotte && typeof (config as any).cagnotte === 'object') ? (config as any).cagnotte : {}) }} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
     if (templateId.startsWith('cagnotte-'))        return <TemplateCagnotteClassique config={{ ...(config as any), ...(((config as any).cagnotte && typeof (config as any).cagnotte === 'object') ? (config as any).cagnotte : {}) }} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
+    if (templateId === 'vitrine-perso')            return <TemplatePagePerso config={config} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
     if (templateId === 'reservation-service')      return <TemplatePriseRdv config={config} siteId={siteId} vendeurId={Number(vendeurId || 0)} abonnementActive={!isDemo && !!options?.abonnement_ecole} pubActive={!isDemo && !!options?.pub_sponsor} />;
     if (templateId === 'reservation-restaurant')   return <TemplateReservationTable config={config} siteId={siteId} vendeurId={Number(vendeurId || 0)} abonnementActive={!isDemo && !!options?.abonnement_ecole} pubActive={!isDemo && !!options?.pub_sponsor} />;
     if (templateId === 'reservation-spectacle')    return <TemplateSpectacle config={config} siteId={siteId} vendeurId={Number(vendeurId || 0)} abonnementActive={!isDemo && !!options?.abonnement_ecole} pubActive={!isDemo && !!options?.pub_sponsor} />;
@@ -2443,6 +2445,7 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
     if (templateId === 'cagnotte-horizon')         return <TemplateCagnotteHorizon config={{ ...(config as any), ...(((config as any).cagnotte && typeof (config as any).cagnotte === 'object') ? (config as any).cagnotte : {}) }} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
     if (templateId === 'cagnotte-cause')           return <TemplateCagnotteCause config={{ ...(config as any), ...(((config as any).cagnotte && typeof (config as any).cagnotte === 'object') ? (config as any).cagnotte : {}) }} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
     if (templateId.startsWith('cagnotte-'))        return <TemplateCagnotteClassique config={{ ...(config as any), ...(((config as any).cagnotte && typeof (config as any).cagnotte === 'object') ? (config as any).cagnotte : {}) }} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
+    if (templateId === 'vitrine-perso')            return <TemplatePagePerso config={config} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
     if (templateId === 'reservation-service')      return <TemplatePriseRdv config={config} siteId={siteId} vendeurId={Number(vendeurId || 0)} abonnementActive={!isDemo && !!options?.abonnement_ecole} pubActive={!isDemo && !!options?.pub_sponsor} />;
     if (templateId === 'reservation-restaurant')   return <TemplateReservationTable config={config} siteId={siteId} vendeurId={Number(vendeurId || 0)} abonnementActive={!isDemo && !!options?.abonnement_ecole} pubActive={!isDemo && !!options?.pub_sponsor} />;
     if (templateId === 'reservation-spectacle')    return <TemplateSpectacle config={config} siteId={siteId} vendeurId={Number(vendeurId || 0)} abonnementActive={!isDemo && !!options?.abonnement_ecole} pubActive={!isDemo && !!options?.pub_sponsor} />;
@@ -2505,6 +2508,7 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
     if (templateId === 'cagnotte-horizon')         return <TemplateCagnotteHorizon config={{ ...(config as any), ...(((config as any).cagnotte && typeof (config as any).cagnotte === 'object') ? (config as any).cagnotte : {}) }} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
     if (templateId === 'cagnotte-cause')           return <TemplateCagnotteCause config={{ ...(config as any), ...(((config as any).cagnotte && typeof (config as any).cagnotte === 'object') ? (config as any).cagnotte : {}) }} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
     if (templateId.startsWith('cagnotte-'))        return <TemplateCagnotteClassique config={{ ...(config as any), ...(((config as any).cagnotte && typeof (config as any).cagnotte === 'object') ? (config as any).cagnotte : {}) }} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
+    if (templateId === 'vitrine-perso')            return <TemplatePagePerso config={config} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
     if (templateId === 'reservation-service')      return <TemplatePriseRdv config={config} siteId={siteId} vendeurId={Number(vendeurId || 0)} abonnementActive={!isDemo && !!options?.abonnement_ecole} pubActive={!isDemo && !!options?.pub_sponsor} />;
     if (templateId === 'reservation-restaurant')   return <TemplateReservationTable config={config} siteId={siteId} vendeurId={Number(vendeurId || 0)} abonnementActive={!isDemo && !!options?.abonnement_ecole} pubActive={!isDemo && !!options?.pub_sponsor} />;
     if (templateId === 'reservation-spectacle')    return <TemplateSpectacle config={config} siteId={siteId} vendeurId={Number(vendeurId || 0)} abonnementActive={!isDemo && !!options?.abonnement_ecole} pubActive={!isDemo && !!options?.pub_sponsor} />;

@@ -12,7 +12,7 @@ const TEMPLATES_VITRINE = new Set([
   'cours-langues', 'cours-piano', 'cours-coach', 'vitrine-boulangerie',
   'vitrine-foodtruck', 'vitrine-resto', 'vitrine-bistro', 'agricole',
   'vitrine-avocat', 'salon-coiffure', 'reservation-restaurant', 'reservation-service',
-  'reservation-spectacle',
+  'reservation-spectacle', 'vitrine-perso',
 ]);
 
 module.exports = { TEMPLATES_VITRINE, estVitrine: (id) => TEMPLATES_VITRINE.has(String(id || '')) };
