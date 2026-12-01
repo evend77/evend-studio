@@ -227,6 +227,7 @@ app.use('/api/admin/boutiques-prix', require('./routes/boutiques_prix_admin')); 
 // =====================================================================
 app.use('/api/sieges', require('./routes/sieges'));
 app.use('/api/tables', require('./routes/tables'));   // Réservation de table
+app.use('/api/rendez-vous', require('./routes/rendezvous'));   // Prise de rendez-vous
 
 // =====================================================================
 // 📅 RÉSERVATIONS STUDIO

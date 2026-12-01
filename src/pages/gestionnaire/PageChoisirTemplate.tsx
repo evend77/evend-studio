@@ -1128,7 +1128,7 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
           titre: 'Réservations',
           templates: [
             { id: 'reservation-restaurant', titre: 'Réservation de table', desc: "Réservation de table en ligne selon vos heures d'ouverture et votre capacité.", icone: '🍽️', couleur: '#f97316', disponible: true },
-            { id: 'reservation-service',    titre: 'Service & RDV',      desc: 'Coiffeur, médecin, coach. Prise de rendez-vous par créneau.',              icone: '💈', couleur: '#0ea5e9', disponible: true },
+            { id: 'reservation-service',    titre: 'Prise de rendez-vous', desc: 'Prise de rendez-vous en ligne selon vos services, votre équipe et vos horaires.', icone: '💈', couleur: '#0ea5e9', disponible: true },
             { id: 'reservation-spectacle',  titre: 'Spectacle & Billet', desc: 'Réservation de sièges numérotés. Plan de salle visuel + gestion billets.', icone: '🎭', couleur: '#ec4899', disponible: true },
           ]
         },

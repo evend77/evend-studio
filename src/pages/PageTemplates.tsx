@@ -732,10 +732,10 @@ export const TEMPLATES: Template[] = [
   },
   {
     id: 'reservation-service',
-    nom: 'Service & RDV',
+    nom: 'Prise de rendez-vous',
     groupe: 'reservation',
-    description: 'Coiffeur, médecin, coach. Prise de rendez-vous en ligne par créneau.',
-    fonctionnalites: ['Grille de services', 'Créneaux horaires', 'Confirmation email', 'Dashboard réservations'],
+    description: 'Prise de rendez-vous en ligne selon vos services, votre équipe et vos horaires.',
+    fonctionnalites: ['Services avec durée', "Choix de l'employé", 'Rendez-vous dans votre tableau de bord', 'Courriels avec votre serveur SMTP'],
     disponible: true, nouveau: false, couleur: '#0ea5e9',
   },
   {
