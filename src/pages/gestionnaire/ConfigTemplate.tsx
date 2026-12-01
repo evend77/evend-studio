@@ -43,6 +43,24 @@ import ConfigTemplateRetro              from './ConfigTemplateRetro';
 import ConfigTemplateBureau92           from './ConfigTemplateBureau92';
 import ConfigTemplateGameRetro          from './ConfigTemplateGameRetro';
 
+// Page personnalisée : l'éditeur (Puck) n'est téléchargé que lorsqu'on l'ouvre
+const ConfigTemplatePagePerso = React.lazy(() => import('./ConfigTemplatePagePerso'));
+
+// Si le téléchargement de l'éditeur échoue (ex. : mise à jour du site pendant la visite), le tableau de bord reste affiché
+class GardeChargement extends React.Component<{ children: React.ReactNode }, { erreur: boolean }> {
+  state = { erreur: false };
+  static getDerivedStateFromError() { return { erreur: true }; }
+  render() {
+    if (!this.state.erreur) return this.props.children as React.ReactElement;
+    return (
+      <div style={{ padding: 40, textAlign: 'center', fontFamily: "'Inter',sans-serif", color: '#666' }}>
+        <p>L'éditeur n'a pas pu s'ouvrir.</p>
+        <button type="button" onClick={() => window.location.reload()} style={{ padding: '8px 16px', borderRadius: 8, border: '1.5px solid #e5e7eb', background: '#fff', cursor: 'pointer' }}>Recharger la page</button>
+      </div>
+    );
+  }
+}
+
 const API_BASE = '/api';
 
 interface Props {
@@ -124,6 +142,17 @@ export default function ConfigTemplate({ vendeurId, templateId, ...resetProps }:
   const groupeReservation = ['reservation-restaurant','reservation-location','reservation-service','reservation-spectacle'];
   const groupeBoutique    = ['boutique-simple','boutique-complete','agricole'];
   const groupeEnchere     = ['enchere-galerie','enchere-live'];
+
+  // ── Page personnalisée (blocs) ──
+  if (templateId === 'vitrine-perso') {
+    return wrapper('Page personnalisée', '#a8873f', (
+      <GardeChargement>
+        <React.Suspense fallback={<div style={{ padding: 40, textAlign: 'center', fontFamily: "'Inter',sans-serif", color: '#666' }}>Ouverture de l'éditeur…</div>}>
+          <ConfigTemplatePagePerso key={templateId} vendeurId={vendeurId.toString()} />
+        </React.Suspense>
+      </GardeChargement>
+    ));
+  }
 
   // ── Portfolio ──
   if (templateId === 'vitrine-portfolio') {

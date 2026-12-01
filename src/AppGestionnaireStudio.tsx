@@ -468,6 +468,7 @@ const VITRINES_FORMULAIRE_EN_ONGLET = [
   'vitrine-pro-entrepreneur', 'vitrine-pro-tech', 'vitrine-pro-beaute', 'vitrine-pro-mariage', 'vitrine-pro-sante', 'vitrine-paysager',
   'vitrine-avocat', 'vitrine-resto', 'vitrine-bistro', 'vitrine-foodtruck', 'vitrine-boulangerie', 'salon-coiffure',
   'cours-yoga', 'cours-coach', 'cours-langues', 'cours-piano', 'cours-danse', 'cours-peinture', 'cours-cuisine', 'cours-equitation', 'agricole', 'cours-web', 'reservation-spectacle', 'reservation-restaurant', 'reservation-service',
+  'vitrine-perso',   // pas encore de bloc contact : l'ancien menu n'aurait aucun effet
 ];
 
 function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = false }: AppGestionnaireProps) {
@@ -1717,6 +1718,7 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
       id: 'vitrine-menu', label: 'VITRINE', icon: '🖼️',
       sousMenu: [
         { id: 'vitrine-plan', label: 'Mon plan & add-ons', icon: '📊' },
+        ...(templateActif === 'vitrine-perso' ? [{ id: 'studio-config-template', label: 'Ma page personnalisée', icon: '🧱' }] : []),
         ...(templateActif === 'reservation-spectacle' ? [{ id: 'billets-spectacle', label: 'Billets de spectacle', icon: '🎫' }] : []),
         ...(templateActif === 'reservation-restaurant' ? [{ id: 'reservations-table', label: 'Réservations', icon: '📅' }] : []),
         ...(templateActif === 'reservation-service' ? [{ id: 'rendez-vous', label: 'Rendez-vous', icon: '📅' }] : []),

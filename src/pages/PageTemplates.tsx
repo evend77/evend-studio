@@ -468,6 +468,15 @@ export const TEMPLATES: Template[] = [
     fonctionnalites: ['Produits locaux & artisans', 'Marketplace régionale', 'Catalogue unifié', 'Bientôt disponible'],
     disponible: false, nouveau: false, couleur: '#78350f',
   },
+  // ── PAGE PERSONNALISÉE (en premier dans Sites Vitrine) ──
+  {
+    id: 'vitrine-perso',
+    nom: 'Page personnalisée',
+    groupe: 'vitrine',
+    description: 'Construisez votre page bloc par bloc',
+    fonctionnalites: ['Blocs Titre, Texte et image, Galerie', 'Glissez, déplacez et retirez les blocs', 'Logo, police et couleurs'],
+    disponible: true, nouveau: true, couleur: '#a8873f', icone: '🧱',
+  },
   // ── VITRINE AVEC FORMULAIRE (carte et événement) ──
   {
     id: 'vitrine-carte',
@@ -1023,9 +1032,10 @@ function CarteTemplate({ t, onCommencer, prixAffiche }: { t: Template; onCommenc
       <div className="template-card-band" style={{ padding: '13px 18px', background: `linear-gradient(100deg, ${t.couleur}, ${t.couleur}bb)`, display: 'flex', alignItems: 'center', gap: 12, minHeight: 58 }}>
         <span className="template-card-icon" style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(0,0,0,0.22)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 19, flexShrink: 0 }}>{t.icone || '📄'}</span>
         <h3 className="template-card-title" style={{ flex: 1, minWidth: 0, fontSize: 19, fontWeight: 800, letterSpacing: '0.01em', lineHeight: 1.15, margin: 0, color: claire(t.couleur) ? '#14141c' : '#fff', textShadow: claire(t.couleur) ? 'none' : '0 1px 6px rgba(0,0,0,0.45)', overflowWrap: 'break-word', wordBreak: 'normal' }}>{t.nom}</h3>
-        <span className="template-card-price" style={{ flexShrink: 0, background: 'rgba(0,0,0,0.38)', color: !t.disponible ? '#fff' : estGratuit ? '#fff' : '#fbbf24', padding: '3px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>
+        {/* Page personnalisée : son prix n'est pas encore fixé, aucune étiquette */}
+        {t.id !== 'vitrine-perso' && <span className="template-card-price" style={{ flexShrink: 0, background: 'rgba(0,0,0,0.38)', color: !t.disponible ? '#fff' : estGratuit ? '#fff' : '#fbbf24', padding: '3px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>
           {!t.disponible ? 'Bientôt' : prixFinal}
-        </span>
+        </span>}
       </div>
 
       {/* Image */}
@@ -1637,7 +1647,7 @@ export default function PageTemplates() {
                   {categorie.id === 'boutiques' && paliersBoutiques.length === 0 && <EncadrePrixListe icone="🛍" titre="Combien coûtent les boutiques ?" texte={<>Le prix d'une boutique dépend du <b style={{ color: '#fff' }}>nombre de produits</b> dont vous avez besoin (paliers). Le prix de chaque palier s'affiche ici dès qu'il est réglé. Les taxes s'ajoutent au prix.</>} lignes={[]} toujours />}
                   {categorie.id === 'multivendeur' && forfaitsMV.length > 0 && <EncadrePrixMV plans={forfaitsMV} />}
                   {categorie.id === 'vitrines' && <EncadrePrixListe icone="🖼" titre="Combien coûte un site vitrine ?" texte={<>Un <b style={{ color: '#fff' }}>prix fixe par type de site</b> : tous les templates d'une même sous-catégorie ont le même prix. Les taxes s'ajoutent au prix.</>}
-                    lignes={SOUS_CATEGORIES_VITRINES.map(g => { const t = TEMPLATES.find(x => x.groupe === g.id); const p = t ? prixAfficheDe(t) : undefined; return { icone: g.icone, label: g.label, prix: p || '' }; }).filter(l => l.prix)} />}
+                    lignes={SOUS_CATEGORIES_VITRINES.map(g => { const t = TEMPLATES.find(x => x.groupe === g.id && x.id !== 'vitrine-perso'); const p = t ? prixAfficheDe(t) : undefined; return { icone: g.icone, label: g.label, prix: p || '' }; }).filter(l => l.prix)} />}
                   {categorie.id === 'locations' && paliersLocations.length > 0 && <EncadrePrixLocations paliers={paliersLocations} />}
                   {categorie.id === 'locations' && paliersLocations.length === 0 && <EncadrePrixListe icone="🏠" titre="Combien coûte la location de biens ?" texte={<>Le prix du template de location de biens (calendrier de disponibilité et dépôt inclus). Les taxes s'ajoutent au prix.</>}
                     lignes={tempsCategorie.map(t => ({ label: t.nom, prix: prixAfficheDe(t) || '' })).filter(l => l.prix)} />}

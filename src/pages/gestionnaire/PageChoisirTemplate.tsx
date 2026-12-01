@@ -1076,6 +1076,12 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
       couleurGroupe: '#c9a96e',
       sousGroupes: [
         {
+          titre: 'Page personnalisée',
+          templates: [
+            { id: 'vitrine-perso', titre: 'Page personnalisée', desc: 'Construisez votre page bloc par bloc', icone: '🧱', couleur: '#a8873f', disponible: true, badge: 'Nouveau', badgeCouleur: '#a8873f' },
+          ]
+        },
+        {
           titre: 'Portfolio & Services professionnels',
           templates: [
             { id: 'vitrine-portfolio',        titre: 'Portfolio',               desc: "Photographes, artistes, artisans. Galerie filtrable plein écran, à propos, prestations et formulaire.",                                                     icone: '🖼',  couleur: '#c9a96e', disponible: true },
