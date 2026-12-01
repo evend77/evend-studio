@@ -1125,9 +1125,9 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
           ]
         },
         {
-          titre: 'Réservations (sans paiement en ligne)',
+          titre: 'Réservations',
           templates: [
-            { id: 'reservation-restaurant', titre: 'Restaurant & Café',  desc: 'Réservation de table par créneau horaire avec calendrier visuel.',         icone: '🍽️', couleur: '#f97316', disponible: true },
+            { id: 'reservation-restaurant', titre: 'Réservation de table', desc: "Réservation de table en ligne selon vos heures d'ouverture et votre capacité.", icone: '🍽️', couleur: '#f97316', disponible: true },
             { id: 'reservation-service',    titre: 'Service & RDV',      desc: 'Coiffeur, médecin, coach. Prise de rendez-vous par créneau.',              icone: '💈', couleur: '#0ea5e9', disponible: true },
             { id: 'reservation-spectacle',  titre: 'Spectacle & Billet', desc: 'Réservation de sièges numérotés. Plan de salle visuel + gestion billets.', icone: '🎭', couleur: '#ec4899', disponible: true },
           ]

@@ -10,7 +10,7 @@
 
 const { nettoyerTexte } = require('../utils/sanitize');
 
-const CLES_VITRINES = ['portfolio', 'cv', 'carte', 'evenement', 'vitrineRetro', 'bureau92', 'gameretro', 'proEntrepreneur', 'proTech', 'proBeaute', 'proMariage', 'proSante', 'paysager', 'avocat', 'resto', 'salon', 'bistro', 'foodtruck', 'boulangerie', 'yoga', 'coach', 'ecoleLangues', 'piano', 'ecoleDanse', 'ecolePeinture', 'ecoleCuisine', 'equitation', 'agricole', 'formationWeb', 'spectacle', 'formulaireVitrine'];
+const CLES_VITRINES = ['portfolio', 'cv', 'carte', 'evenement', 'vitrineRetro', 'bureau92', 'gameretro', 'proEntrepreneur', 'proTech', 'proBeaute', 'proMariage', 'proSante', 'paysager', 'avocat', 'resto', 'salon', 'bistro', 'foodtruck', 'boulangerie', 'yoga', 'coach', 'ecoleLangues', 'piano', 'ecoleDanse', 'ecolePeinture', 'ecoleCuisine', 'equitation', 'agricole', 'formationWeb', 'spectacle', 'reservationTable', 'formulaireVitrine'];
 const CLES_INTERDITES = ['__proto__', 'constructor', 'prototype'];
 const MAX_TEXTE = 20000;
 const MAX_ELEMENTS = 500;

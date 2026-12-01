@@ -7,6 +7,7 @@ import ConfigTemplateVitrine            from '../studio/ConfigTemplateVitrine';
 import ConfigTemplateReservation        from '../studio/ConfigTemplateReservation';
 import ConfigTemplateLocationAstro      from './ConfigTemplateLocationAstro';
 import ConfigTemplateSpectacle          from './ConfigTemplateSpectacle';
+import ConfigTemplateReservationTable   from './ConfigTemplateReservationTable';
 import ConfigTemplateCagnottePro        from '../studio/ConfigTemplateCagnottePro';
 import ConfigTemplateBoutiqueSimple     from '../studio/ConfigTemplateBoutiqueSimple';
 import ConfigTemplateAgricole           from './ConfigTemplateAgricole';
@@ -235,6 +236,8 @@ export default function ConfigTemplate({ vendeurId, templateId, ...resetProps }:
 
   // ── Réservation ──
   if (groupeReservation.includes(templateId)) {
+    if (templateId === 'reservation-restaurant')
+      return <ConfigTemplateReservationTable key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />;
     if (templateId === 'reservation-spectacle')
       return <ConfigTemplateSpectacle key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />;
     return <ConfigTemplateReservation key={templateId} vendeurId={vendeurId.toString()} templateId={templateId} onSauvegarde={onSauvegarde} />;

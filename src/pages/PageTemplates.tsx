@@ -708,10 +708,10 @@ export const TEMPLATES: Template[] = [
   // ── RÉSERVATIONS ──
   {
     id: 'reservation-restaurant',
-    nom: 'Restaurant & Café',
+    nom: 'Réservation de table',
     groupe: 'reservation',
-    description: 'Réservation de table par créneau horaire avec calendrier visuel.',
-    fonctionnalites: ['Réservation par créneau', 'Gestion capacité', 'Confirmation email', 'Calendrier admin'],
+    description: "Réservation de table en ligne selon vos heures d'ouverture et votre capacité.",
+    fonctionnalites: ['Horaires par jour', 'Gestion de la capacité', 'Réservations dans votre tableau de bord', 'Courriels avec votre serveur SMTP'],
     disponible: true, nouveau: false, couleur: '#f97316',
   },
   {

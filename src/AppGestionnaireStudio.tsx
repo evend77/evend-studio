@@ -22,6 +22,7 @@ import ConfigMesPagesCagnotte         from './pages/gestionnaire/ConfigMesPagesC
 import ModelesCourrielStudio from './pages/gestionnaire/ModelesCourrielStudio';
 import GestionReservations   from './pages/studio/GestionReservations';
 import MesBilletsSpectacle   from './pages/gestionnaire/MesBilletsSpectacle';
+import MesReservationsTable  from './pages/gestionnaire/MesReservationsTable';
 import MesReservationsEcole  from './pages/gestionnaire/MesReservationsEcole';
 import MesAbonnementsEcole   from './pages/gestionnaire/MesAbonnementsEcole';
 import MesSponsorsGestionnaire from './pages/gestionnaire/MesSponsorsGestionnaire';
@@ -465,7 +466,7 @@ const VITRINES_FORMULAIRE_EN_ONGLET = [
   'vitrine-portfolio', 'vitrine-cv', 'vitrine-carte', 'vitrine-evenementiel', 'vitrine-retro', 'vitrine-bureau92', 'vitrine-gameretro',
   'vitrine-pro-entrepreneur', 'vitrine-pro-tech', 'vitrine-pro-beaute', 'vitrine-pro-mariage', 'vitrine-pro-sante', 'vitrine-paysager',
   'vitrine-avocat', 'vitrine-resto', 'vitrine-bistro', 'vitrine-foodtruck', 'vitrine-boulangerie', 'salon-coiffure',
-  'cours-yoga', 'cours-coach', 'cours-langues', 'cours-piano', 'cours-danse', 'cours-peinture', 'cours-cuisine', 'cours-equitation', 'agricole', 'cours-web', 'reservation-spectacle',
+  'cours-yoga', 'cours-coach', 'cours-langues', 'cours-piano', 'cours-danse', 'cours-peinture', 'cours-cuisine', 'cours-equitation', 'agricole', 'cours-web', 'reservation-spectacle', 'reservation-restaurant',
 ];
 
 function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = false }: AppGestionnaireProps) {
@@ -1709,17 +1710,20 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
   //    Les menus Collaborateurs / Badges / Blogs / FAQ / Chat acheteur-collab et « Config multivendeur » sont aussi cachés,
   //    ainsi que le menu ADD-ONS (remplacé par VITRINE → Mon plan & add-ons). ──
   if (IDS_SITES_VITRINE.has(templateActif)) {
+    // Ces templates gèrent leurs réservations dans leur propre page, sous « Mon plan & add-ons »
+    const aSaPage = templateActif === 'reservation-spectacle' || templateActif === 'reservation-restaurant';
     const menuVitrine: MenuItem = {
       id: 'vitrine-menu', label: 'VITRINE', icon: '🖼️',
       sousMenu: [
         { id: 'vitrine-plan', label: 'Mon plan & add-ons', icon: '📊' },
         ...(templateActif === 'reservation-spectacle' ? [{ id: 'billets-spectacle', label: 'Billets de spectacle', icon: '🎫' }] : []),
+        ...(templateActif === 'reservation-restaurant' ? [{ id: 'reservations-table', label: 'Réservations', icon: '📅' }] : []),
         ...(options?.verificateur_age ? [itemVerificateurAge] : []),
         ...(options?.popup_annonce ? [itemPopupAnnonce] : []),
         // Spectacle : l'add-on sert au paiement en ligne (réglé dans « Billets de spectacle »), pas à la page des cours
-        ...(options?.reservation_ecole && templateActif !== 'reservation-spectacle' ? [{ id: 'mes-reservations', label: 'Vitrine Réservation', icon: '📅' }] : []),
+        ...(options?.reservation_ecole && !aSaPage ? [{ id: 'mes-reservations', label: 'Vitrine Réservation', icon: '📅' }] : []),
         ...(options?.abonnement_ecole ? [{ id: 'abonnements-clients', label: 'Vitrine Abonnement', icon: '💳' }] : []),
-        ...(options?.reservation_ecole || options?.abonnement_ecole ? [{ id: 'vitrine-smtp', label: 'Serveur de courriel (SMTP)', icon: '📮' }] : []),
+        ...(templateActif === 'reservation-restaurant' || options?.reservation_ecole || options?.abonnement_ecole ? [{ id: 'vitrine-smtp', label: 'Serveur de courriel (SMTP)', icon: '📮' }] : []),
         ...(options?.pub_sponsor ? [{ id: 'mes-sponsors', label: 'Mes sponsors', icon: '⭐' }] : []),
         ...(options?.analytique ? [{ id: 'mes-analytique', label: 'Analytique', icon: '📈' }] : []),
         ...(options?.chatbot ? [{ id: 'mes-chatbot', label: 'Chat bot', icon: '💬' }] : []),
@@ -1735,8 +1739,8 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
     menuItems = menuItems
       .filter(m => !anciens.includes(m.id))
       .map(m => m.sousMenu ? { ...m, sousMenu: m.sousMenu.filter(x => !anciensSousMenus.includes(x.id)) } : m);
-    // Spectacle : tout est dans VITRINE → « Billets de spectacle », la section RÉSERVATIONS ne sert pas
-    if (templateActif === 'reservation-spectacle') menuItems = menuItems.filter(m => m.id !== 'commandes');
+    // Spectacle et table : tout est dans VITRINE, la section RÉSERVATIONS ne sert pas
+    if (aSaPage) menuItems = menuItems.filter(m => m.id !== 'commandes');
     menuItems.splice(1, 0, menuVitrine);   // juste sous « Tableau de bord »
   }
 
@@ -1903,6 +1907,7 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
     if (pageActive === 'config-expedition') return <MethodesExpedition gestionnaireId={gestionnaire.id} onRetour={() => setPageActive('dashboard')} />;
     if (pageActive === 'config-modeles-courriel') return <ModelesCourrielStudio vendeurId={gestionnaire.id} />;
     if (pageActive === 'commandes-reservations') return <GestionReservations vendeurId={gestionnaire.id} />;
+    if (pageActive === 'reservations-table') return <MesReservationsTable gestionnaireId={gestionnaire.id} naviguerVers={setPageActive} />;
     if (pageActive === 'billets-spectacle') return <MesBilletsSpectacle gestionnaireId={gestionnaire.id} naviguerVers={setPageActive} />;
     if (pageActive === 'mes-reservations') return <MesReservationsEcole gestionnaireId={gestionnaire.id} vitrine={IDS_SITES_VITRINE.has(templateActif) && !templateActif.startsWith('cours-')} />;
     if (pageActive === 'abonnements-clients') return <MesAbonnementsEcole gestionnaireId={gestionnaire.id} vitrine={IDS_SITES_VITRINE.has(templateActif) && !templateActif.startsWith('cours-')} />;

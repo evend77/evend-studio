@@ -226,6 +226,7 @@ app.use('/api/admin/boutiques-prix', require('./routes/boutiques_prix_admin')); 
 // 🎭 SIÈGES SPECTACLE
 // =====================================================================
 app.use('/api/sieges', require('./routes/sieges'));
+app.use('/api/tables', require('./routes/tables'));   // Réservation de table
 
 // =====================================================================
 // 📅 RÉSERVATIONS STUDIO

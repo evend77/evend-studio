@@ -71,6 +71,7 @@ const TEMPLATES_ADDON_RESERVATION = new Set([
   'cours-danse', 'cours-peinture', 'cours-cuisine', 'cours-equitation', 'agricole', 'vitrine-portfolio', 'vitrine-cv', 'vitrine-carte', 'vitrine-evenementiel',
   'vitrine-retro', 'vitrine-bureau92', 'vitrine-gameretro', 'vitrine-pro-entrepreneur',
   'vitrine-pro-tech', 'vitrine-pro-beaute', 'vitrine-pro-mariage', 'vitrine-pro-sante', 'vitrine-paysager', 'vitrine-avocat', 'vitrine-resto', 'salon-coiffure', 'vitrine-bistro', 'vitrine-foodtruck', 'vitrine-boulangerie', 'cours-yoga', 'cours-coach', 'cours-langues', 'cours-piano',
+  'reservation-restaurant', // tables : réservées par routes/tables.js ; courriels par le SMTP du gestionnaire seulement
   'reservation-spectacle', // billets : réservés par routes/sieges.js ; courriels (rappel, annulation) par le SMTP du gestionnaire seulement
 ]);
 
@@ -315,6 +316,8 @@ router.post('/', async (req, res) => {
     );
     const options = optionsResult.rows[0];
     if (!options) return res.status(404).json({ message: 'Site introuvable.' });
+    // Réservation de table : la capacité et les horaires sont vérifiés par /api/tables seulement
+    if (options.template_id === 'reservation-restaurant') return res.status(409).json({ message: 'Veuillez actualiser la page puis réserver de nouveau.' });
     if (TEMPLATES_ADDON_RESERVATION.has(options.template_id) && !options.reservation_ecole) {
       return res.status(403).json({ message: "Les réservations en ligne ne sont pas activées pour ce site." });
     }
@@ -485,7 +488,7 @@ function pageAnnulationHtml(titre, message, succes) {
 router.get('/annuler/:token', async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT r.*, s.config, g.email as gestionnaire_email
+      `SELECT r.*, s.config, s.template_id, g.email as gestionnaire_email
        FROM reservations r
        JOIN sites s ON s.id = r.site_id
        JOIN gestionnaires g ON g.id = s.gestionnaire_id
@@ -503,9 +506,11 @@ router.get('/annuler/:token', async (req, res) => {
     await pool.query(`UPDATE reservations SET statut = 'annulee' WHERE id = $1`, [reservation.id]);
 
     const configSite = { ...(reservation.config || {}), gestionnaireEmail: reservation.gestionnaire_email };
-    await envoyerCourrielReservation('annulation', reservation, configSite);
+    const table = reservation.template_id === 'reservation-restaurant' ? reservation.config?.reservationTable : null;
+    if (table) Object.assign(configSite, { nomEntreprise: table.nomEntreprise, couleurPrincipale: table.couleurPrincipale });
+    const courriel = await envoyerCourrielReservation('annulation', reservation, configSite);
 
-    return res.send(pageAnnulationHtml('Réservation annulée', 'Votre réservation a bien été annulée. Une place est maintenant libre pour ce créneau. Un courriel de confirmation vous a été envoyé.', true));
+    return res.send(pageAnnulationHtml('Réservation annulée', `Votre réservation a bien été annulée. Une place est maintenant libre pour ce créneau.${courriel.envoye ? ' Un courriel de confirmation vous a été envoyé.' : ''}`, true));
   } catch (err) {
     console.error('GET /annuler/:token', err);
     return res.status(500).send(pageAnnulationHtml('Erreur', "Une erreur est survenue. Veuillez contacter directement le commerce pour annuler votre réservation.", false));
