@@ -12,8 +12,8 @@ import type { OutilsPhoto } from './CadreEditeurVitrine';
 import OngletFormulaireContact from './OngletFormulaireContact';
 import { FormulairePersoContext, completerFormulaire, lireFormulaire } from '../../addons/contact/formulairePersoVitrine';
 import { lienWeb, useLargeur, voile } from '../../templates/communVitrine';
-import { adressePolice, AUCUN_ADDON, BLOCS_DEFAUT, blocsDuMenu, completerPage, couleurSuivante, FORMES, lecteurVideo, policeCSS, REGLAGES_DEFAUT } from '../../templates/pagePersoCommun';
-import type { AddonsPage, BlocPage, PagePerso, PhotoGalerie, ReglagesPage, TypeBloc } from '../../templates/pagePersoCommun';
+import { adressePolice, AUCUN_ADDON, BLOCS_DEFAUT, blocsDuMenu, COLONNE_VIDE, completerPage, couleurSuivante, FORMES, lecteurVideo, policeCSS, REGLAGES_DEFAUT } from '../../templates/pagePersoCommun';
+import type { AddonsPage, BlocPage, Colonne, PagePerso, PhotoGalerie, ReglagesPage, TypeBloc } from '../../templates/pagePersoCommun';
 import { BlocSeparateur, ContextePage, CSS_SECTIONS, FormeSVG, RenduBloc } from '../../templates/BlocsPagePerso';
 
 const API = '/api';
@@ -204,6 +204,41 @@ const coche = (label: string): any => ({
   ),
 });
 
+// Les colonnes : 3 emplacements gardés en mémoire, seuls les premiers (selon « Nombre de colonnes ») sont montrés
+function ChampColonnes({ valeur, onChange }: { valeur: Colonne[]; onChange: (v: Colonne[]) => void }) {
+  const nombre = usePuckPage(s => (s.selectedItem as any)?.props?.nombre);
+  const n = nombre === '2' ? 2 : 3;
+  const liste: Colonne[] = [0, 1, 2].map(i => ({ ...COLONNE_VIDE, ...(valeur[i] || {}) }));
+  const maj = (i: number, morceau: Partial<Colonne>) => onChange(liste.map((c, k) => (k === i ? { ...c, ...morceau } : c)));
+  return (
+    <div style={{ display: 'grid', gap: 12 }}>
+      {liste.slice(0, n).map((c, i) => (
+        <div key={i} style={{ border: '1.5px solid #e5e7eb', borderRadius: 10, padding: 12, display: 'grid', gap: 12, background: '#fafafa' }}>
+          <strong style={{ fontSize: 13 }}>Colonne {i + 1}</strong>
+          <ChampImage label="Photo (facultative)" valeur={c.photoUrl} onChange={v => maj(i, { photoUrl: v })} />
+          {c.photoUrl && <Champ label="Description de la photo (accessibilité)" valeur={c.photoAlt} max={150} onChange={v => maj(i, { photoAlt: v })} />}
+          {c.photoUrl && (c.titre || c.texte || c.boutonTexte) && (
+            <label style={{ display: 'block' }}>
+              <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#333', marginBottom: 5 }}>Place de la photo</span>
+              <select aria-label="Place de la photo" value={c.ordre} onChange={e => maj(i, { ordre: e.target.value })} style={styleChamp}>
+                <option value="photoHaut">Photo en haut, texte en bas</option>
+                <option value="photoBas">Texte en haut, photo en bas</option>
+              </select>
+            </label>
+          )}
+          <Champ label="Titre" valeur={c.titre} max={100} onChange={v => maj(i, { titre: v })} />
+          <Champ label="Texte" valeur={c.texte} max={600} lignes={4} onChange={v => maj(i, { texte: v })} />
+          <Champ label="Texte du bouton" valeur={c.boutonTexte} max={40} onChange={v => maj(i, { boutonTexte: v })} />
+          <ChampLien valeur={c.boutonLien} onChange={v => maj(i, { boutonLien: v })} />
+          <ChampFond label="Couleur de la colonne" valeur={c.fond} vide="Automatique" onChange={v => maj(i, { fond: v })} />
+          <ChampFond label="Couleur du texte" valeur={c.couleurTexte} vide="Automatique (lisible sur le fond)" onChange={v => maj(i, { couleurTexte: v })} />
+          <ChampFond label="Couleur du bouton" valeur={c.couleurBouton} vide="Couleur principale de la page" onChange={v => maj(i, { couleurBouton: v })} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // Coins et ombre des photos
 const CHAMPS_PHOTO: Record<string, any> = {
   coins: choix('Coins des photos', [['standard', 'Standard'], ['aucun', 'Droits (sans arrondi)'], ['arrondi', 'Arrondis'], ['tres', 'Très arrondis']]),
@@ -343,6 +378,25 @@ const CONFIG: Config<any> = {
       },
       defaultProps: BLOCS_DEFAUT.Galerie,
       render: (props: any) => <BlocEditeur type="Galerie" props={props} />,
+    },
+    Colonnes: {
+      label: 'Colonnes (2 ou 3)',
+      fields: {
+        titre: texte('Titre du bloc (aussi affiché dans le menu)', 150),
+        nombre: choix('Nombre de colonnes', [['3', '3 colonnes'], ['2', '2 colonnes']]),
+        colonnes: { type: 'custom', label: 'Colonnes', render: ({ value, onChange }: any) => <ChampColonnes valeur={value || []} onChange={onChange} /> },
+        ratio: choix('Forme des photos', [['4-3', 'Standard (4:3)'], ['16-9', 'Large (16:9)'], ['1-1', 'Carrée']]),
+        alignement: choix('Alignement du texte', [['centre', 'Centré'], ['gauche', 'À gauche']]),
+        coins: choix('Coins des colonnes', [['standard', 'Standard'], ['aucun', 'Droits (sans arrondi)'], ['arrondi', 'Arrondis'], ['tres', 'Très arrondis']]),
+        bordure: choix('Bordure', [['non', 'Sans bordure'], ['oui', 'Avec bordure']]),
+        ombre: choix('Ombre', [['non', 'Sans ombre'], ['oui', 'Avec ombre']]),
+        ecart: choix('Espace entre les colonnes', [['moyen', 'Moyen'], ['petit', 'Petit'], ['grand', 'Grand']]),
+        formeBouton: choix('Style des boutons', [['plein', 'Plein'], ['contour', 'Contour seulement']]),
+        coinsBouton: choix('Coins des boutons', [['standard', 'Standard'], ['droit', 'Droits'], ['pilule', 'Très arrondis']]),
+        ...CHAMPS_SECTION,
+      },
+      defaultProps: BLOCS_DEFAUT.Colonnes,
+      render: (props: any) => <BlocEditeur type="Colonnes" props={props} />,
     },
     Carrousel: {
       label: 'Carrousel de photos',

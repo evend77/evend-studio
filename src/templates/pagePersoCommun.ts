@@ -64,6 +64,13 @@ function luminance(c: string): number {
   return 0.2126 * f(n >> 16) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255);
 }
 
+// Rapport de contraste entre deux couleurs (1 = identiques)
+export function contraste(a: string, b: string): number {
+  if (!couleurValide(a) || !couleurValide(b)) return 21;
+  const x = luminance(a), y = luminance(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
 // Garde la couleur du texte si elle est lisible sur ce fond, sinon blanc ou noir
 export function textePourFond(fond: string, texte: string): string {
   if (!couleurValide(fond) || !couleurValide(texte)) return texte;
@@ -85,7 +92,11 @@ export function couleurSuivante(suivant: BlocPage | undefined, r: ReglagesPage):
   return couleurValide(p.fond) ? p.fond : r.couleurFond;
 }
 
-export type TypeBloc = 'Titre' | 'TexteImage' | 'Galerie' | 'Services' | 'Horaires' | 'Temoignages' | 'FAQ' | 'Video' | 'Contact' | 'Reservation' | 'Abonnement' | 'Sponsors' | 'Separateur' | 'Carrousel';
+export interface Colonne { photoUrl: string; photoAlt: string; titre: string; texte: string; boutonTexte: string; boutonLien: string; fond: string; couleurTexte: string; couleurBouton: string; ordre: string; }
+export interface PropsColonnes { titre: string; nombre: string; ratio: string; alignement: string; coins: string; bordure: string; ombre: string; ecart: string; formeBouton: string; coinsBouton: string; colonnes: Colonne[]; }
+export const COLONNE_VIDE: Colonne = { photoUrl: '', photoAlt: '', titre: '', texte: '', boutonTexte: '', boutonLien: '', fond: '', couleurTexte: '', couleurBouton: '', ordre: 'photoHaut' };
+
+export type TypeBloc = 'Titre' | 'TexteImage' | 'Galerie' | 'Services' | 'Horaires' | 'Temoignages' | 'FAQ' | 'Video' | 'Contact' | 'Reservation' | 'Abonnement' | 'Sponsors' | 'Separateur' | 'Carrousel' | 'Colonnes';
 export interface BlocPage { type: TypeBloc; props: any; }
 export interface PagePerso { root: { props: ReglagesPage }; content: BlocPage[]; }
 
@@ -105,6 +116,10 @@ export const BLOCS_DEFAUT: Record<TypeBloc, any> = {
   Titre: { ...SECTION_DEFAUT, surtitre: '', titre: 'Votre titre', sousTitre: '', alignement: 'centre' },
   TexteImage: { ...SECTION_DEFAUT, ...PHOTO_DEFAUT, titre: 'Votre titre', texte: 'Présentez ici votre entreprise, un produit ou un service.', photoUrl: '', photoAlt: '', position: 'droite', boutonTexte: '', boutonLien: '' },
   Galerie: { ...SECTION_DEFAUT, ...PHOTO_DEFAUT, titre: 'Galerie', photos: [] },
+  Colonnes: {
+    ...SECTION_DEFAUT, titre: '', nombre: '3', ratio: '4-3', alignement: 'centre', coins: 'standard', bordure: 'non', ombre: 'non', ecart: 'moyen', formeBouton: 'plein', coinsBouton: 'standard',
+    colonnes: [1, 2, 3].map(() => ({ ...COLONNE_VIDE, titre: 'Titre de la colonne', texte: 'Le texte de votre colonne.' })),
+  },
   Carrousel: { ...SECTION_DEFAUT, ...PHOTO_DEFAUT, titre: 'Carrousel', photos: [], ratio: '16-9', lecture: 'non', delai: '6' },
   Services: { ...SECTION_DEFAUT, titre: 'Services et prix', introduction: '', services: [] },
   Horaires: { ...SECTION_DEFAUT, titre: 'Heures d’ouverture', jours: ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'].map(jour => ({ jour, heures: '' })), note: '' },
@@ -144,6 +159,7 @@ export function blocsDuMenu(content: BlocPage[], addons: AddonsPage = AUCUN_ADDO
   return content.filter(({ type, props: p }) => {
     if (type === 'Titre' || !p.titre) return false;
     if (type === 'Galerie' || type === 'Carrousel') return rempli(p.photos, 'url');
+    if (type === 'Colonnes') return rempli(p.colonnes, 'titre', 'texte', 'photoUrl');
     if (type === 'Services') return rempli(p.services, 'nom', 'description', 'prix');
     if (type === 'Horaires') return !!p.note || rempli(p.jours, 'heures');
     if (type === 'Temoignages') return rempli(p.temoignages, 'texte');

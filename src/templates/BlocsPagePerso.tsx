@@ -8,8 +8,8 @@ import AddonReservationEcole from '../addons/reservation-ecole/AddonReservationE
 import AddonAbonnementEcole from '../addons/abonnement-ecole/AddonAbonnementEcole';
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
 import { lienWeb, voile } from './communVitrine';
-import { AUCUN_ADDON, couleurValide, hauteurForme, lecteurVideo, policeCSS, REGLAGES_DEFAUT, textePourFond } from './pagePersoCommun';
-import type { AddonsPage, PropsCarrousel, PropsSeparateur, PropsContact, PropsSectionAddon, PropsSponsors, PropsFAQ, PropsGalerie, PropsHoraires, PropsServices, PropsTemoignages, PropsTexteImage, PropsTitre, PropsVideo, ReglagesPage, TypeBloc } from './pagePersoCommun';
+import { AUCUN_ADDON, COLONNE_VIDE, contraste, couleurValide, hauteurForme, lecteurVideo, policeCSS, REGLAGES_DEFAUT, textePourFond } from './pagePersoCommun';
+import type { AddonsPage, PropsCarrousel, PropsColonnes, PropsSeparateur, PropsContact, PropsSectionAddon, PropsSponsors, PropsFAQ, PropsGalerie, PropsHoraires, PropsServices, PropsTemoignages, PropsTexteImage, PropsTitre, PropsVideo, ReglagesPage, TypeBloc } from './pagePersoCommun';
 
 export interface InfosPage {
   reglages: ReglagesPage;
@@ -351,6 +351,60 @@ export function BlocCarrousel({ titre, photos, ratio, lecture, delai, coins, omb
   );
 }
 
+// 2 ou 3 colonnes : chacune avec sa photo, son texte, son bouton et ses couleurs
+export function BlocColonnes(p: PropsColonnes) {
+  const { reglages: r, mobile, fond: fondSection } = useContext(ContextePage);
+  const n = p.nombre === '2' ? 2 : 3;
+  const colonnes = (Array.isArray(p.colonnes) ? p.colonnes : []).slice(0, n).map(c => ({ ...COLONNE_VIDE, ...c }))
+    .filter(c => c.photoUrl || c.titre || c.texte || (c.boutonTexte && lienWeb(c.boutonLien)));
+  if (!colonnes.length) return <Repere texte="Colonnes : ajoutez du texte ou une photo" />;
+  const rayonCarte = rayon(p.coins, 12);
+  const ecart = p.ecart === 'petit' ? 12 : p.ecart === 'grand' ? 40 : 24;
+  const centre = p.alignement !== 'gauche';
+  const rayonBouton = p.coinsBouton === 'droit' ? 0 : p.coinsBouton === 'pilule' ? 999 : 6;
+  return (
+    <Section titre={p.titre} largeur={1100}>
+      <div style={{ display: 'grid', gridTemplateColumns: mobile ? 'minmax(0, 1fr)' : `repeat(${colonnes.length}, minmax(0, 1fr))`, gap: mobile ? Math.min(ecart, 20) : ecart }}>
+        {colonnes.map((c, i) => {
+          const fondCarte = couleurValide(c.fond) ? c.fond : '';
+          const texte = couleurValide(c.couleurTexte) ? c.couleurTexte : (fondCarte ? textePourFond(fondCarte, r.couleurTexte) : r.couleurTexte);
+          const lien = lienWeb(c.boutonLien);
+          const bouton = !!c.boutonTexte && !!lien;
+          // Un bouton de la même couleur que sa colonne serait invisible : il prend alors la couleur du texte
+          const choisi = couleurValide(c.couleurBouton) ? c.couleurBouton : r.couleurPrincipale;
+          const fondBouton = contraste(choisi, fondCarte || fondSection || r.couleurFond) < 1.5 ? texte : choisi;
+          const plein = p.formeBouton !== 'contour';
+          const contenu = !!(c.titre || c.texte || bouton);
+          return (
+            <div key={i} style={{
+              display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden', borderRadius: rayonCarte, color: texte,
+              background: fondCarte || voile(r.couleurTexte, '0d'), textAlign: centre ? 'center' : 'left',
+              border: p.bordure === 'oui' ? `1px solid ${voile(texte, '44')}` : undefined, boxShadow: ombrePhoto(p.ombre),
+            }}>
+              {c.photoUrl && <img src={c.photoUrl} alt={c.photoAlt} loading="lazy" style={{ display: 'block', width: '100%', aspectRatio: RATIOS[p.ratio] || RATIOS['4-3'], objectFit: 'cover', order: c.ordre === 'photoBas' ? 2 : 0, flex: contenu ? undefined : 1 }} />}
+              {contenu && (
+                <div style={{ order: 1, flex: 1, display: 'flex', flexDirection: 'column', alignItems: centre ? 'center' : 'flex-start', padding: 24, minWidth: 0 }}>
+                  {c.titre && <h3 style={{ fontSize: 20, fontWeight: 700, lineHeight: 1.3, color: texte, ...coupure }}>{c.titre}</h3>}
+                  {c.texte && <p style={{ fontSize: 15, lineHeight: 1.7, color: voile(texte, 'dd'), marginTop: c.titre ? 12 : 0, whiteSpace: 'pre-line', ...coupure }}>{c.texte}</p>}
+                  {bouton && (
+                    <div style={{ marginTop: 'auto', paddingTop: 20 }}>
+                      <a href={lien} target="_blank" rel="noopener noreferrer"
+                        style={{ display: 'inline-block', padding: '12px 24px', borderRadius: rayonBouton, fontSize: 15, fontWeight: 600, textDecoration: 'none', ...coupure,
+                          background: plein ? fondBouton : 'transparent', color: plein ? textePourFond(fondBouton, r.couleurTexteBouton) : fondBouton, border: `2px solid ${fondBouton}` }}>
+                        {c.boutonTexte}
+                      </a>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </Section>
+  );
+}
+
 function ContenuBloc({ type, props }: { type: TypeBloc; props: any }) {
   if (type === 'Titre') return <BlocTitre {...props} />;
   if (type === 'TexteImage') return <BlocTexteImage {...props} />;
@@ -361,6 +415,7 @@ function ContenuBloc({ type, props }: { type: TypeBloc; props: any }) {
   if (type === 'FAQ') return <BlocFAQ {...props} />;
   if (type === 'Video') return <BlocVideo {...props} />;
   if (type === 'Carrousel') return <BlocCarrousel {...props} />;
+  if (type === 'Colonnes') return <BlocColonnes {...props} />;
   if (type === 'Contact') return <BlocContact {...props} />;
   if (type === 'Reservation') return <BlocReservation {...props} />;
   if (type === 'Abonnement') return <BlocAbonnement {...props} />;
