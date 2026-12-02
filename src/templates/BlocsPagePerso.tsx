@@ -8,8 +8,8 @@ import AddonReservationEcole from '../addons/reservation-ecole/AddonReservationE
 import AddonAbonnementEcole from '../addons/abonnement-ecole/AddonAbonnementEcole';
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
 import { lienWeb, voile } from './communVitrine';
-import { AUCUN_ADDON, COLONNE_VIDE, contraste, couleurValide, hauteurForme, lecteurVideo, policeCSS, REGLAGES_DEFAUT, textePourFond } from './pagePersoCommun';
-import type { AddonsPage, PropsCarrousel, PropsColonnes, PropsSeparateur, PropsContact, PropsSectionAddon, PropsSponsors, PropsFAQ, PropsGalerie, PropsHoraires, PropsServices, PropsTemoignages, PropsTexteImage, PropsTitre, PropsVideo, ReglagesPage, TypeBloc } from './pagePersoCommun';
+import { AUCUN_ADDON, COLONNE_VIDE, contraste, couleurValide, hauteurForme, lecteurVideo, policeCSS, REGLAGES_DEFAUT, textePourFond, bandeauVisible, dateHeure, texteAuto } from './pagePersoCommun';
+import type { AddonsPage, AnnonceBandeau, PropsBandeau, PropsCarrousel, PropsColonnes, PropsSeparateur, PropsContact, PropsSectionAddon, PropsSponsors, PropsFAQ, PropsGalerie, PropsHoraires, PropsServices, PropsTemoignages, PropsTexteImage, PropsTitre, PropsVideo, ReglagesPage, TypeBloc } from './pagePersoCommun';
 
 export interface InfosPage {
   reglages: ReglagesPage;
@@ -516,6 +516,8 @@ export const CSS_SECTIONS = `
   @keyframes pp-defile-g { from { transform: translateX(0); } to { transform: translateX(var(--pp-decal)); } }
   @keyframes pp-defile-d { from { transform: translateX(var(--pp-decal)); } to { transform: translateX(0); } }
   .pp .pp-defile:hover { animation-play-state: paused !important; }
+  @keyframes pp-ban-fondu { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .pp .pp-ban-anim { animation: none !important; } }
   @media (prefers-reduced-motion: reduce) { .pp .pp-defile { animation: none !important; } }
   .pp .pp-esp-petit > .pp-corps > section { padding-top: 20px !important; padding-bottom: 20px !important; }
   .pp .pp-esp-grand > .pp-corps > section { padding-top: 64px !important; padding-bottom: 64px !important; }
@@ -552,7 +554,208 @@ export function BlocSeparateur({ forme, hauteur, retourner, couleurHaut, couleur
   );
 }
 
+// ─── BANDEAU D'ANNONCE ────────────────────────────────────────────────────────
+
+const BANDEAU_HAUTEUR: Record<string, number> = { petit: 40, moyen: 56, grand: 80 };
+const BANDEAU_TEXTE: Record<string, number> = { petit: 14, moyen: 17, grand: 22 };
+const BANDEAU_LOGO: Record<string, number> = { petit: 22, moyen: 34, grand: 52 };
+const BANDEAU_CHIFFRES: Record<string, number> = { petit: 14, moyen: 20, grand: 30 };
+const BANDEAU_BORDURE: Record<string, number> = { fine: 1, moyenne: 3, epaisse: 6 };
+const BANDEAU_VITESSE: Record<string, number> = { lente: 40, moyenne: 80, rapide: 160 };   // pixels par seconde
+
+// Le visiteur ferme le bandeau (si permis) : on s'en souvient le temps de sa visite
+function lireFerme(id: string | undefined): boolean {
+  try { return !!id && window.sessionStorage.getItem(`pp-bandeau-${id}`) === '1'; } catch (e) { return false; }
+}
+function noterFerme(id: string | undefined) {
+  try { if (id) window.sessionStorage.setItem(`pp-bandeau-${id}`, '1'); } catch (e) { /* stockage indisponible : le bandeau reviendra au prochain chargement */ }
+}
+
+function AnnonceVue({ a, couleur, taille, hLogo, enLigne, copie, auChargement }: { a: AnnonceBandeau; couleur: string; taille: number; hLogo: number; enLigne: boolean; copie?: boolean; auChargement?: () => void }) {
+  const lien = lienWeb(a.lien);
+  const img = a.photoUrl
+    ? <img src={a.photoUrl} alt={a.photoAlt || ''} draggable={false} onLoad={auChargement} style={{ display: 'block', height: hLogo, width: 'auto', maxWidth: '45vw', objectFit: 'contain', flexShrink: 0 }} />
+    : null;
+  const contenu = (
+    <>
+      {a.place !== 'droite' && img}
+      {a.texte && <span style={{ fontSize: taille, fontWeight: 600, lineHeight: 1.3, whiteSpace: enLigne ? 'nowrap' : 'normal', ...coupure }}>{a.texte}</span>}
+      {a.place === 'droite' && img}
+    </>
+  );
+  const style: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 12, color: couleur, textDecoration: 'none', minWidth: 0, maxWidth: enLigne ? undefined : '100%' };
+  return lien
+    ? <a href={lien} target="_blank" rel="noopener noreferrer" tabIndex={copie ? -1 : undefined} style={style}>{contenu}</a>
+    : <span style={style}>{contenu}</span>;
+}
+
+const deuxChiffres = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+
+function CompteRebours({ reste, p, couleur, mobile }: { reste: number; p: PropsBandeau; couleur: string; mobile: boolean }) {
+  const taille = Math.round((BANDEAU_CHIFFRES[p.compteGrosseur] || 20) * (mobile ? 0.8 : 1));
+  const chiffres = couleurValide(p.compteCouleur) ? p.compteCouleur : couleur;
+  if (reste <= 0) {
+    return p.compteApres === 'message' && p.compteMessage
+      ? <span style={{ fontWeight: 700, fontSize: Math.max(14, taille), color: chiffres }}>{p.compteMessage}</span>
+      : null;
+  }
+  const s = Math.floor(reste / 1000);
+  const unites: [number, string][] = [];
+  if (Math.floor(s / 86400) > 0) unites.push([Math.floor(s / 86400), 'j']);
+  unites.push([Math.floor((s % 86400) / 3600), 'h'], [Math.floor((s % 3600) / 60), 'min'], [s % 60, 's']);
+  const fondBoite = couleurValide(p.compteFondBoite) ? p.compteFondBoite : voile(couleur, '33');
+  const lecture = unites.map(([v, u]) => `${v} ${u}`).join(' ');
+  return (
+    <span role="timer" aria-label={`${p.compteTexte || ''} ${lecture}`.trim()} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 8 }}>
+      {p.compteTexte && <span style={{ fontWeight: 600, fontSize: Math.max(13, (BANDEAU_TEXTE[p.tailleTexte] || 17) - (mobile ? 2 : 0)) }}>{p.compteTexte}</span>}
+      {p.compteStyle === 'texte'
+        ? <b aria-hidden="true" style={{ fontSize: taille, color: chiffres, fontVariantNumeric: 'tabular-nums' }}>{unites.map(([v, u]) => `${deuxChiffres(v)} ${u}`).join('  ')}</b>
+        : unites.map(([v, u]) => (
+          <span key={u} aria-hidden="true" style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', minWidth: Math.round(taille * 1.9), padding: '3px 6px', borderRadius: 6, background: fondBoite, color: chiffres, lineHeight: 1.1 }}>
+            <b style={{ fontSize: taille, fontVariantNumeric: 'tabular-nums' }}>{deuxChiffres(v)}</b>
+            <span style={{ fontSize: Math.max(9, Math.round(taille * 0.42)), opacity: 0.85 }}>{u}</span>
+          </span>
+        ))}
+    </span>
+  );
+}
+
+export function BlocBandeau(p: PropsBandeau) {
+  const { reglages: r, mobile, edition } = useContext(ContextePage);
+  const annonces = (p.annonces || []).filter(a => a && (a.texte || a.photoUrl));
+  const n = annonces.length;
+  const fin = dateHeure(p.compte === 'oui' ? p.compteFin : '');
+  const suivreHeure = fin !== null || dateHeure(p.debut) !== null || dateHeure(p.fin) !== null;
+  const mode = p.mode === 'change' || p.mode === 'fixe' ? p.mode : 'defilant';
+  const defile = mode === 'defilant' && n > 0 && !edition;
+  const [maintenant, setMaintenant] = useState(() => Date.now());
+  const [ferme, setFerme] = useState(() => lireFerme(p.id));
+  const [i, setI] = useState(0);
+  const [pause, setPause] = useState(false);
+  const [rev, setRev] = useState(0);
+  const [mesure, setMesure] = useState({ jeu: 0, zone: 0 });
+  const refZone = useRef<HTMLDivElement>(null);
+  const refJeu = useRef<HTMLDivElement>(null);
+  const auto = mode === 'change' && n > 1 && !edition && !pause;
+  const delai = Math.max(2, Number(p.delai) || 5);
+  const cleAffichage = JSON.stringify([annonces, p.tailleTexte, p.grosseurLogos, p.hauteur, mobile, rev]);
+
+  // Heure du visiteur : seulement si un compte à rebours ou des dates sont réglés
+  useEffect(() => {
+    if (!suivreHeure) return;
+    setMaintenant(Date.now());
+    const t = window.setInterval(() => setMaintenant(Date.now()), fin !== null ? 1000 : 30000);
+    return () => window.clearInterval(t);
+  }, [suivreHeure, fin]);
+
+  // Annonces qui changent : éteint dans l'éditeur, au survol, et si l'appareil demande moins de mouvement
+  useEffect(() => {
+    if (!auto) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const t = window.setInterval(() => setI(k => (k + 1) % n), delai * 1000);
+    return () => window.clearInterval(t);
+  }, [auto, n, delai]);
+
+  // Défilement continu : on mesure une série d'annonces pour la répéter jusqu'à remplir la largeur
+  useEffect(() => {
+    if (!defile) return;
+    const mesurer = () => {
+      const jeu = refJeu.current ? refJeu.current.offsetWidth : 0;
+      const zone = refZone.current ? refZone.current.clientWidth : 0;
+      setMesure(m => (m.jeu === jeu && m.zone === zone ? m : { jeu, zone }));
+    };
+    mesurer();
+    window.addEventListener('resize', mesurer);
+    return () => window.removeEventListener('resize', mesurer);
+  }, [defile, cleAffichage]);
+
+  const dansPeriode = bandeauVisible(p, maintenant);
+  if (!edition && (ferme || !dansPeriode)) return null;
+  if (!n && fin === null) return edition ? <Repere texte="Bandeau d’annonce : ajoutez une annonce" /> : null;
+
+  const fond1 = couleurValide(p.fond) ? p.fond : '#1f2937';
+  const fond2 = couleurValide(p.fond2) ? p.fond2 : fond1;
+  const degrade = p.fondType === 'degrade';
+  const sens = p.sens === 'vertical' ? 'to bottom' : p.sens === 'diagonal' ? '135deg' : 'to right';
+  const fondCss = degrade ? `linear-gradient(${sens}, ${fond1}, ${fond2})` : fond1;
+  const couleur = couleurValide(p.couleurTexte) ? p.couleurTexte : texteAuto(fond1, degrade ? fond2 : fond1);
+  const hMin = BANDEAU_HAUTEUR[p.hauteur] || 56;
+  const taille = Math.max(12, (BANDEAU_TEXTE[p.tailleTexte] || 17) - (mobile ? 2 : 0));
+  const hLogo = Math.max(16, Math.min(Math.round((BANDEAU_LOGO[p.grosseurLogos] || 34) * (mobile ? 0.8 : 1)), hMin - 8));
+  const bPx = BANDEAU_BORDURE[p.bordure] || 0;
+  const bCouleur = couleurValide(p.couleurBordure) ? p.couleurBordure : r.couleurPrincipale;
+  const marge = mobile ? 12 : 24;
+  const espace = mobile ? 32 : 56;
+  const fermable = p.fermable === 'oui';
+  const reste = fin !== null ? fin - maintenant : 0;
+  const compteVisible = fin !== null && (reste > 0 || (p.compteApres === 'message' && !!p.compteMessage));
+  const compte = compteVisible
+    ? <div style={{ display: 'flex', justifyContent: 'center', flex: mobile ? '1 1 100%' : '0 0 auto' }}><CompteRebours reste={reste} p={p} couleur={couleur} mobile={mobile} /></div>
+    : null;
+
+  const fleche = (cote: 'g' | 'd'): React.CSSProperties => ({
+    position: 'absolute', top: '50%', [cote === 'g' ? 'left' : 'right']: 0, transform: 'translateY(-50%)', width: 32, height: 32, border: 'none', background: 'transparent',
+    color: couleur, fontSize: 24, lineHeight: '32px', cursor: 'pointer', padding: 0,
+  });
+
+  let zone: React.ReactNode = null;
+  if (n && mode === 'defilant') {
+    if (defile) {
+      const reps = mesure.jeu > 0 ? Math.min(40, Math.max(1, Math.ceil(mesure.zone / mesure.jeu))) : 1;
+      const secondes = mesure.jeu > 0 ? (mesure.jeu * reps) / (BANDEAU_VITESSE[p.vitesse] || 80) : 0;
+      const jeux: React.ReactNode[] = [];
+      for (let k = 0; k < 2 * reps; k++) {
+        jeux.push(
+          <div key={k} ref={k === 0 ? refJeu : undefined} aria-hidden={k > 0 ? true : undefined} style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+            {annonces.map((a, j) => (
+              <div key={j} style={{ display: 'flex', alignItems: 'center', marginRight: espace }}>
+                <AnnonceVue a={a} couleur={couleur} taille={taille} hLogo={hLogo} enLigne copie={k > 0} auChargement={() => setRev(x => x + 1)} />
+              </div>
+            ))}
+          </div>
+        );
+      }
+      zone = (
+        <div className={secondes ? 'pp-defile' : undefined}
+          style={{ display: 'flex', alignItems: 'center', width: 'max-content', ['--pp-decal' as any]: '-50%', ...(secondes ? { animation: `${p.direction === 'droite' ? 'pp-defile-d' : 'pp-defile-g'} ${secondes}s linear infinite`, willChange: 'transform' } : {}) }}>
+          {jeux}
+        </div>
+      );
+    } else {
+      zone = <div style={{ display: 'flex', alignItems: 'center' }}>{annonces.map((a, j) => <div key={j} style={{ marginRight: espace, flexShrink: 0 }}><AnnonceVue a={a} couleur={couleur} taille={taille} hLogo={hLogo} enLigne /></div>)}</div>;
+    }
+  } else if (n && mode === 'change') {
+    const cour = Math.min(i, n - 1);
+    zone = (
+      <div style={{ position: 'relative', display: 'flex', justifyContent: 'center', padding: n > 1 && p.fleches !== 'non' ? '0 36px' : 0 }}>
+        {n > 1 && p.fleches !== 'non' && <button type="button" aria-label="Annonce précédente" style={fleche('g')} onClick={() => setI((cour - 1 + n) % n)}>‹</button>}
+        <div key={cour} className="pp-ban-anim" style={{ display: 'flex', justifyContent: 'center', textAlign: 'center', minWidth: 0, animation: edition ? undefined : 'pp-ban-fondu 0.5s ease' }}>
+          <AnnonceVue a={annonces[cour]} couleur={couleur} taille={taille} hLogo={hLogo} enLigne={false} />
+        </div>
+        {n > 1 && p.fleches !== 'non' && <button type="button" aria-label="Annonce suivante" style={fleche('d')} onClick={() => setI((cour + 1) % n)}>›</button>}
+      </div>
+    );
+  } else if (n) {
+    zone = <div style={{ display: 'flex', justifyContent: 'center', textAlign: 'center' }}><AnnonceVue a={annonces[0]} couleur={couleur} taille={taille} hLogo={hLogo} enLigne={false} /></div>;
+  }
+
+  return (
+    <div role="region" aria-label="Annonce" onMouseEnter={() => setPause(true)} onMouseLeave={() => setPause(false)}
+      style={{ position: 'relative', width: '100%', boxSizing: 'border-box', background: fondCss, color: couleur, minHeight: hMin, display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: mobile ? 'wrap' : 'nowrap', gap: mobile ? 6 : 24, padding: `${mobile ? 6 : 0}px ${fermable ? 44 : marge}px ${mobile ? 6 : 0}px ${marge}px`, borderBottom: bPx ? `${bPx}px solid ${bCouleur}` : undefined }}>
+      {p.comptePlace === 'gauche' && compte}
+      {zone && <div ref={refZone} style={{ flex: mobile && compteVisible ? '1 1 100%' : '1 1 0', minWidth: 0, overflow: 'hidden' }}>{zone}</div>}
+      {p.comptePlace !== 'gauche' && compte}
+      {fermable && (
+        <button type="button" aria-label="Fermer le bandeau" onClick={() => { if (edition) return; noterFerme(p.id); setFerme(true); }}
+          style={{ position: 'absolute', right: 6, top: mobile ? 6 : '50%', transform: mobile ? undefined : 'translateY(-50%)', width: 32, height: 32, border: 'none', background: 'transparent', color: couleurValide(p.fermeCouleur) ? p.fermeCouleur : couleur, fontSize: 20, lineHeight: '32px', cursor: 'pointer', padding: 0 }}>✕</button>
+      )}
+      {edition && !dansPeriode && <span style={{ position: 'absolute', left: 6, top: 2, fontSize: 11, background: '#fff', color: '#b45309', padding: '1px 6px', borderRadius: 4 }}>Caché sur le site (hors des dates)</span>}
+    </div>
+  );
+}
+
 export function RenduBloc({ type, props, suivantFond }: { type: TypeBloc; props: any; suivantFond?: string }) {
   if (type === 'Separateur') return <BlocSeparateur {...props} />;
+  if (type === 'Bandeau') return <BlocBandeau {...props} />;
   return <Habillage props={props} suivantFond={suivantFond}><ContenuBloc type={type} props={props} /></Habillage>;
 }

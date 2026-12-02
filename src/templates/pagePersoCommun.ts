@@ -92,11 +92,50 @@ export function couleurSuivante(suivant: BlocPage | undefined, r: ReglagesPage):
   return couleurValide(p.fond) ? p.fond : r.couleurFond;
 }
 
+// ─── Bandeau d'annonce ───
+export interface AnnonceBandeau { texte: string; photoUrl: string; photoAlt: string; place: string; lien: string; }
+export const ANNONCE_VIDE: AnnonceBandeau = { texte: '', photoUrl: '', photoAlt: '', place: 'gauche', lien: '' };
+export const MAX_ANNONCES = 5;   // ⚠️ même limite dans services/nettoyage_page_perso.js
+export interface PropsBandeau {
+  id?: string; annonces: AnnonceBandeau[]; mode: string; vitesse: string; direction: string; delai: string; fleches: string;
+  hauteur: string; fondType: string; fond: string; fond2: string; sens: string; couleurTexte: string; tailleTexte: string; grosseurLogos: string;
+  bordure: string; couleurBordure: string;
+  compte: string; compteFin: string; compteTexte: string; comptePlace: string; compteStyle: string; compteGrosseur: string; compteCouleur: string; compteFondBoite: string; compteApres: string; compteMessage: string;
+  fermable: string; fermeCouleur: string; fixe: string; debut: string; fin: string;
+}
+
+// Date et heure du visiteur « AAAA-MM-JJTHH:mm » : retourne le moment (ms), ou null si absente ou invalide
+export function dateHeure(v: any): number | null {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v)) return null;
+  const t = new Date(v).getTime();
+  return isFinite(t) ? t : null;
+}
+
+// Le bandeau est-il dans sa période d'affichage ? (dates de début et de fin, fin du compte à rebours si « masquer le bandeau »)
+export function bandeauVisible(p: any, maintenant: number): boolean {
+  const d = dateHeure(p.debut), f = dateHeure(p.fin);
+  if (d !== null && maintenant < d) return false;
+  if (f !== null && maintenant >= f) return false;
+  if (p.compte === 'oui' && p.compteApres === 'bandeau') {
+    const c = dateHeure(p.compteFin);
+    if (c !== null && maintenant >= c) return false;
+  }
+  return true;
+}
+
+// Couleur de texte lisible sur un fond (ou un dégradé de deux couleurs)
+export function texteAuto(f1: string, f2: string): string {
+  const bon = (t: string) => contraste(t, f1) >= 4.5 && contraste(t, f2) >= 4.5;
+  if (bon('#ffffff')) return '#ffffff';
+  if (bon('#1a1a1a')) return '#1a1a1a';
+  return contraste('#ffffff', f1) + contraste('#ffffff', f2) >= contraste('#1a1a1a', f1) + contraste('#1a1a1a', f2) ? '#ffffff' : '#1a1a1a';
+}
+
 export interface Colonne { photoUrl: string; photoAlt: string; titre: string; texte: string; boutonTexte: string; boutonLien: string; fond: string; couleurTexte: string; couleurBouton: string; ordre: string; }
 export interface PropsColonnes { titre: string; nombre: string; ratio: string; alignement: string; coins: string; bordure: string; ombre: string; ecart: string; formeBouton: string; coinsBouton: string; colonnes: Colonne[]; }
 export const COLONNE_VIDE: Colonne = { photoUrl: '', photoAlt: '', titre: '', texte: '', boutonTexte: '', boutonLien: '', fond: '', couleurTexte: '', couleurBouton: '', ordre: 'photoHaut' };
 
-export type TypeBloc = 'Titre' | 'TexteImage' | 'Galerie' | 'Services' | 'Horaires' | 'Temoignages' | 'FAQ' | 'Video' | 'Contact' | 'Reservation' | 'Abonnement' | 'Sponsors' | 'Separateur' | 'Carrousel' | 'Colonnes';
+export type TypeBloc = 'Titre' | 'TexteImage' | 'Galerie' | 'Services' | 'Horaires' | 'Temoignages' | 'FAQ' | 'Video' | 'Contact' | 'Reservation' | 'Abonnement' | 'Sponsors' | 'Separateur' | 'Carrousel' | 'Colonnes' | 'Bandeau';
 export interface BlocPage { type: TypeBloc; props: any; }
 export interface PagePerso { root: { props: ReglagesPage }; content: BlocPage[]; }
 
@@ -131,6 +170,14 @@ export const BLOCS_DEFAUT: Record<TypeBloc, any> = {
   Reservation: { ...SECTION_DEFAUT, surtitre: 'Disponibilités', titre: 'Réservez en ligne' },
   Abonnement: { ...SECTION_DEFAUT, surtitre: 'Forfaits', titre: 'Nos abonnements' },
   Sponsors: { ...SECTION_DEFAUT, titre: 'Nos partenaires' },
+  Bandeau: {
+    annonces: [{ ...ANNONCE_VIDE, texte: 'Votre annonce ici' }, { ...ANNONCE_VIDE, texte: 'Ajoutez une deuxième annonce' }],
+    mode: 'defilant', vitesse: 'moyenne', direction: 'gauche', delai: '5', fleches: 'oui',
+    hauteur: 'moyen', fondType: 'uni', fond: '#1f2937', fond2: '#4b5563', sens: 'horizontal', couleurTexte: '', tailleTexte: 'moyen', grosseurLogos: 'moyen',
+    bordure: 'non', couleurBordure: '',
+    compte: 'non', compteFin: '', compteTexte: 'Se termine dans', comptePlace: 'droite', compteStyle: 'boites', compteGrosseur: 'moyen', compteCouleur: '', compteFondBoite: '', compteApres: 'masquer', compteMessage: 'Offre terminée',
+    fermable: 'non', fermeCouleur: '', fixe: 'non', debut: '', fin: '',
+  },
   Separateur: { forme: 'vague', hauteur: 80, retourner: false, couleurHaut: '', couleurBas: '#e6d6b6' },
 };
 

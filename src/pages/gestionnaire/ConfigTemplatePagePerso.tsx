@@ -12,9 +12,9 @@ import type { OutilsPhoto } from './CadreEditeurVitrine';
 import OngletFormulaireContact from './OngletFormulaireContact';
 import { FormulairePersoContext, completerFormulaire, lireFormulaire } from '../../addons/contact/formulairePersoVitrine';
 import { lienWeb, useLargeur, voile } from '../../templates/communVitrine';
-import { adressePolice, AUCUN_ADDON, BLOCS_DEFAUT, blocsDuMenu, COLONNE_VIDE, completerPage, couleurSuivante, FORMES, lecteurVideo, policeCSS, REGLAGES_DEFAUT } from '../../templates/pagePersoCommun';
-import type { AddonsPage, BlocPage, Colonne, PagePerso, PhotoGalerie, ReglagesPage, TypeBloc } from '../../templates/pagePersoCommun';
-import { BlocSeparateur, ContextePage, CSS_SECTIONS, FormeSVG, RenduBloc } from '../../templates/BlocsPagePerso';
+import { adressePolice, ANNONCE_VIDE, AUCUN_ADDON, BLOCS_DEFAUT, blocsDuMenu, COLONNE_VIDE, completerPage, couleurSuivante, FORMES, lecteurVideo, MAX_ANNONCES, policeCSS, REGLAGES_DEFAUT } from '../../templates/pagePersoCommun';
+import type { AddonsPage, AnnonceBandeau, BlocPage, Colonne, PagePerso, PhotoGalerie, ReglagesPage, TypeBloc } from '../../templates/pagePersoCommun';
+import { BlocBandeau, BlocSeparateur, ContextePage, CSS_SECTIONS, FormeSVG, RenduBloc } from '../../templates/BlocsPagePerso';
 
 const API = '/api';
 const MAX_BLOCS = 30;   // mêmes limites que le serveur
@@ -49,14 +49,14 @@ const photo = (label: string): any => ({
   render: ({ value, onChange }: any) => <ChampImage label={label} valeur={value || ''} onChange={onChange} />,
 });
 
-function ChampLien({ valeur, onChange }: { valeur: string; onChange: (v: string) => void }) {
+function ChampLien({ valeur, onChange, label = 'Lien du bouton', aide = 'Adresse web seulement. Le bouton apparaît avec un texte et un lien.' }: { valeur: string; onChange: (v: string) => void; label?: string; aide?: string }) {
   const invalide = !!valeur.trim() && (!lienWeb(valeur) || /[\s"'<>\\`]/.test(valeur.trim()));
   return (
     <div>
-      <Champ label="Lien du bouton" valeur={valeur} max={1000} placeholder="monsite.ca/page" onChange={onChange} />
+      <Champ label={label} valeur={valeur} max={1000} placeholder="monsite.ca/page" onChange={onChange} />
       {invalide
-        ? <p role="alert" style={{ fontSize: 12, color: '#dc2626', margin: '-6px 0 0' }}>Adresse non valide : le bouton ne sera pas affiché.</p>
-        : <p style={{ fontSize: 11, color: '#888', margin: '-6px 0 0' }}>Adresse web seulement. Le bouton apparaît avec un texte et un lien.</p>}
+        ? <p role="alert" style={{ fontSize: 12, color: '#dc2626', margin: '-6px 0 0' }}>Adresse non valide : le lien ne sera pas utilisé.</p>
+        : <p style={{ fontSize: 11, color: '#888', margin: '-6px 0 0' }}>{aide}</p>}
     </div>
   );
 }
@@ -176,6 +176,54 @@ function ChampForme({ valeur, avecAucune, onChange }: { valeur: string; avecAucu
           </button>
         );
       })}
+    </div>
+  );
+}
+
+// Couleur toujours choisie (avec une valeur de départ)
+const couleurObl = (label: string, defaut: string): any => ({
+  type: 'custom',
+  label,
+  render: ({ value, onChange }: any) => <ChampCouleur label={label} valeur={value || defaut} defaut={defaut} onChange={onChange} />,
+});
+
+// Date et heure (heure de l'appareil du visiteur)
+const dateHeureChamp = (label: string, aide: string): any => ({
+  type: 'custom',
+  label,
+  render: ({ value, onChange }: any) => (
+    <div>
+      <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#333', marginBottom: 5 }}>{label}</span>
+      <input type="datetime-local" value={typeof value === 'string' ? value : ''} aria-label={label} onChange={e => onChange(e.target.value)} style={styleChamp} />
+      <span style={{ display: 'block', fontSize: 11, color: '#888', marginTop: 4 }}>{aide}</span>
+      {!!value && <button type="button" style={{ ...styleBouton, marginTop: 6 }} onClick={() => onChange('')}>Effacer la date</button>}
+    </div>
+  ),
+});
+
+// Les annonces du bandeau (5 au maximum)
+function ChampAnnonces({ annonces, onChange }: { annonces: AnnonceBandeau[]; onChange: (liste: AnnonceBandeau[]) => void }) {
+  return (
+    <div>
+      <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#333', marginBottom: 8 }}>Annonces ({annonces.length} / {MAX_ANNONCES})</span>
+      <Liste<AnnonceBandeau> elements={annonces} onChange={onChange} vide={ANNONCE_VIDE} ajouter="+ Ajouter une annonce" max={MAX_ANNONCES}
+        rendu={(a, maj) => (
+          <>
+            <Champ label="Texte" valeur={a.texte} max={150} onChange={texte => maj({ texte })} />
+            <ChampImage label="Photo ou logo (facultatif)" valeur={a.photoUrl} onChange={photoUrl => maj({ photoUrl })} />
+            {a.photoUrl && <Champ label="Description de la photo (accessibilité)" valeur={a.photoAlt} max={150} onChange={photoAlt => maj({ photoAlt })} />}
+            {a.photoUrl && a.texte && (
+              <label style={{ display: 'block' }}>
+                <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#333', marginBottom: 5 }}>Place de la photo</span>
+                <select aria-label="Place de la photo" value={a.place} onChange={e => maj({ place: e.target.value })} style={styleChamp}>
+                  <option value="gauche">À gauche du texte</option>
+                  <option value="droite">À droite du texte</option>
+                </select>
+              </label>
+            )}
+            <ChampLien valeur={a.lien} onChange={lien => maj({ lien })} label="Lien de l’annonce (facultatif)" aide="Adresse web seulement. Toute l’annonce devient cliquable." />
+          </>
+        )} />
     </div>
   );
 }
@@ -511,6 +559,62 @@ const CONFIG: Config<any> = {
       fields: { titre: texte('Titre', 150) },
       defaultProps: BLOCS_DEFAUT.Sponsors,
       render: (props: any) => <BlocEditeur type="Sponsors" props={props} />,
+    },
+    Bandeau: {
+      label: 'Bandeau d’annonce',
+      fields: {
+        annonces: { type: 'custom', label: 'Annonces', render: ({ value, onChange }: any) => <ChampAnnonces annonces={value || []} onChange={onChange} /> },
+        mode: choix('Affichage', [['defilant', 'Texte qui défile en continu'], ['change', 'Une annonce à la fois (elles changent)'], ['fixe', 'Fixe (première annonce seulement)']]),
+        vitesse: choix('Vitesse du défilement', [['moyenne', 'Moyenne'], ['lente', 'Lente'], ['rapide', 'Rapide']]),
+        direction: choix('Direction', [['gauche', 'Vers la gauche'], ['droite', 'Vers la droite']]),
+        delai: choix('Temps par annonce', [['5', '5 secondes'], ['3', '3 secondes'], ['8', '8 secondes'], ['10', '10 secondes']]),
+        fleches: choix('Flèches', [['oui', 'Avec flèches'], ['non', 'Sans flèches']]),
+        hauteur: choix('Hauteur du bandeau', [['moyen', 'Moyenne'], ['petit', 'Petite'], ['grand', 'Grande']]),
+        fondType: choix('Fond', [['uni', 'Une couleur'], ['degrade', 'Dégradé de deux couleurs']]),
+        fond: couleurObl('Couleur du fond', '#1f2937'),
+        fond2: couleurObl('Deuxième couleur du dégradé', '#4b5563'),
+        sens: choix('Sens du dégradé', [['horizontal', 'De gauche à droite'], ['vertical', 'De haut en bas'], ['diagonal', 'En diagonale']]),
+        couleurTexte: fond('Couleur du texte', 'Automatique (lisible sur le fond)'),
+        tailleTexte: choix('Grosseur du texte', [['moyen', 'Moyenne'], ['petit', 'Petite'], ['grand', 'Grande']]),
+        grosseurLogos: choix('Grosseur des photos et logos (limitée par la hauteur du bandeau)', [['moyen', 'Moyenne'], ['petit', 'Petite'], ['grand', 'Grande']]),
+        bordure: choix('Bordure en bas', [['non', 'Aucune'], ['fine', 'Fine'], ['moyenne', 'Moyenne'], ['epaisse', 'Épaisse']]),
+        couleurBordure: fond('Couleur de la bordure', 'Couleur principale de la page'),
+        compte: choix('Compte à rebours', [['non', 'Sans compte à rebours'], ['oui', 'Avec compte à rebours']]),
+        compteFin: dateHeureChamp('Fin du compte à rebours', 'Heure de l’appareil du visiteur.'),
+        compteTexte: texte('Texte avant les chiffres', 60),
+        comptePlace: choix('Place du compte à rebours', [['droite', 'À droite'], ['gauche', 'À gauche']]),
+        compteStyle: choix('Style des chiffres', [['boites', 'Dans des boîtes'], ['texte', 'En texte simple']]),
+        compteGrosseur: choix('Grosseur des chiffres', [['moyen', 'Moyenne'], ['petit', 'Petite'], ['grand', 'Grande']]),
+        compteCouleur: fond('Couleur des chiffres', 'Même couleur que le texte'),
+        compteFondBoite: fond('Couleur du fond des boîtes', 'Automatique'),
+        compteApres: choix('Quand le temps est écoulé', [['masquer', 'Cacher le compte à rebours'], ['message', 'Afficher un message'], ['bandeau', 'Cacher tout le bandeau']]),
+        compteMessage: texte('Message de fin', 100),
+        fermable: choix('Bouton ✕ pour fermer', [['non', 'Sans bouton'], ['oui', 'Avec bouton (le visiteur peut fermer)']]),
+        fermeCouleur: fond('Couleur du ✕', 'Même couleur que le texte'),
+        fixe: choix('Fixer en haut de l’écran', [['non', 'Non'], ['oui', 'Oui : reste visible sous le menu quand on défile (sur le site)']]),
+        debut: dateHeureChamp('Afficher à partir du (facultatif)', 'Avant cette date, le bandeau est caché sur le site.'),
+        fin: dateHeureChamp('Cacher après le (facultatif)', 'Après cette date, le bandeau est caché sur le site.'),
+      },
+      // N'affiche que les réglages utiles au choix fait
+      resolveFields: (data: any, { fields }: any) => {
+        const f = { ...fields };
+        const p = data.props || {};
+        const retirer: string[] = [];
+        if (p.mode !== 'defilant') retirer.push('vitesse', 'direction');
+        if (p.mode !== 'change') retirer.push('delai', 'fleches');
+        if (p.fondType !== 'degrade') retirer.push('fond2', 'sens');
+        if (!p.bordure || p.bordure === 'non') retirer.push('couleurBordure');
+        if (p.compte !== 'oui') retirer.push('compteFin', 'compteTexte', 'comptePlace', 'compteStyle', 'compteGrosseur', 'compteCouleur', 'compteFondBoite', 'compteApres', 'compteMessage');
+        else {
+          if (p.compteStyle === 'texte') retirer.push('compteFondBoite');
+          if (p.compteApres !== 'message') retirer.push('compteMessage');
+        }
+        if (p.fermable !== 'oui') retirer.push('fermeCouleur');
+        retirer.forEach(k => { delete f[k]; });
+        return f;
+      },
+      defaultProps: BLOCS_DEFAUT.Bandeau,
+      render: (props: any) => <BlocBandeau {...props} />,
     },
     Separateur: {
       label: 'Séparateur',

@@ -13,6 +13,7 @@ const { nettoyerTexte } = require('../utils/sanitize');
 
 const MAX_BLOCS = 30;
 const MAX_PHOTOS = 12;
+const MAX_ANNONCES = 5;   // ⚠️ même limite que MAX_ANNONCES dans src/templates/pagePersoCommun.ts
 const MAX_OCTETS = 200 * 1024;
 const MAX_ADRESSE = 1000;
 
@@ -75,6 +76,15 @@ const FORMES = ['aucune', 'inclinaison', 'courbe', 'courbeAsym', 'triangle', 'fl
 const entier = (v, min, max, defaut) => {
   const n = typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : defaut;
   return Math.max(min, Math.min(max, n));
+};
+
+// Date et heure « AAAA-MM-JJTHH:mm » (calendrier valide, années 2000 à 2100), sinon vide
+const dateHeure = (v) => {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v)) return '';
+  const t = Date.parse(`${v}:00Z`);
+  const a = Number(v.slice(0, 4));
+  // Le va-et-vient vérifie le calendrier (le 31 février est refusé)
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 16) === v && a >= 2000 && a <= 2100 ? v : '';
 };
 
 // Photos : coins et ombre
@@ -181,6 +191,45 @@ const BLOCS = {
   Reservation: (p) => ({ surtitre: texte(p.surtitre, 80), titre: texte(p.titre, 150) }),
   Abonnement: (p) => ({ surtitre: texte(p.surtitre, 80), titre: texte(p.titre, 150) }),
   Sponsors: (p) => ({ titre: texte(p.titre, 150) }),
+  Bandeau: (p) => ({
+    annonces: liste(p.annonces, MAX_ANNONCES, (a) => ({
+      texte: texte(a.texte, 150),
+      photoUrl: image(a.photoUrl),
+      photoAlt: texte(a.photoAlt, 150),
+      place: choix(a.place, ['gauche', 'droite']),
+      lien: lien(a.lien),
+    })),
+    mode: choix(p.mode, ['defilant', 'change', 'fixe']),
+    vitesse: choix(p.vitesse, ['moyenne', 'lente', 'rapide']),
+    direction: choix(p.direction, ['gauche', 'droite']),
+    delai: choix(p.delai, ['5', '3', '8', '10']),
+    fleches: choix(p.fleches, ['oui', 'non']),
+    hauteur: choix(p.hauteur, ['moyen', 'petit', 'grand']),
+    fondType: choix(p.fondType, ['uni', 'degrade']),
+    fond: couleur(p.fond, '#1f2937'),
+    fond2: couleur(p.fond2, '#4b5563'),
+    sens: choix(p.sens, ['horizontal', 'vertical', 'diagonal']),
+    couleurTexte: couleur(p.couleurTexte, ''),
+    tailleTexte: choix(p.tailleTexte, ['moyen', 'petit', 'grand']),
+    grosseurLogos: choix(p.grosseurLogos, ['moyen', 'petit', 'grand']),
+    bordure: choix(p.bordure, ['non', 'fine', 'moyenne', 'epaisse']),
+    couleurBordure: couleur(p.couleurBordure, ''),
+    compte: choix(p.compte, ['non', 'oui']),
+    compteFin: dateHeure(p.compteFin),
+    compteTexte: texte(p.compteTexte, 60),
+    comptePlace: choix(p.comptePlace, ['droite', 'gauche']),
+    compteStyle: choix(p.compteStyle, ['boites', 'texte']),
+    compteGrosseur: choix(p.compteGrosseur, ['moyen', 'petit', 'grand']),
+    compteCouleur: couleur(p.compteCouleur, ''),
+    compteFondBoite: couleur(p.compteFondBoite, ''),
+    compteApres: choix(p.compteApres, ['masquer', 'message', 'bandeau']),
+    compteMessage: texte(p.compteMessage, 100),
+    fermable: choix(p.fermable, ['non', 'oui']),
+    fermeCouleur: couleur(p.fermeCouleur, ''),
+    fixe: choix(p.fixe, ['non', 'oui']),
+    debut: dateHeure(p.debut),
+    fin: dateHeure(p.fin),
+  }),
   Separateur: (p) => ({
     forme: choix(p.forme, FORMES.slice(1)),
     hauteur: entier(p.hauteur, 20, 200, 80),
@@ -213,7 +262,7 @@ function nettoyerPagePerso(page) {
     let id = typeof props.id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(props.id) ? props.id : '';
     if (!id || ids.has(id)) id = `${type}-${crypto.randomUUID()}`;
     ids.add(id);
-    content.push({ type, props: { id, ...BLOCS[type](props), ...(type === 'Separateur' ? {} : section(props)) } });
+    content.push({ type, props: { id, ...BLOCS[type](props), ...(type === 'Separateur' || type === 'Bandeau' ? {} : section(props)) } });
   }
   return { root: { props: reglages(objet(objet(source.root).props)) }, content };
 }

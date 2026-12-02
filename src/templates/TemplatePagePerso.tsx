@@ -6,7 +6,7 @@ import { useState } from 'react';
 import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
 import PolitiquesVitrine from '../components/PolitiquesVitrine';
 import { texteSur, useCacherBadge, useLargeur, voile } from './communVitrine';
-import { adressePolice, AUCUN_ADDON, blocsDuMenu, completerPage, couleurSuivante, policeCSS } from './pagePersoCommun';
+import { adressePolice, AUCUN_ADDON, bandeauVisible, blocsDuMenu, completerPage, couleurSuivante, policeCSS } from './pagePersoCommun';
 import type { AddonsPage } from './pagePersoCommun';
 import { ContextePage, CSS_SECTIONS, RenduBloc } from './BlocsPagePerso';
 
@@ -86,10 +86,10 @@ export default function TemplatePagePerso({ config: configSite, siteId, vendeurI
             let suivant: typeof page.content[number] | undefined;
             for (let j = i + 1; j < page.content.length && !suivant; j++) {
               const t = page.content[j].type;
-              if (!((t === 'Reservation' && !addons.reservation) || (t === 'Abonnement' && !addons.abonnement) || t === 'Sponsors')) suivant = page.content[j];
+              if (!((t === 'Reservation' && !addons.reservation) || (t === 'Abonnement' && !addons.abonnement) || t === 'Sponsors' || (t === 'Bandeau' && !bandeauVisible(page.content[j].props, Date.now())))) suivant = page.content[j];
             }
             return (
-            <div key={b.props.id} data-ancre={b.props.id}>
+            <div key={b.props.id} data-ancre={b.props.id} style={b.type === 'Bandeau' && b.props.fixe === 'oui' ? { position: 'sticky', top: 65, zIndex: 150 } : undefined}>
               <RenduBloc type={b.type} props={b.props} suivantFond={couleurSuivante(suivant, r)} />
             </div>
             );
