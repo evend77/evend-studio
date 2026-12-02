@@ -243,6 +243,7 @@ function ChampColonnes({ valeur, onChange }: { valeur: Colonne[]; onChange: (v: 
 const CHAMPS_PHOTO: Record<string, any> = {
   coins: choix('Coins des photos', [['standard', 'Standard'], ['aucun', 'Droits (sans arrondi)'], ['arrondi', 'Arrondis'], ['tres', 'Très arrondis']]),
   ombre: choix('Ombre sous les photos', [['non', 'Sans ombre'], ['oui', 'Avec ombre']]),
+  grosseur: choix('Grosseur des photos', [['grand', 'Grand'], ['moyen', 'Moyen'], ['petit', 'Petit']]),
 };
 
 // Réglages ajoutés à chaque section (sauf le séparateur)
@@ -403,11 +404,22 @@ const CONFIG: Config<any> = {
       fields: {
         titre: texte('Titre (aussi affiché dans le menu)', 150),
         photos: { type: 'custom', label: 'Photos', render: ({ value, onChange }: any) => <ChampGalerie photos={value || []} onChange={onChange} /> },
+        visibles: choix('Photos visibles en même temps', [['1', '1 photo (flèches)'], ['2', '2 photos (défilement continu)'], ['3', '3 photos (défilement continu)'], ['4', '4 photos (défilement continu)']]),
         ratio: choix('Forme des photos', [['16-9', 'Large (16:9)'], ['4-3', 'Standard (4:3)'], ['1-1', 'Carrée']]),
+        vitesse: choix('Vitesse du défilement', [['moyenne', 'Moyenne'], ['lente', 'Lente'], ['rapide', 'Rapide']]),
+        direction: choix('Direction', [['droite', 'Vers la droite'], ['gauche', 'Vers la gauche']]),
+        espace: choix('Espace entre les photos', [['moyen', 'Moyen'], ['petit', 'Petit'], ['grand', 'Grand']]),
         lecture: choix('Défilement automatique', [['non', 'Non'], ['oui', 'Oui']]),
         delai: choix('Temps par photo', [['4', '4 secondes'], ['6', '6 secondes'], ['8', '8 secondes'], ['10', '10 secondes']]),
         ...CHAMPS_PHOTO,
         ...CHAMPS_SECTION,
+      },
+      // Une seule photo : flèches et défilement automatique. Plusieurs : vitesse, direction, espace.
+      resolveFields: (data: any, { fields }: any) => {
+        const f = { ...fields };
+        const plusieurs = !!data.props.visibles && data.props.visibles !== '1';
+        (plusieurs ? ['lecture', 'delai'] : ['vitesse', 'direction', 'espace']).forEach(k => { delete f[k]; });
+        return f;
       },
       defaultProps: BLOCS_DEFAUT.Carrousel,
       render: (props: any) => <BlocEditeur type="Carrousel" props={props} />,

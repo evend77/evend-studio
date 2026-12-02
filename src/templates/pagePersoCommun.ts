@@ -17,10 +17,10 @@ export interface ReglagesPage {
 }
 
 export interface PropsTitre { surtitre: string; titre: string; sousTitre: string; alignement: string; }
-export interface PropsTexteImage { titre: string; texte: string; photoUrl: string; photoAlt: string; position: string; boutonTexte: string; boutonLien: string; coins?: string; ombre?: string; }
+export interface PropsTexteImage { titre: string; texte: string; photoUrl: string; photoAlt: string; position: string; boutonTexte: string; boutonLien: string; coins?: string; ombre?: string; grosseur?: string; }
 export interface PhotoGalerie { url: string; legende: string; }
-export interface PropsGalerie { titre: string; photos: PhotoGalerie[]; coins?: string; ombre?: string; }
-export interface PropsCarrousel { titre: string; photos: PhotoGalerie[]; ratio: string; lecture: string; delai: string; coins?: string; ombre?: string; }
+export interface PropsGalerie { titre: string; photos: PhotoGalerie[]; coins?: string; ombre?: string; grosseur?: string; }
+export interface PropsCarrousel { titre: string; photos: PhotoGalerie[]; ratio: string; lecture: string; delai: string; visibles?: string; vitesse?: string; direction?: string; espace?: string; coins?: string; ombre?: string; grosseur?: string; }
 
 export interface Service { nom: string; description: string; prix: string; }
 export interface PropsServices { titre: string; introduction: string; services: Service[]; }
@@ -47,7 +47,7 @@ export interface PropsSection { fond: string; forme: string; formeHauteur: numbe
 export const SECTION_DEFAUT: PropsSection = { fond: '', forme: 'aucune', formeHauteur: 60, formeRetourner: false, espacement: 'moyen' };
 
 // Photos : coins et ombre (« standard » = l'arrondi d'origine du bloc)
-export const PHOTO_DEFAUT = { coins: 'standard', ombre: 'non' };
+export const PHOTO_DEFAUT = { coins: 'standard', ombre: 'non', grosseur: 'grand' };
 
 // Formes du bord (le dessin est dans BlocsPagePerso.tsx). ⚠️ Même liste dans services/nettoyage_page_perso.js
 export const FORMES: [string, string][] = [
@@ -120,7 +120,7 @@ export const BLOCS_DEFAUT: Record<TypeBloc, any> = {
     ...SECTION_DEFAUT, titre: '', nombre: '3', ratio: '4-3', alignement: 'centre', coins: 'standard', bordure: 'non', ombre: 'non', ecart: 'moyen', formeBouton: 'plein', coinsBouton: 'standard',
     colonnes: [1, 2, 3].map(() => ({ ...COLONNE_VIDE, titre: 'Titre de la colonne', texte: 'Le texte de votre colonne.' })),
   },
-  Carrousel: { ...SECTION_DEFAUT, ...PHOTO_DEFAUT, titre: 'Carrousel', photos: [], ratio: '16-9', lecture: 'non', delai: '6' },
+  Carrousel: { ...SECTION_DEFAUT, ...PHOTO_DEFAUT, titre: 'Carrousel', photos: [], ratio: '16-9', lecture: 'non', delai: '6', visibles: '1', vitesse: 'moyenne', direction: 'droite', espace: 'moyen' },
   Services: { ...SECTION_DEFAUT, titre: 'Services et prix', introduction: '', services: [] },
   Horaires: { ...SECTION_DEFAUT, titre: 'Heures d’ouverture', jours: ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'].map(jour => ({ jour, heures: '' })), note: '' },
   // Aucun témoignage d'exemple : seuls de vrais commentaires de clients doivent paraître

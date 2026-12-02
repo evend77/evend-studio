@@ -52,7 +52,7 @@ export function BlocTitre({ surtitre, titre, sousTitre, alignement }: PropsTitre
   );
 }
 
-export function BlocTexteImage({ titre, texte, photoUrl, photoAlt, position, boutonTexte, boutonLien, coins, ombre }: PropsTexteImage) {
+export function BlocTexteImage({ titre, texte, photoUrl, photoAlt, position, boutonTexte, boutonLien, coins, ombre, grosseur }: PropsTexteImage) {
   const { mobile, reglages: r } = useContext(ContextePage);
   const lien = lienWeb(boutonLien);
   const bouton = !!boutonTexte && !!lien;
@@ -61,7 +61,7 @@ export function BlocTexteImage({ titre, texte, photoUrl, photoAlt, position, bou
   return (
     <section style={{ padding: marge(mobile) }}>
       <div style={{ maxWidth: 1000, margin: '0 auto', display: 'grid', gridTemplateColumns: deux ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)', gap: mobile ? 20 : 48, alignItems: 'center' }}>
-        {photoUrl && <img src={photoUrl} alt={photoAlt} loading="lazy" style={{ display: 'block', width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: rayon(coins, 10), boxShadow: ombrePhoto(ombre), order: deux && position !== 'gauche' ? 2 : 0 }} />}
+        {photoUrl && <img src={photoUrl} alt={photoAlt} loading="lazy" style={{ display: 'block', width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: rayon(coins, 10), boxShadow: ombrePhoto(ombre), maxWidth: largeurPhoto(grosseur, mobile), justifySelf: 'center', margin: mobile ? '0 auto' : undefined, order: deux && position !== 'gauche' ? 2 : 0 }} />}
         <div style={{ minWidth: 0, order: 1 }}>
           {titre && <TitreSection>{titre}</TitreSection>}
           {texte && <p style={{ fontSize: 16, color: voile(r.couleurTexte, 'cc'), lineHeight: 1.75, marginTop: titre ? 16 : 0, whiteSpace: 'pre-line', ...coupure }}>{texte}</p>}
@@ -72,7 +72,7 @@ export function BlocTexteImage({ titre, texte, photoUrl, photoAlt, position, bou
   );
 }
 
-export function BlocGalerie({ titre, photos, coins, ombre }: PropsGalerie) {
+export function BlocGalerie({ titre, photos, coins, ombre, grosseur }: PropsGalerie) {
   const { mobile, reglages: r } = useContext(ContextePage);
   const visibles = (photos || []).filter(p => p && p.url);
   if (!visibles.length) return <Repere texte="Galerie : ajoutez des photos" />;
@@ -80,7 +80,7 @@ export function BlocGalerie({ titre, photos, coins, ombre }: PropsGalerie) {
     <section style={{ padding: marge(mobile) }}>
       <div style={{ maxWidth: 1000, margin: '0 auto' }}>
         {titre && <div style={{ textAlign: 'center', marginBottom: 24 }}><TitreSection>{titre}</TitreSection></div>}
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${mobile ? 2 : 3}, minmax(0, 1fr))`, gap: mobile ? 8 : 14, alignItems: 'start' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${mobile ? (grosseur === 'petit' ? 3 : 2) : (grosseur === 'petit' ? 5 : grosseur === 'moyen' ? 4 : 3)}, minmax(0, 1fr))`, gap: mobile ? 8 : 14, alignItems: 'start' }}>
           {visibles.map((p, i) => (
             <figure key={i} style={{ minWidth: 0 }}>
               <img src={p.url} alt={p.legende} loading="lazy" style={{ display: 'block', width: '100%', aspectRatio: '1 / 1', objectFit: 'cover', borderRadius: rayon(coins, 8), boxShadow: ombrePhoto(ombre) }} />
@@ -278,13 +278,20 @@ export function BlocSponsors({ titre }: PropsSponsors) {
 function rayon(coins: string | undefined, standard: number): number {
   return coins === 'aucun' ? 0 : coins === 'arrondi' ? 20 : coins === 'tres' ? 40 : standard;
 }
+// Largeur maximale d'une photo ou d'un groupe de photos selon la grosseur choisie
+function largeurPhoto(grosseur: string | undefined, mobile: boolean): string {
+  if (grosseur === 'petit') return mobile ? '65%' : '45%';
+  if (grosseur === 'moyen') return mobile ? '82%' : '70%';
+  return '100%';
+}
 function ombrePhoto(ombre: string | undefined): string | undefined {
   return ombre === 'oui' ? '0 8px 24px rgba(0,0,0,0.18)' : undefined;
 }
 
 const RATIOS: Record<string, string> = { '16-9': '16 / 9', '4-3': '4 / 3', '1-1': '1 / 1' };
 
-export function BlocCarrousel({ titre, photos, ratio, lecture, delai, coins, ombre }: PropsCarrousel) {
+// Une photo à la fois, avec flèches et points
+function CarrouselUnique({ titre, photos, ratio, lecture, delai, coins, ombre, grosseur }: PropsCarrousel) {
   const { reglages: r, mobile, edition } = useContext(ContextePage);
   const visibles = (photos || []).filter(p => p && p.url);
   const n = visibles.length;
@@ -310,7 +317,7 @@ export function BlocCarrousel({ titre, photos, ratio, lecture, delai, coins, omb
   });
   return (
     <Section titre={titre} largeur={900}>
-      <div role="region" aria-roledescription="carrousel" aria-label={titre || 'Carrousel de photos'} style={{ position: 'relative' }}
+      <div role="region" aria-roledescription="carrousel" aria-label={titre || 'Carrousel de photos'} style={{ position: 'relative', maxWidth: largeurPhoto(grosseur, mobile), margin: '0 auto' }}
         onMouseEnter={() => setPause(true)} onMouseLeave={() => setPause(false)}
         onTouchStart={e => { departX.current = e.touches[0].clientX; }}
         onTouchEnd={e => {
@@ -349,6 +356,47 @@ export function BlocCarrousel({ titre, photos, ratio, lecture, delai, coins, omb
       )}
     </Section>
   );
+}
+
+// Plusieurs photos à la fois : elles défilent en continu, sans coupure
+function CarrouselDefilant({ titre, photos, ratio, vitesse, direction, espace, coins, ombre, grosseur, shown }: PropsCarrousel & { shown: number }) {
+  const { reglages: r, edition, mobile } = useContext(ContextePage);
+  const visibles = (photos || []).filter(p => p && p.url);
+  const n = visibles.length;
+  const ecart = espace === 'petit' ? 8 : espace === 'grand' ? 24 : 14;
+  const base = `((100% - ${ecart * (shown - 1)}px) / ${shown})`;
+  const defile = n > shown;
+  const liste = defile ? visibles.concat(visibles) : visibles;   // la 2e série referme la boucle
+  const secondes = ({ lente: 6, moyenne: 4, rapide: 2.5 } as Record<string, number>)[vitesse || 'moyenne'] || 4;
+  const piste: React.CSSProperties = {
+    display: 'flex', width: '100%', justifyContent: defile ? undefined : 'center', columnGap: defile ? undefined : ecart,
+    ['--pp-decal' as any]: `calc(-1 * ${n} * (${base} + ${ecart}px))`,
+    ...(defile && !edition ? { animation: `${direction === 'gauche' ? 'pp-defile-g' : 'pp-defile-d'} ${n * secondes}s linear infinite`, willChange: 'transform' } : {}),
+  };
+  return (
+    <Section titre={titre} largeur={1100}>
+      <div role="region" aria-roledescription="carrousel" aria-label={titre || 'Carrousel de photos'} style={{ overflow: 'hidden', padding: ombre === 'oui' ? '10px 0 26px' : 0, maxWidth: largeurPhoto(grosseur, mobile), margin: '0 auto' }}>
+        <div className={defile ? 'pp-defile' : undefined} style={piste}>
+          {liste.map((p, k) => (
+            <figure key={k} aria-hidden={k >= n && defile} style={{ flex: `0 0 calc${base}`, minWidth: 0, marginRight: defile ? ecart : 0 }}>
+              <img src={p.url} alt={p.legende} draggable={false}
+                style={{ display: 'block', width: '100%', aspectRatio: RATIOS[ratio] || RATIOS['16-9'], objectFit: 'cover', borderRadius: rayon(coins, 10), boxShadow: ombrePhoto(ombre) }} />
+              {p.legende && <figcaption style={{ fontSize: 13, color: voile(r.couleurTexte, '99'), marginTop: 6, textAlign: 'center', ...coupure }}>{p.legende}</figcaption>}
+            </figure>
+          ))}
+        </div>
+      </div>
+    </Section>
+  );
+}
+
+export function BlocCarrousel(p: PropsCarrousel) {
+  const { mobile } = useContext(ContextePage);
+  const voulu = Math.max(1, Math.min(4, parseInt(p.visibles || '1', 10) || 1));
+  const shown = mobile ? Math.min(voulu, 2) : voulu;   // 2 photos au maximum sur cellulaire
+  const aDesPhotos = (p.photos || []).some(x => x && x.url);
+  if (shown === 1 || !aDesPhotos) return <CarrouselUnique {...p} />;
+  return <CarrouselDefilant {...p} shown={shown} />;
 }
 
 // 2 ou 3 colonnes : chacune avec sa photo, son texte, son bouton et ses couleurs
@@ -465,6 +513,10 @@ export function FormeSVG({ forme, hauteur, retourner, couleur }: { forme: string
 // Styles communs au site et à l'aperçu : espacement des sections, et section sans contenu masquée
 export const CSS_SECTIONS = `
   .pp .pp-sec:has(> .pp-corps:empty) { display: none; }
+  @keyframes pp-defile-g { from { transform: translateX(0); } to { transform: translateX(var(--pp-decal)); } }
+  @keyframes pp-defile-d { from { transform: translateX(var(--pp-decal)); } to { transform: translateX(0); } }
+  .pp .pp-defile:hover { animation-play-state: paused !important; }
+  @media (prefers-reduced-motion: reduce) { .pp .pp-defile { animation: none !important; } }
   .pp .pp-esp-petit > .pp-corps > section { padding-top: 20px !important; padding-bottom: 20px !important; }
   .pp .pp-esp-grand > .pp-corps > section { padding-top: 64px !important; padding-bottom: 64px !important; }
   @media (min-width: 769px) {

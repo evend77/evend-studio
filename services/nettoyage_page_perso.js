@@ -78,7 +78,7 @@ const entier = (v, min, max, defaut) => {
 };
 
 // Photos : coins et ombre
-const photo = (p) => ({ coins: choix(p.coins, ['standard', 'aucun', 'arrondi', 'tres']), ombre: choix(p.ombre, ['non', 'oui']) });
+const photo = (p) => ({ coins: choix(p.coins, ['standard', 'aucun', 'arrondi', 'tres']), ombre: choix(p.ombre, ['non', 'oui']), grosseur: choix(p.grosseur, ['grand', 'moyen', 'petit']) });
 const listePhotos = (v) => (Array.isArray(v) ? v : []).slice(0, MAX_PHOTOS).map((x) => ({ url: image(objet(x).url), legende: texte(objet(x).legende, 150) }));
 
 // Réglages communs à toutes les sections (sauf le séparateur)
@@ -142,6 +142,10 @@ const BLOCS = {
     ratio: choix(p.ratio, ['16-9', '4-3', '1-1']),
     lecture: choix(p.lecture, ['non', 'oui']),
     delai: choix(p.delai, ['6', '4', '8', '10']),
+    visibles: choix(p.visibles, ['1', '2', '3', '4']),
+    vitesse: choix(p.vitesse, ['moyenne', 'lente', 'rapide']),
+    direction: choix(p.direction, ['droite', 'gauche']),
+    espace: choix(p.espace, ['moyen', 'petit', 'grand']),
     ...photo(p),
   }),
   Services: (p) => ({
