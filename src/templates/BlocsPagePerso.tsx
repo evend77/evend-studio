@@ -8,14 +8,15 @@ import AddonReservationEcole from '../addons/reservation-ecole/AddonReservationE
 import AddonAbonnementEcole from '../addons/abonnement-ecole/AddonAbonnementEcole';
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
 import { lienWeb, voile } from './communVitrine';
-import { AUCUN_ADDON, lecteurVideo, policeCSS, REGLAGES_DEFAUT } from './pagePersoCommun';
-import type { AddonsPage, PropsContact, PropsSectionAddon, PropsSponsors, PropsFAQ, PropsGalerie, PropsHoraires, PropsServices, PropsTemoignages, PropsTexteImage, PropsTitre, PropsVideo, ReglagesPage, TypeBloc } from './pagePersoCommun';
+import { AUCUN_ADDON, couleurValide, hauteurForme, lecteurVideo, policeCSS, REGLAGES_DEFAUT, textePourFond } from './pagePersoCommun';
+import type { AddonsPage, PropsSeparateur, PropsContact, PropsSectionAddon, PropsSponsors, PropsFAQ, PropsGalerie, PropsHoraires, PropsServices, PropsTemoignages, PropsTexteImage, PropsTitre, PropsVideo, ReglagesPage, TypeBloc } from './pagePersoCommun';
 
 export interface InfosPage {
   reglages: ReglagesPage;
   mobile: boolean;
   edition: boolean;   // dans l'éditeur : un bloc vide montre un repère, pour qu'on puisse le sélectionner
   addons: AddonsPage;
+  fond?: string;      // fond de la section en cours (vide = fond de la page)
   siteId?: number;
   vendeurId?: number;
 }
@@ -204,17 +205,17 @@ export function BlocVideo({ titre, lien, legende }: PropsVideo) {
 const CATEGORIE_PUB = 'general';   // comme les autres vitrines
 
 // Couleurs de la page, au format attendu par les add-ons
-function themeAddon(r: ReglagesPage) {
+function themeAddon(r: ReglagesPage, fond?: string) {
   const police = policeCSS(r.police);
   return {
-    primary: r.couleurPrincipale, bg: r.couleurFond, cardBg: voile(r.couleurTexte, '08'), border: voile(r.couleurTexte, '1f'),
+    primary: r.couleurPrincipale, bg: fond || r.couleurFond, cardBg: voile(r.couleurTexte, '08'), border: voile(r.couleurTexte, '1f'),
     text: r.couleurTexte, textDim: voile(r.couleurTexte, '99'), fontTitre: police, fontTexte: police,
   };
 }
 
 export function BlocContact({ titre, introduction, boutonTexte, confirmation }: PropsContact) {
-  const { reglages: r, mobile, edition, vendeurId } = useContext(ContextePage);
-  const theme = themeAddon(r);
+  const { reglages: r, mobile, edition, vendeurId, fond } = useContext(ContextePage);
+  const theme = themeAddon(r, fond);
   return (
     <Section titre={titre} largeur={700}>
       {introduction && <p style={{ textAlign: 'center', color: theme.textDim, lineHeight: 1.7, marginBottom: 24, whiteSpace: 'pre-line', ...coupure }}>{introduction}</p>}
@@ -253,27 +254,27 @@ function CarteAddon({ icone, nom, actif, siActif }: { icone: string; nom: string
 }
 
 export function BlocReservation({ surtitre, titre }: PropsSectionAddon) {
-  const { reglages: r, edition, addons, siteId } = useContext(ContextePage);
+  const { reglages: r, edition, addons, siteId, fond } = useContext(ContextePage);
   if (edition) return <CarteAddon icone="📅" nom={titre || 'Réservation'} actif={addons.reservation} siActif="Vos disponibilités s’affichent ici sur votre site." />;
   if (!addons.reservation || !siteId) return null;
-  return <AddonReservationEcole theme={themeAddon(r)} data={{ siteId, reservationActive: true, generique: true, titreLabel: surtitre, titre, labelBoutonHeader: '' }} />;
+  return <AddonReservationEcole theme={themeAddon(r, fond)} data={{ siteId, reservationActive: true, generique: true, titreLabel: surtitre, titre, labelBoutonHeader: '' }} />;
 }
 
 export function BlocAbonnement({ surtitre, titre }: PropsSectionAddon) {
-  const { reglages: r, edition, addons, siteId } = useContext(ContextePage);
+  const { reglages: r, edition, addons, siteId, fond } = useContext(ContextePage);
   if (edition) return <CarteAddon icone="💳" nom={titre || 'Abonnement'} actif={addons.abonnement} siActif="Vos forfaits s’affichent ici sur votre site." />;
   if (!addons.abonnement || !siteId) return null;
-  return <AddonAbonnementEcole theme={themeAddon(r)} data={{ siteId, abonnementActif: true, titreLabel: surtitre, titre }} />;
+  return <AddonAbonnementEcole theme={themeAddon(r, fond)} data={{ siteId, abonnementActif: true, titreLabel: surtitre, titre }} />;
 }
 
 export function BlocSponsors({ titre }: PropsSponsors) {
-  const { reglages: r, edition, addons, vendeurId } = useContext(ContextePage);
+  const { reglages: r, edition, addons, vendeurId, fond } = useContext(ContextePage);
   if (edition) return <CarteAddon icone="⭐" nom={titre || 'Sponsors'} actif={addons.sponsors} siActif="La publicité d’un commanditaire s’affiche ici quand il y en a une." />;
   if (!addons.sponsors || !vendeurId) return null;
-  return <AddonPubSponsor theme={themeAddon(r)} data={{ siteId: vendeurId, gestionnaireId: vendeurId, pubActive: true, categorieSite: CATEGORIE_PUB, titreLabel: titre }} />;
+  return <AddonPubSponsor theme={themeAddon(r, fond)} data={{ siteId: vendeurId, gestionnaireId: vendeurId, pubActive: true, categorieSite: CATEGORIE_PUB, titreLabel: titre }} />;
 }
 
-export function RenduBloc({ type, props }: { type: TypeBloc; props: any }) {
+function ContenuBloc({ type, props }: { type: TypeBloc; props: any }) {
   if (type === 'Titre') return <BlocTitre {...props} />;
   if (type === 'TexteImage') return <BlocTexteImage {...props} />;
   if (type === 'Galerie') return <BlocGalerie {...props} />;
@@ -287,4 +288,86 @@ export function RenduBloc({ type, props }: { type: TypeBloc; props: any }) {
   if (type === 'Abonnement') return <BlocAbonnement {...props} />;
   if (type === 'Sponsors') return <BlocSponsors {...props} />;
   return null;
+}
+
+// ─── FORMES, SECTIONS ET SÉPARATEURS ──────────────────────────────────────────
+
+function rep(n: number, f: (i: number) => string): string {
+  let t = '';
+  for (let i = 0; i < n; i++) t += f(i);
+  return t;
+}
+
+// Dessins sur une grille de 1200 x 100 : la partie remplie monte depuis le bas
+// ⚠️ Même liste de noms dans FORMES (pagePersoCommun.ts) et dans services/nettoyage_page_perso.js
+const FORMES_DESSIN: Record<string, { d: string; o: number }[]> = {
+  inclinaison: [{ d: 'M0 100L1200 0V100Z', o: 1 }],
+  courbe: [{ d: 'M0 100Q600 -100 1200 100Z', o: 1 }],
+  courbeAsym: [{ d: 'M0 100C100 0 600 -60 1200 100Z', o: 1 }],
+  triangle: [{ d: 'M0 100L600 0L1200 100Z', o: 1 }],
+  fleche: [{ d: 'M0 100V75H565L600 40L635 75H1200V100Z', o: 1 }],
+  livre: [{ d: 'M0 100V45Q300 5 600 45Q900 5 1200 45V100Z', o: 1 }],
+  vague: [{ d: 'M0 100V55C300 -5 600 110 1200 35V100Z', o: 1 }],
+  vagues: [{ d: 'M0 100V50Q100 0 200 50T400 50T600 50T800 50T1000 50T1200 50V100Z', o: 1 }],
+  nuages: [{ d: 'M0 100V60' + rep(12, () => 'a50 40 0 0 1 100 0') + 'V100Z', o: 1 }],
+  zigzag: [{ d: 'M0 100V70' + rep(24, i => `L${i * 50 + 25} 40L${i * 50 + 50} 70`) + 'V100Z', o: 1 }],
+  pointes: [{ d: 'M0 100V70' + rep(40, i => `L${i * 30 + 15} 25L${i * 30 + 30} 70`) + 'V100Z', o: 1 }],
+  pyramides: [{ d: 'M0 100' + rep(8, i => `L${i * 150 + 75} 10L${i * 150 + 150} 100`) + 'Z', o: 1 }],
+  courbesSup: [{ d: 'M0 100Q600 -120 1200 100Z', o: 0.3 }, { d: 'M0 100Q600 -40 1200 100Z', o: 1 }],
+  vaguesSup: [{ d: 'M0 100V40Q150 -10 300 40T600 40T900 40T1200 40V100Z', o: 0.3 }, { d: 'M0 100V70Q150 20 300 70T600 70T900 70T1200 70V100Z', o: 1 }],
+  eventail: [{ d: 'M0 100L1200 0V100Z', o: 0.3 }, { d: 'M0 100L1200 45V100Z', o: 0.6 }, { d: 'M0 100L1200 80V100Z', o: 1 }],
+  montagnes: [{ d: 'M0 100V60L150 20L300 55L450 10L620 60L780 25L950 65L1100 30L1200 55V100Z', o: 0.4 }, { d: 'M0 100V80L200 45L380 75L560 40L760 80L940 50L1200 85V100Z', o: 1 }],
+};
+
+export function FormeSVG({ forme, hauteur, retourner, couleur }: { forme: string; hauteur: number; retourner?: boolean; couleur: string }) {
+  if (!Object.prototype.hasOwnProperty.call(FORMES_DESSIN, forme)) return null;
+  return (
+    <svg viewBox="0 0 1200 100" preserveAspectRatio="none" aria-hidden="true" focusable="false"
+      style={{ display: 'block', width: '100%', height: hauteur, marginBottom: -1, transform: retourner ? 'scaleX(-1)' : undefined }}>
+      {FORMES_DESSIN[forme].map((c, i) => <path key={i} d={c.d} fill={couleur} fillOpacity={c.o} />)}
+    </svg>
+  );
+}
+
+// Styles communs au site et à l'aperçu : espacement des sections, et section sans contenu masquée
+export const CSS_SECTIONS = `
+  .pp .pp-sec:has(> .pp-corps:empty) { display: none; }
+  .pp .pp-esp-petit > .pp-corps > section { padding-top: 20px !important; padding-bottom: 20px !important; }
+  .pp .pp-esp-grand > .pp-corps > section { padding-top: 64px !important; padding-bottom: 64px !important; }
+  @media (min-width: 769px) {
+    .pp .pp-esp-petit > .pp-corps > section { padding-top: 32px !important; padding-bottom: 32px !important; }
+    .pp .pp-esp-grand > .pp-corps > section { padding-top: 104px !important; padding-bottom: 104px !important; }
+  }
+`;
+
+// Fond, espacement et forme du bas d'une section. « suivantFond » : couleur du bloc qui suit.
+export function Habillage({ props: p, suivantFond, children }: { props: any; suivantFond?: string; children: React.ReactNode }) {
+  const ctx = useContext(ContextePage);
+  const r = ctx.reglages;
+  const fond = couleurValide(p.fond) ? p.fond : '';
+  const texte = fond ? textePourFond(fond, r.couleurTexte) : r.couleurTexte;
+  const forme = typeof p.forme === 'string' && p.forme !== 'aucune' && Object.prototype.hasOwnProperty.call(FORMES_DESSIN, p.forme) ? p.forme : '';
+  const esp = p.espacement === 'petit' || p.espacement === 'grand' ? p.espacement : 'moyen';
+  return (
+    <ContextePage.Provider value={{ ...ctx, fond, reglages: texte === r.couleurTexte ? r : { ...r, couleurTexte: texte } }}>
+      <div className={`pp-sec pp-esp-${esp}`} style={fond ? { background: fond } : undefined}>
+        <div className="pp-corps">{children}</div>
+        {forme && <FormeSVG forme={forme} hauteur={hauteurForme(p.formeHauteur)} retourner={p.formeRetourner === true} couleur={couleurValide(suivantFond) ? (suivantFond as string) : r.couleurFond} />}
+      </div>
+    </ContextePage.Provider>
+  );
+}
+
+export function BlocSeparateur({ forme, hauteur, retourner, couleurHaut, couleurBas }: PropsSeparateur) {
+  const { reglages: r } = useContext(ContextePage);
+  return (
+    <div aria-hidden="true" style={{ background: couleurValide(couleurHaut) ? couleurHaut : r.couleurFond, lineHeight: 0 }}>
+      <FormeSVG forme={forme} hauteur={hauteurForme(hauteur)} retourner={retourner === true} couleur={couleurValide(couleurBas) ? couleurBas : r.couleurFond} />
+    </div>
+  );
+}
+
+export function RenduBloc({ type, props, suivantFond }: { type: TypeBloc; props: any; suivantFond?: string }) {
+  if (type === 'Separateur') return <BlocSeparateur {...props} />;
+  return <Habillage props={props} suivantFond={suivantFond}><ContenuBloc type={type} props={props} /></Habillage>;
 }

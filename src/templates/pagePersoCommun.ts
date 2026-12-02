@@ -39,7 +39,49 @@ export interface PropsSponsors { titre: string; }
 export interface AddonsPage { reservation: boolean; abonnement: boolean; sponsors: boolean; }
 export const AUCUN_ADDON: AddonsPage = { reservation: false, abonnement: false, sponsors: false };
 
-export type TypeBloc = 'Titre' | 'TexteImage' | 'Galerie' | 'Services' | 'Horaires' | 'Temoignages' | 'FAQ' | 'Video' | 'Contact' | 'Reservation' | 'Abonnement' | 'Sponsors';
+export interface PropsSeparateur { forme: string; hauteur: number; retourner: boolean; couleurHaut: string; couleurBas: string; }
+
+// Réglages communs à toutes les sections (sauf le séparateur)
+export interface PropsSection { fond: string; forme: string; formeHauteur: number; formeRetourner: boolean; espacement: string; }
+export const SECTION_DEFAUT: PropsSection = { fond: '', forme: 'aucune', formeHauteur: 60, formeRetourner: false, espacement: 'moyen' };
+
+// Formes du bord (le dessin est dans BlocsPagePerso.tsx). ⚠️ Même liste dans services/nettoyage_page_perso.js
+export const FORMES: [string, string][] = [
+  ['aucune', 'Aucune'], ['inclinaison', 'Inclinaison'], ['courbe', 'Courbe'], ['courbeAsym', 'Courbe asymétrique'], ['triangle', 'Triangle'], ['fleche', 'Flèche'],
+  ['livre', 'Livre'], ['vague', 'Vague'], ['vagues', 'Vagues'], ['nuages', 'Nuages'], ['zigzag', 'Zigzag'], ['pointes', 'Pointes'],
+  ['pyramides', 'Pyramides'], ['courbesSup', 'Courbes superposées'], ['vaguesSup', 'Vagues superposées'], ['eventail', 'Éventail'], ['montagnes', 'Montagnes'],
+];
+
+export const couleurValide = (c: any): boolean => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c);
+
+function luminance(c: string): number {
+  const n = parseInt(c.slice(1), 16);
+  const f = (v: number) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); };
+  return 0.2126 * f(n >> 16) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255);
+}
+
+// Garde la couleur du texte si elle est lisible sur ce fond, sinon blanc ou noir
+export function textePourFond(fond: string, texte: string): string {
+  if (!couleurValide(fond) || !couleurValide(texte)) return texte;
+  const a = luminance(fond), b = luminance(texte);
+  if ((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 4.5) return texte;
+  return a > 0.4 ? '#1a1a1a' : '#ffffff';
+}
+
+export function hauteurForme(h: any): number {
+  const n = typeof h === 'number' && isFinite(h) ? Math.round(h) : 60;
+  return Math.max(20, Math.min(200, n));
+}
+
+// Couleur qui suit une section : le fond du bloc suivant, ou le pied de page s'il n'y a plus de bloc
+export function couleurSuivante(suivant: BlocPage | undefined, r: ReglagesPage): string {
+  if (!suivant) return r.couleurSecondaire;
+  const p = suivant.props || {};
+  if (suivant.type === 'Separateur') return couleurValide(p.couleurHaut) ? p.couleurHaut : r.couleurFond;
+  return couleurValide(p.fond) ? p.fond : r.couleurFond;
+}
+
+export type TypeBloc = 'Titre' | 'TexteImage' | 'Galerie' | 'Services' | 'Horaires' | 'Temoignages' | 'FAQ' | 'Video' | 'Contact' | 'Reservation' | 'Abonnement' | 'Sponsors' | 'Separateur';
 export interface BlocPage { type: TypeBloc; props: any; }
 export interface PagePerso { root: { props: ReglagesPage }; content: BlocPage[]; }
 
@@ -55,24 +97,21 @@ export const REGLAGES_DEFAUT: ReglagesPage = {
 };
 
 // Champs d'un bloc fraîchement ajouté
-export const BLOCS_DEFAUT: {
-  Titre: PropsTitre; TexteImage: PropsTexteImage; Galerie: PropsGalerie;
-  Services: PropsServices; Horaires: PropsHoraires; Temoignages: PropsTemoignages; FAQ: PropsFAQ; Video: PropsVideo;
-  Contact: PropsContact; Reservation: PropsSectionAddon; Abonnement: PropsSectionAddon; Sponsors: PropsSponsors;
-} = {
-  Titre: { surtitre: '', titre: 'Votre titre', sousTitre: '', alignement: 'centre' },
-  TexteImage: { titre: 'Votre titre', texte: 'Présentez ici votre entreprise, un produit ou un service.', photoUrl: '', photoAlt: '', position: 'droite', boutonTexte: '', boutonLien: '' },
-  Galerie: { titre: 'Galerie', photos: [] },
-  Services: { titre: 'Services et prix', introduction: '', services: [] },
-  Horaires: { titre: 'Heures d’ouverture', jours: ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'].map(jour => ({ jour, heures: '' })), note: '' },
+export const BLOCS_DEFAUT: Record<TypeBloc, any> = {
+  Titre: { ...SECTION_DEFAUT, surtitre: '', titre: 'Votre titre', sousTitre: '', alignement: 'centre' },
+  TexteImage: { ...SECTION_DEFAUT, titre: 'Votre titre', texte: 'Présentez ici votre entreprise, un produit ou un service.', photoUrl: '', photoAlt: '', position: 'droite', boutonTexte: '', boutonLien: '' },
+  Galerie: { ...SECTION_DEFAUT, titre: 'Galerie', photos: [] },
+  Services: { ...SECTION_DEFAUT, titre: 'Services et prix', introduction: '', services: [] },
+  Horaires: { ...SECTION_DEFAUT, titre: 'Heures d’ouverture', jours: ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'].map(jour => ({ jour, heures: '' })), note: '' },
   // Aucun témoignage d'exemple : seuls de vrais commentaires de clients doivent paraître
-  Temoignages: { titre: 'Témoignages', temoignages: [] },
-  FAQ: { titre: 'Questions fréquentes', questions: [] },
-  Video: { titre: 'En vidéo', lien: '', legende: '' },
-  Contact: { titre: 'Nous joindre', introduction: '', boutonTexte: 'Envoyer', confirmation: 'Merci, nous vous répondrons bientôt.' },
-  Reservation: { surtitre: 'Disponibilités', titre: 'Réservez en ligne' },
-  Abonnement: { surtitre: 'Forfaits', titre: 'Nos abonnements' },
-  Sponsors: { titre: 'Nos partenaires' },
+  Temoignages: { ...SECTION_DEFAUT, titre: 'Témoignages', temoignages: [] },
+  FAQ: { ...SECTION_DEFAUT, titre: 'Questions fréquentes', questions: [] },
+  Video: { ...SECTION_DEFAUT, titre: 'En vidéo', lien: '', legende: '' },
+  Contact: { ...SECTION_DEFAUT, titre: 'Nous joindre', introduction: '', boutonTexte: 'Envoyer', confirmation: 'Merci, nous vous répondrons bientôt.' },
+  Reservation: { ...SECTION_DEFAUT, surtitre: 'Disponibilités', titre: 'Réservez en ligne' },
+  Abonnement: { ...SECTION_DEFAUT, surtitre: 'Forfaits', titre: 'Nos abonnements' },
+  Sponsors: { ...SECTION_DEFAUT, titre: 'Nos partenaires' },
+  Separateur: { forme: 'vague', hauteur: 80, retourner: false, couleurHaut: '', couleurBas: '#e6d6b6' },
 };
 
 // Lecteur intégré : YouTube et Vimeo seulement. Retourne '' pour toute autre adresse.
@@ -114,7 +153,7 @@ export function blocsDuMenu(content: BlocPage[], addons: AddonsPage = AUCUN_ADDO
 
 // Complète une page enregistrée. Jamais enregistrée : page de départ. Enregistrée sans bloc : elle reste vide.
 export function completerPage(page: any): PagePerso {
-  if (!page || !Array.isArray(page.content)) return PAGE_DEPART;
+  if (!page || !Array.isArray(page.content)) page = PAGE_DEPART;
   const content: BlocPage[] = [];
   page.content.forEach((b: any, i: number) => {
     const type = b && b.type;

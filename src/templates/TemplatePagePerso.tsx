@@ -6,9 +6,9 @@ import { useState } from 'react';
 import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
 import PolitiquesVitrine from '../components/PolitiquesVitrine';
 import { texteSur, useCacherBadge, useLargeur, voile } from './communVitrine';
-import { adressePolice, AUCUN_ADDON, blocsDuMenu, completerPage, policeCSS } from './pagePersoCommun';
+import { adressePolice, AUCUN_ADDON, blocsDuMenu, completerPage, couleurSuivante, policeCSS } from './pagePersoCommun';
 import type { AddonsPage } from './pagePersoCommun';
-import { ContextePage, RenduBloc } from './BlocsPagePerso';
+import { ContextePage, CSS_SECTIONS, RenduBloc } from './BlocsPagePerso';
 
 interface Props {
   config?: any;          // sites.config au complet
@@ -55,6 +55,7 @@ export default function TemplatePagePerso({ config: configSite, siteId, vendeurI
         .pp .pp-lien:hover { color: ${cp} !important; }
         .pp .pp-btn { display: inline-block; background: ${cp}; color: ${r.couleurTexteBouton}; padding: 12px 28px; border-radius: 6px; font-size: 15px; font-weight: 600; text-decoration: none; }
         .pp .pp-btn:hover { opacity: 0.88; }
+        ${CSS_SECTIONS}
       `}</style>
 
       {/* NAVIGATION */}
@@ -80,11 +81,19 @@ export default function TemplatePagePerso({ config: configSite, siteId, vendeurI
       {/* BLOCS */}
       <main style={{ flex: 1 }}>
         <ContextePage.Provider value={{ reglages: r, mobile, edition: false, addons, siteId, vendeurId: vid }}>
-          {page.content.map(b => (
+          {page.content.map((b, i) => {
+            // Le bloc qui suit : on saute ceux qui ne s'affichent pas (add-on éteint, publicité)
+            let suivant: typeof page.content[number] | undefined;
+            for (let j = i + 1; j < page.content.length && !suivant; j++) {
+              const t = page.content[j].type;
+              if (!((t === 'Reservation' && !addons.reservation) || (t === 'Abonnement' && !addons.abonnement) || t === 'Sponsors')) suivant = page.content[j];
+            }
+            return (
             <div key={b.props.id} data-ancre={b.props.id}>
-              <RenduBloc type={b.type} props={b.props} />
+              <RenduBloc type={b.type} props={b.props} suivantFond={couleurSuivante(suivant, r)} />
             </div>
-          ))}
+            );
+          })}
         </ContextePage.Provider>
       </main>
 

@@ -4,7 +4,7 @@
 //   • Textes : utils/sanitize.js (aucune balise HTML).
 //   • Liens : http et https seulement. Images : https, http ou adresse du site (/...).
 //   • Couleurs : #RRGGBB seulement. Choix (police, alignement...) : valeurs prévues seulement.
-// ⚠️ À CHAQUE NOUVEAU BLOC : l'ajouter dans BLOCS, sinon il disparaît à l'enregistrement.
+// ⚠️ À CHAQUE NOUVEAU BLOC : l'ajouter dans BLOCS (les réglages de section sont ajoutés d'eux-mêmes), sinon il disparaît à l'enregistrement.
 
 'use strict';
 
@@ -70,6 +70,22 @@ function image(v) {
   return /^https?:\/\//i.test(t) && adresseWeb(t) ? t : '';
 }
 
+// Formes du bord. ⚠️ Même liste que FORMES dans src/templates/pagePersoCommun.ts
+const FORMES = ['aucune', 'inclinaison', 'courbe', 'courbeAsym', 'triangle', 'fleche', 'livre', 'vague', 'vagues', 'nuages', 'zigzag', 'pointes', 'pyramides', 'courbesSup', 'vaguesSup', 'eventail', 'montagnes'];
+const entier = (v, min, max, defaut) => {
+  const n = typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : defaut;
+  return Math.max(min, Math.min(max, n));
+};
+
+// Réglages communs à toutes les sections (sauf le séparateur)
+const section = (p) => ({
+  fond: couleur(p.fond, ''),
+  forme: choix(p.forme, FORMES),
+  formeHauteur: entier(p.formeHauteur, 20, 200, 60),
+  formeRetourner: p.formeRetourner === true,
+  espacement: choix(p.espacement, ['moyen', 'petit', 'grand']),
+});
+
 const BLOCS = {
   Titre: (p) => ({
     surtitre: texte(p.surtitre, 80),
@@ -124,6 +140,13 @@ const BLOCS = {
   Reservation: (p) => ({ surtitre: texte(p.surtitre, 80), titre: texte(p.titre, 150) }),
   Abonnement: (p) => ({ surtitre: texte(p.surtitre, 80), titre: texte(p.titre, 150) }),
   Sponsors: (p) => ({ titre: texte(p.titre, 150) }),
+  Separateur: (p) => ({
+    forme: choix(p.forme, FORMES.slice(1)),
+    hauteur: entier(p.hauteur, 20, 200, 80),
+    retourner: p.retourner === true,
+    couleurHaut: couleur(p.couleurHaut, ''),
+    couleurBas: couleur(p.couleurBas, ''),
+  }),
 };
 
 // Réglages communs à toute la page
@@ -149,7 +172,7 @@ function nettoyerPagePerso(page) {
     let id = typeof props.id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(props.id) ? props.id : '';
     if (!id || ids.has(id)) id = `${type}-${crypto.randomUUID()}`;
     ids.add(id);
-    content.push({ type, props: { id, ...BLOCS[type](props) } });
+    content.push({ type, props: { id, ...BLOCS[type](props), ...(type === 'Separateur' ? {} : section(props)) } });
   }
   return { root: { props: reglages(objet(objet(source.root).props)) }, content };
 }

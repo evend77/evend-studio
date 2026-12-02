@@ -12,9 +12,9 @@ import type { OutilsPhoto } from './CadreEditeurVitrine';
 import OngletFormulaireContact from './OngletFormulaireContact';
 import { FormulairePersoContext, completerFormulaire, lireFormulaire } from '../../addons/contact/formulairePersoVitrine';
 import { lienWeb, useLargeur, voile } from '../../templates/communVitrine';
-import { adressePolice, AUCUN_ADDON, BLOCS_DEFAUT, blocsDuMenu, completerPage, lecteurVideo, policeCSS, REGLAGES_DEFAUT } from '../../templates/pagePersoCommun';
-import type { AddonsPage, BlocPage, PagePerso, PhotoGalerie, ReglagesPage } from '../../templates/pagePersoCommun';
-import { BlocAbonnement, BlocContact, BlocReservation, BlocSponsors, BlocFAQ, BlocGalerie, BlocHoraires, BlocServices, BlocTemoignages, BlocTexteImage, BlocTitre, BlocVideo, ContextePage } from '../../templates/BlocsPagePerso';
+import { adressePolice, AUCUN_ADDON, BLOCS_DEFAUT, blocsDuMenu, completerPage, couleurSuivante, FORMES, lecteurVideo, policeCSS, REGLAGES_DEFAUT } from '../../templates/pagePersoCommun';
+import type { AddonsPage, BlocPage, PagePerso, PhotoGalerie, ReglagesPage, TypeBloc } from '../../templates/pagePersoCommun';
+import { BlocSeparateur, ContextePage, CSS_SECTIONS, FormeSVG, RenduBloc } from '../../templates/BlocsPagePerso';
 
 const API = '/api';
 const MAX_BLOCS = 30;   // mêmes limites que le serveur
@@ -135,6 +135,92 @@ function ChampVideo({ valeur, onChange }: { valeur: string; onChange: (v: string
   );
 }
 
+// Fond : une couleur au choix, ou « comme la page »
+function ChampFond({ label, valeur, vide, onChange }: { label: string; valeur: string; vide: string; onChange: (v: string) => void }) {
+  if (valeur) {
+    return (
+      <div>
+        <ChampCouleur label={label} valeur={valeur} defaut="#ffffff" onChange={onChange} />
+        <button type="button" style={{ ...styleBouton, marginTop: 6 }} onClick={() => onChange('')}>Retirer la couleur ({vide.toLowerCase()})</button>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#333', marginBottom: 5 }}>{label}</span>
+      <p style={{ fontSize: 13, color: '#666', margin: '0 0 6px' }}>{vide}</p>
+      <button type="button" style={styleBouton} onClick={() => onChange('#f3efe6')}>Choisir une couleur</button>
+    </div>
+  );
+}
+
+const fond = (label: string, vide: string): any => ({
+  type: 'custom',
+  label,
+  render: ({ value, onChange }: any) => <ChampFond label={label} valeur={value || ''} vide={vide} onChange={onChange} />,
+});
+
+// Choix d'une forme, avec un petit dessin de chacune
+function ChampForme({ valeur, avecAucune, onChange }: { valeur: string; avecAucune: boolean; onChange: (v: string) => void }) {
+  return (
+    <div role="group" aria-label="Forme" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
+      {FORMES.filter(([cle]) => avecAucune || cle !== 'aucune').map(([cle, nom]) => {
+        const choisie = valeur === cle;
+        return (
+          <button key={cle} type="button" aria-pressed={choisie} onClick={() => onChange(cle)}
+            style={{ padding: '6px 4px', border: `2px solid ${choisie ? '#a8873f' : '#e5e7eb'}`, borderRadius: 8, background: choisie ? '#f6f0e3' : '#fff', cursor: 'pointer', fontSize: 11, color: '#333', fontFamily: 'inherit' }}>
+            <span style={{ display: 'block', height: 22, marginBottom: 4 }}>
+              {cle === 'aucune' ? <span style={{ display: 'block', height: 22, borderBottom: '2px solid #bbb' }} /> : <FormeSVG forme={cle} hauteur={22} couleur="#8a8f99" />}
+            </span>
+            {nom}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+const curseur = (label: string, min: number, max: number, defaut: number): any => ({
+  type: 'custom',
+  label,
+  render: ({ value, onChange }: any) => {
+    const v = typeof value === 'number' ? value : defaut;
+    return (
+      <label style={{ display: 'block' }}>
+        <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#333', marginBottom: 5 }}>{label} : {v} px</span>
+        <input type="range" min={min} max={max} step={5} value={v} aria-label={label} onChange={e => onChange(Number(e.target.value))} style={{ width: '100%' }} />
+      </label>
+    );
+  },
+});
+
+const coche = (label: string): any => ({
+  type: 'custom',
+  label,
+  render: ({ value, onChange }: any) => (
+    <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, fontWeight: 700, color: '#333', cursor: 'pointer' }}>
+      <input type="checkbox" checked={value === true} onChange={e => onChange(e.target.checked)} />{label}
+    </label>
+  ),
+});
+
+// Réglages ajoutés à chaque section (sauf le séparateur)
+const CHAMPS_SECTION: Record<string, any> = {
+  fond: fond('Fond de la section', 'Comme la page'),
+  espacement: choix('Espacement en haut et en bas', [['moyen', 'Moyen'], ['petit', 'Petit'], ['grand', 'Grand']]),
+  forme: { type: 'custom', label: 'Forme du bas de la section', render: ({ value, onChange }: any) => <ChampForme valeur={value || 'aucune'} avecAucune onChange={onChange} /> },
+  formeHauteur: curseur('Hauteur de la forme', 20, 200, 60),
+  formeRetourner: coche('Retourner la forme'),
+};
+
+// Une section dans l'éditeur : elle a besoin de la couleur du bloc qui la suit
+function BlocEditeur({ type, props }: { type: TypeBloc; props: any }) {
+  const content = usePuckPage(s => s.appState.data.content) as any[];
+  const { reglages } = useContext(ContextePage);
+  const i = content.findIndex(c => c && c.props && c.props.id === props.id);
+  return <RenduBloc type={type} props={props} suivantFond={couleurSuivante(i >= 0 ? content[i + 1] : undefined, reglages)} />;
+}
+
 // Add-ons actifs et formulaire de contact, pour l'aperçu et les réglages
 const SiteContext = createContext<{ addons: AddonsPage; formulaire: any; ouvrirFormulaire: () => void }>({ addons: AUCUN_ADDON, formulaire: null, ouvrirFormulaire: () => {} });
 
@@ -164,6 +250,7 @@ function ApercuPage({ reglages: r, children }: { reglages: ReglagesPage; childre
         :where(.pp) *, :where(.pp) *::before, :where(.pp) *::after { margin: 0; padding: 0; box-sizing: border-box; }
         .pp .pp-btn { display: inline-block; background: ${r.couleurPrincipale}; color: ${r.couleurTexteBouton}; padding: 12px 28px; border-radius: 6px; font-size: 15px; font-weight: 600; text-decoration: none; }
         body { margin: 0; background: ${r.couleurFond}; }
+        ${CSS_SECTIONS}
         ${COULEURS_EDITEUR}
       `}</style>
       <div style={{ borderBottom: `1px solid ${voile(r.couleurPrincipale, '33')}`, padding: mobile ? '0 16px' : '0 24px', height: 64, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
@@ -177,7 +264,14 @@ function ApercuPage({ reglages: r, children }: { reglages: ReglagesPage; childre
       </div>
       <FormulairePersoContext.Provider value={formulaire}>
         <ContextePage.Provider value={{ reglages: r, mobile, edition: true, addons }}>
-          <div style={{ minHeight: 240 }}>{children}</div>
+          <div style={{ minHeight: 240, position: 'relative' }}>
+          {content.length === 0 && (
+            <div style={{ position: 'absolute', inset: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 16, border: `2px dashed ${voile(r.couleurTexte, '55')}`, borderRadius: 10, fontSize: 15, color: voile(r.couleurTexte, '99'), pointerEvents: 'none' }}>
+              Glissez un bloc ici depuis la liste « Blocs »
+            </div>
+          )}
+          {children}
+        </div>
         </ContextePage.Provider>
       </FormulairePersoContext.Provider>
       <div style={{ padding: '20px 16px', background: r.couleurSecondaire, textAlign: 'center', fontSize: 12, color: '#999' }}>
@@ -212,9 +306,10 @@ const CONFIG: Config<any> = {
         titre: texte('Titre', 150),
         sousTitre: texte('Sous-titre', 300, 3),
         alignement: choix('Alignement', [['centre', 'Centré'], ['gauche', 'À gauche'], ['droite', 'À droite']]),
+        ...CHAMPS_SECTION,
       },
       defaultProps: BLOCS_DEFAUT.Titre,
-      render: (props: any) => <BlocTitre {...props} />,
+      render: (props: any) => <BlocEditeur type="Titre" props={props} />,
     },
     TexteImage: {
       label: 'Texte et image',
@@ -226,18 +321,20 @@ const CONFIG: Config<any> = {
         position: choix('Photo placée', [['droite', 'À droite'], ['gauche', 'À gauche']]),
         boutonTexte: texte('Texte du bouton', 40),
         boutonLien: { type: 'custom', label: 'Lien du bouton', render: ({ value, onChange }: any) => <ChampLien valeur={value || ''} onChange={onChange} /> },
+        ...CHAMPS_SECTION,
       },
       defaultProps: BLOCS_DEFAUT.TexteImage,
-      render: (props: any) => <BlocTexteImage {...props} />,
+      render: (props: any) => <BlocEditeur type="TexteImage" props={props} />,
     },
     Galerie: {
       label: 'Galerie',
       fields: {
         titre: texte('Titre (aussi affiché dans le menu)', 150),
         photos: { type: 'custom', label: 'Photos', render: ({ value, onChange }: any) => <ChampGalerie photos={value || []} onChange={onChange} /> },
+        ...CHAMPS_SECTION,
       },
       defaultProps: BLOCS_DEFAUT.Galerie,
-      render: (props: any) => <BlocGalerie {...props} />,
+      render: (props: any) => <BlocEditeur type="Galerie" props={props} />,
     },
     Services: {
       label: 'Services et prix',
@@ -246,9 +343,10 @@ const CONFIG: Config<any> = {
         introduction: texte('Introduction (facultative)', 500, 3),
         services: listeChamp('Services', '+ Ajouter un service', 20, { nom: '', description: '', prix: '' },
           [['nom', 'Nom', 100], ['description', 'Description', 300, 2], ['prix', 'Prix (ex. : 25 $)', 40]]),
+        ...CHAMPS_SECTION,
       },
       defaultProps: BLOCS_DEFAUT.Services,
-      render: (props: any) => <BlocServices {...props} />,
+      render: (props: any) => <BlocEditeur type="Services" props={props} />,
     },
     Horaires: {
       label: 'Horaires',
@@ -257,9 +355,10 @@ const CONFIG: Config<any> = {
         jours: listeChamp('Jours', '+ Ajouter une ligne', 10, { jour: '', heures: '' },
           [['jour', 'Jour', 40], ['heures', 'Heures (ex. : 9 h à 17 h, ou Fermé)', 60]], 'Une ligne sans heures n’est pas affichée.'),
         note: texte('Note (facultative)', 200, 2),
+        ...CHAMPS_SECTION,
       },
       defaultProps: BLOCS_DEFAUT.Horaires,
-      render: (props: any) => <BlocHoraires {...props} />,
+      render: (props: any) => <BlocEditeur type="Horaires" props={props} />,
     },
     Temoignages: {
       label: 'Témoignages',
@@ -267,9 +366,10 @@ const CONFIG: Config<any> = {
         titre: texte('Titre (aussi affiché dans le menu)', 150),
         temoignages: listeChamp('Témoignages', '+ Ajouter un témoignage', 8, { texte: '', nom: '', precision: '' },
           [['texte', 'Commentaire', 600, 4], ['nom', 'Nom du client', 80], ['precision', 'Précision (ville, service...)', 80]], 'Inscrivez de vrais commentaires de vos clients, avec leur accord.'),
+        ...CHAMPS_SECTION,
       },
       defaultProps: BLOCS_DEFAUT.Temoignages,
-      render: (props: any) => <BlocTemoignages {...props} />,
+      render: (props: any) => <BlocEditeur type="Temoignages" props={props} />,
     },
     FAQ: {
       label: 'FAQ',
@@ -277,9 +377,10 @@ const CONFIG: Config<any> = {
         titre: texte('Titre (aussi affiché dans le menu)', 150),
         questions: listeChamp('Questions', '+ Ajouter une question', 20, { question: '', reponse: '' },
           [['question', 'Question', 200], ['reponse', 'Réponse', 1000, 4]]),
+        ...CHAMPS_SECTION,
       },
       defaultProps: BLOCS_DEFAUT.FAQ,
-      render: (props: any) => <BlocFAQ {...props} />,
+      render: (props: any) => <BlocEditeur type="FAQ" props={props} />,
     },
     Video: {
       label: 'Vidéo',
@@ -287,9 +388,10 @@ const CONFIG: Config<any> = {
         titre: texte('Titre (aussi affiché dans le menu)', 150),
         lien: { type: 'custom', label: 'Lien de la vidéo', render: ({ value, onChange }: any) => <ChampVideo valeur={value || ''} onChange={onChange} /> },
         legende: texte('Légende (facultative)', 200),
+        ...CHAMPS_SECTION,
       },
       defaultProps: BLOCS_DEFAUT.Video,
-      render: (props: any) => <BlocVideo {...props} />,
+      render: (props: any) => <BlocEditeur type="Video" props={props} />,
     },
     Contact: {
       label: 'Formulaire de contact',
@@ -299,27 +401,40 @@ const CONFIG: Config<any> = {
         boutonTexte: texte('Texte du bouton', 40),
         confirmation: texte('Message après l’envoi', 200, 2),
         reglagesFormulaire: { type: 'custom', label: 'Formulaire', render: () => <BoutonFormulaire /> },
+        ...CHAMPS_SECTION,
       },
       defaultProps: BLOCS_DEFAUT.Contact,
-      render: (props: any) => <BlocContact {...props} />,
+      render: (props: any) => <BlocEditeur type="Contact" props={props} />,
     },
     Reservation: {
       label: 'Réservation (add-on)',
-      fields: { surtitre: texte('Petit texte au-dessus', 80), titre: texte('Titre (aussi affiché dans le menu)', 150) },
+      fields: { surtitre: texte('Petit texte au-dessus', 80), titre: texte('Titre (aussi affiché dans le menu)', 150), ...CHAMPS_SECTION },
       defaultProps: BLOCS_DEFAUT.Reservation,
-      render: (props: any) => <BlocReservation {...props} />,
+      render: (props: any) => <BlocEditeur type="Reservation" props={props} />,
     },
     Abonnement: {
       label: 'Abonnement (add-on)',
-      fields: { surtitre: texte('Petit texte au-dessus', 80), titre: texte('Titre (aussi affiché dans le menu)', 150) },
+      fields: { surtitre: texte('Petit texte au-dessus', 80), titre: texte('Titre (aussi affiché dans le menu)', 150), ...CHAMPS_SECTION },
       defaultProps: BLOCS_DEFAUT.Abonnement,
-      render: (props: any) => <BlocAbonnement {...props} />,
+      render: (props: any) => <BlocEditeur type="Abonnement" props={props} />,
     },
     Sponsors: {
       label: 'Sponsors (add-on)',
       fields: { titre: texte('Titre', 150) },
       defaultProps: BLOCS_DEFAUT.Sponsors,
-      render: (props: any) => <BlocSponsors {...props} />,
+      render: (props: any) => <BlocEditeur type="Sponsors" props={props} />,
+    },
+    Separateur: {
+      label: 'Séparateur',
+      fields: {
+        forme: { type: 'custom', label: 'Forme', render: ({ value, onChange }: any) => <ChampForme valeur={value || 'vague'} avecAucune={false} onChange={onChange} /> },
+        hauteur: curseur('Hauteur', 20, 200, 80),
+        retourner: coche('Retourner la forme'),
+        couleurHaut: fond('Couleur du dessus', 'Comme la page'),
+        couleurBas: fond('Couleur du dessous (la forme)', 'Comme la page'),
+      },
+      defaultProps: BLOCS_DEFAUT.Separateur,
+      render: (props: any) => <BlocSeparateur {...props} />,
     },
   },
 };
@@ -413,6 +528,7 @@ export default function ConfigTemplatePagePerso({ vendeurId }: { vendeurId: stri
   const [choisir, setChoisir] = useState<((url: string) => void) | null>(null);
   const donnees = useRef<any>(null);
   const enregistree = useRef('');
+  const [aide, setAide] = useState(true);
   const [addons, setAddons] = useState<AddonsPage>(AUCUN_ADDON);
   const [formulaire, setFormulaire] = useState<any>(null);
   const [formulaireModifie, setFormulaireModifie] = useState(false);
@@ -543,6 +659,16 @@ export default function ConfigTemplatePagePerso({ vendeurId }: { vendeurId: stri
           {etat === 'saving' ? 'Enregistrement…' : etat === 'saved' ? '✓ Enregistré' : etat === 'error' ? '✕ Erreur, réessayer' : 'Enregistrer'}
         </button>
       </div>
+
+      {aide && (
+        <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '9px 12px', background: '#faf6ee', borderBottom: '1px solid #e6d6b6', color: '#5f4c24', fontSize: 13, lineHeight: 1.5, flexShrink: 0 }}>
+          <span aria-hidden="true">💡</span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <strong>Comment faire :</strong> glissez un bloc de la liste <strong>« Blocs »</strong> (à gauche) dans la page, à l’endroit où vous le voulez. Cliquez ensuite sur le bloc pour le modifier. Sur cellulaire : onglet « Blocs » en bas, puis glissez la poignée ⠿.
+          </span>
+          <button type="button" aria-label="Fermer l’aide" onClick={() => setAide(false)} style={{ ...styleBouton, border: 'none', background: 'transparent', padding: '0 6px' }}>✕</button>
+        </div>
+      )}
 
       <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
         <OutilsContext.Provider value={outils}>
