@@ -204,6 +204,12 @@ const coche = (label: string): any => ({
   ),
 });
 
+// Coins et ombre des photos
+const CHAMPS_PHOTO: Record<string, any> = {
+  coins: choix('Coins des photos', [['standard', 'Standard'], ['aucun', 'Droits (sans arrondi)'], ['arrondi', 'Arrondis'], ['tres', 'Très arrondis']]),
+  ombre: choix('Ombre sous les photos', [['non', 'Sans ombre'], ['oui', 'Avec ombre']]),
+};
+
 // Réglages ajoutés à chaque section (sauf le séparateur)
 const CHAMPS_SECTION: Record<string, any> = {
   fond: fond('Fond de la section', 'Comme la page'),
@@ -317,6 +323,7 @@ const CONFIG: Config<any> = {
         titre: texte('Titre (aussi affiché dans le menu)', 150),
         texte: texte('Texte', 3000, 7),
         photoUrl: photo('Photo'),
+        ...CHAMPS_PHOTO,
         photoAlt: texte('Description de la photo (accessibilité)', 150),
         position: choix('Photo placée', [['droite', 'À droite'], ['gauche', 'À gauche']]),
         boutonTexte: texte('Texte du bouton', 40),
@@ -331,10 +338,25 @@ const CONFIG: Config<any> = {
       fields: {
         titre: texte('Titre (aussi affiché dans le menu)', 150),
         photos: { type: 'custom', label: 'Photos', render: ({ value, onChange }: any) => <ChampGalerie photos={value || []} onChange={onChange} /> },
+        ...CHAMPS_PHOTO,
         ...CHAMPS_SECTION,
       },
       defaultProps: BLOCS_DEFAUT.Galerie,
       render: (props: any) => <BlocEditeur type="Galerie" props={props} />,
+    },
+    Carrousel: {
+      label: 'Carrousel de photos',
+      fields: {
+        titre: texte('Titre (aussi affiché dans le menu)', 150),
+        photos: { type: 'custom', label: 'Photos', render: ({ value, onChange }: any) => <ChampGalerie photos={value || []} onChange={onChange} /> },
+        ratio: choix('Forme des photos', [['16-9', 'Large (16:9)'], ['4-3', 'Standard (4:3)'], ['1-1', 'Carrée']]),
+        lecture: choix('Défilement automatique', [['non', 'Non'], ['oui', 'Oui']]),
+        delai: choix('Temps par photo', [['4', '4 secondes'], ['6', '6 secondes'], ['8', '8 secondes'], ['10', '10 secondes']]),
+        ...CHAMPS_PHOTO,
+        ...CHAMPS_SECTION,
+      },
+      defaultProps: BLOCS_DEFAUT.Carrousel,
+      render: (props: any) => <BlocEditeur type="Carrousel" props={props} />,
     },
     Services: {
       label: 'Services et prix',

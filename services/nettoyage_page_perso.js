@@ -77,6 +77,10 @@ const entier = (v, min, max, defaut) => {
   return Math.max(min, Math.min(max, n));
 };
 
+// Photos : coins et ombre
+const photo = (p) => ({ coins: choix(p.coins, ['standard', 'aucun', 'arrondi', 'tres']), ombre: choix(p.ombre, ['non', 'oui']) });
+const listePhotos = (v) => (Array.isArray(v) ? v : []).slice(0, MAX_PHOTOS).map((x) => ({ url: image(objet(x).url), legende: texte(objet(x).legende, 150) }));
+
 // Réglages communs à toutes les sections (sauf le séparateur)
 const section = (p) => ({
   fond: couleur(p.fond, ''),
@@ -101,11 +105,20 @@ const BLOCS = {
     position: choix(p.position, ['droite', 'gauche']),
     boutonTexte: texte(p.boutonTexte, 40),
     boutonLien: lien(p.boutonLien),
+    ...photo(p),
   }),
   Galerie: (p) => ({
     titre: texte(p.titre, 150),
-    photos: (Array.isArray(p.photos) ? p.photos : []).slice(0, MAX_PHOTOS)
-      .map((x) => ({ url: image(objet(x).url), legende: texte(objet(x).legende, 150) })),
+    photos: listePhotos(p.photos),
+    ...photo(p),
+  }),
+  Carrousel: (p) => ({
+    titre: texte(p.titre, 150),
+    photos: listePhotos(p.photos),
+    ratio: choix(p.ratio, ['16-9', '4-3', '1-1']),
+    lecture: choix(p.lecture, ['non', 'oui']),
+    delai: choix(p.delai, ['6', '4', '8', '10']),
+    ...photo(p),
   }),
   Services: (p) => ({
     titre: texte(p.titre, 150),

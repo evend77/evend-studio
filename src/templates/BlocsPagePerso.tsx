@@ -2,14 +2,14 @@
 // e-Vend Studio — Les blocs de la « Page personnalisée ». Utilisés par le site public ET par l'aperçu de l'éditeur.
 // Aucun code de Puck ici : les visiteurs ne le chargent pas.
 
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import AddonContactVitrine from '../addons/contact/AddonContactVitrine';
 import AddonReservationEcole from '../addons/reservation-ecole/AddonReservationEcole';
 import AddonAbonnementEcole from '../addons/abonnement-ecole/AddonAbonnementEcole';
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
 import { lienWeb, voile } from './communVitrine';
 import { AUCUN_ADDON, couleurValide, hauteurForme, lecteurVideo, policeCSS, REGLAGES_DEFAUT, textePourFond } from './pagePersoCommun';
-import type { AddonsPage, PropsSeparateur, PropsContact, PropsSectionAddon, PropsSponsors, PropsFAQ, PropsGalerie, PropsHoraires, PropsServices, PropsTemoignages, PropsTexteImage, PropsTitre, PropsVideo, ReglagesPage, TypeBloc } from './pagePersoCommun';
+import type { AddonsPage, PropsCarrousel, PropsSeparateur, PropsContact, PropsSectionAddon, PropsSponsors, PropsFAQ, PropsGalerie, PropsHoraires, PropsServices, PropsTemoignages, PropsTexteImage, PropsTitre, PropsVideo, ReglagesPage, TypeBloc } from './pagePersoCommun';
 
 export interface InfosPage {
   reglages: ReglagesPage;
@@ -52,7 +52,7 @@ export function BlocTitre({ surtitre, titre, sousTitre, alignement }: PropsTitre
   );
 }
 
-export function BlocTexteImage({ titre, texte, photoUrl, photoAlt, position, boutonTexte, boutonLien }: PropsTexteImage) {
+export function BlocTexteImage({ titre, texte, photoUrl, photoAlt, position, boutonTexte, boutonLien, coins, ombre }: PropsTexteImage) {
   const { mobile, reglages: r } = useContext(ContextePage);
   const lien = lienWeb(boutonLien);
   const bouton = !!boutonTexte && !!lien;
@@ -61,7 +61,7 @@ export function BlocTexteImage({ titre, texte, photoUrl, photoAlt, position, bou
   return (
     <section style={{ padding: marge(mobile) }}>
       <div style={{ maxWidth: 1000, margin: '0 auto', display: 'grid', gridTemplateColumns: deux ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)', gap: mobile ? 20 : 48, alignItems: 'center' }}>
-        {photoUrl && <img src={photoUrl} alt={photoAlt} loading="lazy" style={{ display: 'block', width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: 10, order: deux && position !== 'gauche' ? 2 : 0 }} />}
+        {photoUrl && <img src={photoUrl} alt={photoAlt} loading="lazy" style={{ display: 'block', width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: rayon(coins, 10), boxShadow: ombrePhoto(ombre), order: deux && position !== 'gauche' ? 2 : 0 }} />}
         <div style={{ minWidth: 0, order: 1 }}>
           {titre && <TitreSection>{titre}</TitreSection>}
           {texte && <p style={{ fontSize: 16, color: voile(r.couleurTexte, 'cc'), lineHeight: 1.75, marginTop: titre ? 16 : 0, whiteSpace: 'pre-line', ...coupure }}>{texte}</p>}
@@ -72,7 +72,7 @@ export function BlocTexteImage({ titre, texte, photoUrl, photoAlt, position, bou
   );
 }
 
-export function BlocGalerie({ titre, photos }: PropsGalerie) {
+export function BlocGalerie({ titre, photos, coins, ombre }: PropsGalerie) {
   const { mobile, reglages: r } = useContext(ContextePage);
   const visibles = (photos || []).filter(p => p && p.url);
   if (!visibles.length) return <Repere texte="Galerie : ajoutez des photos" />;
@@ -83,7 +83,7 @@ export function BlocGalerie({ titre, photos }: PropsGalerie) {
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(${mobile ? 2 : 3}, minmax(0, 1fr))`, gap: mobile ? 8 : 14, alignItems: 'start' }}>
           {visibles.map((p, i) => (
             <figure key={i} style={{ minWidth: 0 }}>
-              <img src={p.url} alt={p.legende} loading="lazy" style={{ display: 'block', width: '100%', aspectRatio: '1 / 1', objectFit: 'cover', borderRadius: 8 }} />
+              <img src={p.url} alt={p.legende} loading="lazy" style={{ display: 'block', width: '100%', aspectRatio: '1 / 1', objectFit: 'cover', borderRadius: rayon(coins, 8), boxShadow: ombrePhoto(ombre) }} />
               {p.legende && <figcaption style={{ fontSize: 13, color: voile(r.couleurTexte, '99'), marginTop: 6, textAlign: 'center', ...coupure }}>{p.legende}</figcaption>}
             </figure>
           ))}
@@ -274,6 +274,83 @@ export function BlocSponsors({ titre }: PropsSponsors) {
   return <AddonPubSponsor theme={themeAddon(r, fond)} data={{ siteId: vendeurId, gestionnaireId: vendeurId, pubActive: true, categorieSite: CATEGORIE_PUB, titreLabel: titre }} />;
 }
 
+// Coins et ombre des photos. « standard » (ou absent) garde l'arrondi d'origine du bloc.
+function rayon(coins: string | undefined, standard: number): number {
+  return coins === 'aucun' ? 0 : coins === 'arrondi' ? 20 : coins === 'tres' ? 40 : standard;
+}
+function ombrePhoto(ombre: string | undefined): string | undefined {
+  return ombre === 'oui' ? '0 8px 24px rgba(0,0,0,0.18)' : undefined;
+}
+
+const RATIOS: Record<string, string> = { '16-9': '16 / 9', '4-3': '4 / 3', '1-1': '1 / 1' };
+
+export function BlocCarrousel({ titre, photos, ratio, lecture, delai, coins, ombre }: PropsCarrousel) {
+  const { reglages: r, mobile, edition } = useContext(ContextePage);
+  const visibles = (photos || []).filter(p => p && p.url);
+  const n = visibles.length;
+  const [i, setI] = useState(0);
+  const [pause, setPause] = useState(false);
+  const departX = useRef<number | null>(null);
+  const courant = n ? Math.min(i, n - 1) : 0;
+  const auto = lecture === 'oui' && !edition && n > 1 && !pause;
+
+  // Lecture automatique : éteinte dans l'éditeur, au survol, et si l'appareil demande moins de mouvement
+  useEffect(() => {
+    if (!auto) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const t = window.setInterval(() => setI(k => (k + 1) % n), (Number(delai) || 6) * 1000);
+    return () => window.clearInterval(t);
+  }, [auto, n, delai]);
+
+  if (!n) return <Repere texte="Carrousel : ajoutez des photos" />;
+  const va = (k: number) => setI((k + n) % n);
+  const fleche = (cote: 'g' | 'd'): React.CSSProperties => ({
+    position: 'absolute', top: '50%', [cote === 'g' ? 'left' : 'right']: 10, transform: 'translateY(-50%)', width: 40, height: 40, borderRadius: '50%',
+    border: 'none', background: 'rgba(0,0,0,0.5)', color: '#fff', fontSize: 22, lineHeight: '40px', cursor: 'pointer', padding: 0,
+  });
+  return (
+    <Section titre={titre} largeur={900}>
+      <div role="region" aria-roledescription="carrousel" aria-label={titre || 'Carrousel de photos'} style={{ position: 'relative' }}
+        onMouseEnter={() => setPause(true)} onMouseLeave={() => setPause(false)}
+        onTouchStart={e => { departX.current = e.touches[0].clientX; }}
+        onTouchEnd={e => {
+          if (departX.current === null) return;
+          const dx = e.changedTouches[0].clientX - departX.current;
+          departX.current = null;
+          if (Math.abs(dx) > 50) va(courant + (dx < 0 ? 1 : -1));
+        }}>
+        <div style={{ overflow: 'hidden', borderRadius: rayon(coins, 10), boxShadow: ombrePhoto(ombre), touchAction: 'pan-y' }}>
+          <div style={{ display: 'flex', transition: 'transform 0.45s ease', transform: `translateX(-${courant * 100}%)` }}>
+            {visibles.map((p, k) => (
+              <figure key={k} aria-hidden={k !== courant} style={{ flex: '0 0 100%', minWidth: 0 }}>
+                <img src={p.url} alt={p.legende} loading={k === 0 ? 'eager' : 'lazy'} draggable={false}
+                  style={{ display: 'block', width: '100%', aspectRatio: RATIOS[ratio] || RATIOS['16-9'], objectFit: 'cover' }} />
+              </figure>
+            ))}
+          </div>
+        </div>
+        {n > 1 && (
+          <>
+            <button type="button" aria-label="Photo précédente" style={fleche('g')} onClick={() => va(courant - 1)}>‹</button>
+            <button type="button" aria-label="Photo suivante" style={fleche('d')} onClick={() => va(courant + 1)}>›</button>
+          </>
+        )}
+      </div>
+      {visibles[courant].legende && <p style={{ fontSize: 13, color: voile(r.couleurTexte, '99'), textAlign: 'center', marginTop: 10, ...coupure }}>{visibles[courant].legende}</p>}
+      {n > 1 && (
+        <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: mobile ? 4 : 6, marginTop: 12 }}>
+          {visibles.map((_, k) => (
+            <button key={k} type="button" aria-label={`Photo ${k + 1} sur ${n}`} aria-current={k === courant} onClick={() => va(k)}
+              style={{ width: 24, height: 24, padding: 0, border: 'none', background: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <span style={{ width: 10, height: 10, borderRadius: '50%', background: k === courant ? r.couleurPrincipale : voile(r.couleurTexte, '33') }} />
+            </button>
+          ))}
+        </div>
+      )}
+    </Section>
+  );
+}
+
 function ContenuBloc({ type, props }: { type: TypeBloc; props: any }) {
   if (type === 'Titre') return <BlocTitre {...props} />;
   if (type === 'TexteImage') return <BlocTexteImage {...props} />;
@@ -283,6 +360,7 @@ function ContenuBloc({ type, props }: { type: TypeBloc; props: any }) {
   if (type === 'Temoignages') return <BlocTemoignages {...props} />;
   if (type === 'FAQ') return <BlocFAQ {...props} />;
   if (type === 'Video') return <BlocVideo {...props} />;
+  if (type === 'Carrousel') return <BlocCarrousel {...props} />;
   if (type === 'Contact') return <BlocContact {...props} />;
   if (type === 'Reservation') return <BlocReservation {...props} />;
   if (type === 'Abonnement') return <BlocAbonnement {...props} />;

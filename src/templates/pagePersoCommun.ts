@@ -17,9 +17,10 @@ export interface ReglagesPage {
 }
 
 export interface PropsTitre { surtitre: string; titre: string; sousTitre: string; alignement: string; }
-export interface PropsTexteImage { titre: string; texte: string; photoUrl: string; photoAlt: string; position: string; boutonTexte: string; boutonLien: string; }
+export interface PropsTexteImage { titre: string; texte: string; photoUrl: string; photoAlt: string; position: string; boutonTexte: string; boutonLien: string; coins?: string; ombre?: string; }
 export interface PhotoGalerie { url: string; legende: string; }
-export interface PropsGalerie { titre: string; photos: PhotoGalerie[]; }
+export interface PropsGalerie { titre: string; photos: PhotoGalerie[]; coins?: string; ombre?: string; }
+export interface PropsCarrousel { titre: string; photos: PhotoGalerie[]; ratio: string; lecture: string; delai: string; coins?: string; ombre?: string; }
 
 export interface Service { nom: string; description: string; prix: string; }
 export interface PropsServices { titre: string; introduction: string; services: Service[]; }
@@ -44,6 +45,9 @@ export interface PropsSeparateur { forme: string; hauteur: number; retourner: bo
 // Réglages communs à toutes les sections (sauf le séparateur)
 export interface PropsSection { fond: string; forme: string; formeHauteur: number; formeRetourner: boolean; espacement: string; }
 export const SECTION_DEFAUT: PropsSection = { fond: '', forme: 'aucune', formeHauteur: 60, formeRetourner: false, espacement: 'moyen' };
+
+// Photos : coins et ombre (« standard » = l'arrondi d'origine du bloc)
+export const PHOTO_DEFAUT = { coins: 'standard', ombre: 'non' };
 
 // Formes du bord (le dessin est dans BlocsPagePerso.tsx). ⚠️ Même liste dans services/nettoyage_page_perso.js
 export const FORMES: [string, string][] = [
@@ -81,7 +85,7 @@ export function couleurSuivante(suivant: BlocPage | undefined, r: ReglagesPage):
   return couleurValide(p.fond) ? p.fond : r.couleurFond;
 }
 
-export type TypeBloc = 'Titre' | 'TexteImage' | 'Galerie' | 'Services' | 'Horaires' | 'Temoignages' | 'FAQ' | 'Video' | 'Contact' | 'Reservation' | 'Abonnement' | 'Sponsors' | 'Separateur';
+export type TypeBloc = 'Titre' | 'TexteImage' | 'Galerie' | 'Services' | 'Horaires' | 'Temoignages' | 'FAQ' | 'Video' | 'Contact' | 'Reservation' | 'Abonnement' | 'Sponsors' | 'Separateur' | 'Carrousel';
 export interface BlocPage { type: TypeBloc; props: any; }
 export interface PagePerso { root: { props: ReglagesPage }; content: BlocPage[]; }
 
@@ -99,8 +103,9 @@ export const REGLAGES_DEFAUT: ReglagesPage = {
 // Champs d'un bloc fraîchement ajouté
 export const BLOCS_DEFAUT: Record<TypeBloc, any> = {
   Titre: { ...SECTION_DEFAUT, surtitre: '', titre: 'Votre titre', sousTitre: '', alignement: 'centre' },
-  TexteImage: { ...SECTION_DEFAUT, titre: 'Votre titre', texte: 'Présentez ici votre entreprise, un produit ou un service.', photoUrl: '', photoAlt: '', position: 'droite', boutonTexte: '', boutonLien: '' },
-  Galerie: { ...SECTION_DEFAUT, titre: 'Galerie', photos: [] },
+  TexteImage: { ...SECTION_DEFAUT, ...PHOTO_DEFAUT, titre: 'Votre titre', texte: 'Présentez ici votre entreprise, un produit ou un service.', photoUrl: '', photoAlt: '', position: 'droite', boutonTexte: '', boutonLien: '' },
+  Galerie: { ...SECTION_DEFAUT, ...PHOTO_DEFAUT, titre: 'Galerie', photos: [] },
+  Carrousel: { ...SECTION_DEFAUT, ...PHOTO_DEFAUT, titre: 'Carrousel', photos: [], ratio: '16-9', lecture: 'non', delai: '6' },
   Services: { ...SECTION_DEFAUT, titre: 'Services et prix', introduction: '', services: [] },
   Horaires: { ...SECTION_DEFAUT, titre: 'Heures d’ouverture', jours: ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'].map(jour => ({ jour, heures: '' })), note: '' },
   // Aucun témoignage d'exemple : seuls de vrais commentaires de clients doivent paraître
@@ -138,7 +143,7 @@ export function blocsDuMenu(content: BlocPage[], addons: AddonsPage = AUCUN_ADDO
   const rempli = (liste: any, ...champs: string[]) => Array.isArray(liste) && liste.some((x: any) => x && champs.some(c => x[c]));
   return content.filter(({ type, props: p }) => {
     if (type === 'Titre' || !p.titre) return false;
-    if (type === 'Galerie') return rempli(p.photos, 'url');
+    if (type === 'Galerie' || type === 'Carrousel') return rempli(p.photos, 'url');
     if (type === 'Services') return rempli(p.services, 'nom', 'description', 'prix');
     if (type === 'Horaires') return !!p.note || rempli(p.jours, 'heures');
     if (type === 'Temoignages') return rempli(p.temoignages, 'texte');
