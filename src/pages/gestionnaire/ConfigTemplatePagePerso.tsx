@@ -14,7 +14,7 @@ import { FormulairePersoContext, completerFormulaire, lireFormulaire } from '../
 import { lienWeb, useLargeur, voile } from '../../templates/communVitrine';
 import { adressePolice, ANNONCE_VIDE, AUCUN_ADDON, BLOCS_DEFAUT, blocsDuMenu, COLONNE_VIDE, completerPage, couleurSuivante, FORMES, lecteurVideo, MAX_ANNONCES, policeCSS, REGLAGES_DEFAUT } from '../../templates/pagePersoCommun';
 import type { AddonsPage, AnnonceBandeau, BlocPage, Colonne, PagePerso, PhotoGalerie, ReglagesPage, TypeBloc } from '../../templates/pagePersoCommun';
-import { BlocBandeau, BlocSeparateur, ContextePage, CSS_SECTIONS, FormeSVG, RenduBloc } from '../../templates/BlocsPagePerso';
+import { BlocBandeau, BlocSeparateur, ContextePage, CSS_SECTIONS, cssMenu, FormeSVG, RenduBloc } from '../../templates/BlocsPagePerso';
 
 const API = '/api';
 const MAX_BLOCS = 30;   // mêmes limites que le serveur
@@ -82,7 +82,7 @@ function ChampCouleur({ label, valeur, defaut, onChange }: { label: string; vale
 const couleur = (label: string, cle: keyof ReglagesPage): any => ({
   type: 'custom',
   label,
-  render: ({ value, onChange }: any) => <ChampCouleur label={label} valeur={value || ''} defaut={REGLAGES_DEFAUT[cle]} onChange={onChange} />,
+  render: ({ value, onChange }: any) => <ChampCouleur label={label} valeur={value || ''} defaut={REGLAGES_DEFAUT[cle] as string} onChange={onChange} />,
 });
 
 function ChampGalerie({ photos, onChange }: { photos: PhotoGalerie[]; onChange: (liste: PhotoGalerie[]) => void }) {
@@ -288,7 +288,19 @@ function ChampColonnes({ valeur, onChange }: { valeur: Colonne[]; onChange: (v: 
 }
 
 // Coins et ombre des photos
+// Effets au survol (ordinateur) : photos, colonnes, boutons
+const CHAMPS_SURVOL: Record<string, any> = {
+  survol: choix('Animation au survol des photos', [['aucune', 'Aucune'], ['soulevement', 'Soulèvement'], ['agrandissement', 'Agrandissement'], ['inclinaison', 'Inclinaison'], ['ombre', 'Ombre'], ['zoom', 'Zoom dans la photo'], ['eclaircir', 'Photo plus claire'], ['assombrir', 'Photo plus foncée'], ['lueur', 'Lueur colorée'], ['voile', 'Voile de couleur'], ['3d', 'Effet 3D (suit la souris)']]),
+  survolForce: choix('Force des effets au survol', [['moyenne', 'Moyenne'], ['legere', 'Légère'], ['forte', 'Forte']]),
+  survolCouleur: fond('Couleur de la lueur ou du voile', 'Couleur principale de la page'),
+};
+const CHAMPS_BOUTON: Record<string, any> = {
+  survolBouton: choix('Animation au survol du bouton', [['aucune', 'Aucune'], ['soulevement', 'Soulèvement'], ['agrandissement', 'Agrandissement'], ['ombre', 'Ombre'], ['lueur', 'Lueur colorée'], ['brille', 'Reflet qui brille'], ['fleche', 'Flèche qui apparaît']]),
+};
+
+// Coins et ombre des photos
 const CHAMPS_PHOTO: Record<string, any> = {
+  ...CHAMPS_SURVOL,
   coins: choix('Coins des photos', [['standard', 'Standard'], ['aucun', 'Droits (sans arrondi)'], ['arrondi', 'Arrondis'], ['tres', 'Très arrondis']]),
   ombre: choix('Ombre sous les photos', [['non', 'Sans ombre'], ['oui', 'Avec ombre']]),
   grosseur: choix('Grosseur des photos', [['grand', 'Grand'], ['moyen', 'Moyen'], ['petit', 'Petit']]),
@@ -298,6 +310,8 @@ const CHAMPS_PHOTO: Record<string, any> = {
 const CHAMPS_SECTION: Record<string, any> = {
   fond: fond('Fond de la section', 'Comme la page'),
   espacement: choix('Espacement en haut et en bas', [['moyen', 'Moyen'], ['petit', 'Petit'], ['grand', 'Grand']]),
+  apparition: choix('Animation à l’apparition (sur le site)', [['aucune', 'Aucune'], ['fondu', 'Apparition en fondu'], ['bas', 'Monte du bas'], ['gauche', 'Arrive de la gauche'], ['droite', 'Arrive de la droite'], ['zoom', 'Zoom doux'], ['cascade', 'En cascade (élément par élément)']]),
+  apparitionVitesse: choix('Vitesse de l’animation', [['moyenne', 'Moyenne'], ['lente', 'Lente'], ['rapide', 'Rapide']]),
   forme: { type: 'custom', label: 'Forme du bas de la section', render: ({ value, onChange }: any) => <ChampForme valeur={value || 'aucune'} avecAucune onChange={onChange} /> },
   formeHauteur: curseur('Hauteur de la forme', 20, 200, 60),
   formeRetourner: coche('Retourner la forme'),
@@ -340,6 +354,7 @@ function ApercuPage({ reglages: r, children }: { reglages: ReglagesPage; childre
         :where(.pp) *, :where(.pp) *::before, :where(.pp) *::after { margin: 0; padding: 0; box-sizing: border-box; }
         .pp .pp-btn { display: inline-block; background: ${r.couleurPrincipale}; color: ${r.couleurTexteBouton}; padding: 12px 28px; border-radius: 6px; font-size: 15px; font-weight: 600; text-decoration: none; }
         body { margin: 0; background: ${r.couleurFond}; }
+        ${cssMenu(r)}
         ${CSS_SECTIONS}
         ${COULEURS_EDITEUR}
       `}</style>
@@ -349,7 +364,7 @@ function ApercuPage({ reglages: r, children }: { reglages: ReglagesPage; childre
         </span>
         {liens.length > 0 && (mobile
           ? <span style={{ fontSize: 24 }}>☰</span>
-          : <span style={{ display: 'flex', gap: 24, fontSize: 14, fontWeight: 500, minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap' }}>{liens.map(b => <span key={b.props.id}>{b.props.titre}</span>)}</span>
+          : <span style={{ display: 'flex', gap: 24, fontSize: 14, fontWeight: 500, minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap' }}>{liens.map(b => <span key={b.props.id} className="pp-lien">{b.props.titre}</span>)}</span>
         )}
       </div>
       <FormulairePersoContext.Provider value={formulaire}>
@@ -384,6 +399,14 @@ const CONFIG: Config<any> = {
       couleurFond: couleur('Couleur du fond', 'couleurFond'),
       couleurTexte: couleur('Couleur du texte', 'couleurTexte'),
       couleurTexteBouton: couleur('Texte des boutons', 'couleurTexteBouton'),
+      menuCouleur: coche('Menu : le lien change de couleur au survol'),
+      menuGrossir: coche('Menu : le lien grossit au survol'),
+      menuPastille: coche('Menu : une pastille de fond apparaît au survol'),
+      menuSouligne: coche('Menu : un soulignement s’anime au survol'),
+      menuSoulevement: coche('Menu : le lien se soulève au survol'),
+      menuCouleurSurvol: fond('Menu : couleur du lien au survol', 'Couleur principale de la page'),
+      menuCouleurPastille: fond('Menu : couleur de la pastille', 'Couleur principale de la page'),
+      menuVitesse: choix('Menu : vitesse de l’effet', [['moyenne', 'Moyenne'], ['lente', 'Lente'], ['rapide', 'Rapide']]),
     },
     defaultProps: REGLAGES_DEFAUT,
     render: ({ children, ...props }: any) => <ApercuPage reglages={{ ...REGLAGES_DEFAUT, ...props }}>{children}</ApercuPage>,
@@ -412,6 +435,7 @@ const CONFIG: Config<any> = {
         position: choix('Photo placée', [['droite', 'À droite'], ['gauche', 'À gauche']]),
         boutonTexte: texte('Texte du bouton', 40),
         boutonLien: { type: 'custom', label: 'Lien du bouton', render: ({ value, onChange }: any) => <ChampLien valeur={value || ''} onChange={onChange} /> },
+        ...CHAMPS_BOUTON,
         ...CHAMPS_SECTION,
       },
       defaultProps: BLOCS_DEFAUT.TexteImage,
@@ -442,6 +466,8 @@ const CONFIG: Config<any> = {
         ecart: choix('Espace entre les colonnes', [['moyen', 'Moyen'], ['petit', 'Petit'], ['grand', 'Grand']]),
         formeBouton: choix('Style des boutons', [['plein', 'Plein'], ['contour', 'Contour seulement']]),
         coinsBouton: choix('Coins des boutons', [['standard', 'Standard'], ['droit', 'Droits'], ['pilule', 'Très arrondis']]),
+        ...CHAMPS_SURVOL,
+        ...CHAMPS_BOUTON,
         ...CHAMPS_SECTION,
       },
       defaultProps: BLOCS_DEFAUT.Colonnes,
@@ -630,6 +656,23 @@ const CONFIG: Config<any> = {
     },
   },
 };
+
+// Cache les réglages d'effets qui ne servent pas selon les choix faits
+Object.keys(CONFIG.components).forEach(nom => {
+  const c: any = (CONFIG.components as any)[nom];
+  if (!c.fields || !c.fields.apparition) return;
+  const ancien = c.resolveFields;
+  c.resolveFields = (data: any, o: any) => {
+    const f = ancien ? ancien(data, o) : { ...o.fields };
+    const p = data.props || {};
+    if (!p.apparition || p.apparition === 'aucune') delete f.apparitionVitesse;
+    const photos = !!f.survol && !!p.survol && p.survol !== 'aucune';
+    const bouton = !!f.survolBouton && !!p.survolBouton && p.survolBouton !== 'aucune';
+    if (!photos && !bouton) delete f.survolForce;
+    if (!(p.survol === 'lueur' || p.survol === 'voile' || p.survolBouton === 'lueur')) delete f.survolCouleur;
+    return f;
+  };
+});
 
 // ─── FRANÇAIS ET COULEURS e-Vend ──────────────────────────────────────────────
 

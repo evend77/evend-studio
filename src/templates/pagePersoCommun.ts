@@ -14,13 +14,16 @@ export interface ReglagesPage {
   couleurFond: string;
   couleurTexte: string;
   couleurTexteBouton: string;
+  // Effets au survol des liens du menu (ordinateur)
+  menuGrossir: boolean; menuCouleur: boolean; menuPastille: boolean; menuSouligne: boolean; menuSoulevement: boolean;
+  menuCouleurSurvol: string; menuCouleurPastille: string; menuVitesse: string;
 }
 
 export interface PropsTitre { surtitre: string; titre: string; sousTitre: string; alignement: string; }
 export interface PropsTexteImage { titre: string; texte: string; photoUrl: string; photoAlt: string; position: string; boutonTexte: string; boutonLien: string; coins?: string; ombre?: string; grosseur?: string; }
 export interface PhotoGalerie { url: string; legende: string; }
 export interface PropsGalerie { titre: string; photos: PhotoGalerie[]; coins?: string; ombre?: string; grosseur?: string; }
-export interface PropsCarrousel { titre: string; photos: PhotoGalerie[]; ratio: string; lecture: string; delai: string; visibles?: string; vitesse?: string; direction?: string; espace?: string; coins?: string; ombre?: string; grosseur?: string; }
+export interface PropsCarrousel { titre: string; photos: PhotoGalerie[]; ratio: string; lecture: string; delai: string; visibles?: string; vitesse?: string; direction?: string; espace?: string; coins?: string; ombre?: string; grosseur?: string; survol?: string; }
 
 export interface Service { nom: string; description: string; prix: string; }
 export interface PropsServices { titre: string; introduction: string; services: Service[]; }
@@ -43,11 +46,11 @@ export const AUCUN_ADDON: AddonsPage = { reservation: false, abonnement: false, 
 export interface PropsSeparateur { forme: string; hauteur: number; retourner: boolean; couleurHaut: string; couleurBas: string; }
 
 // Réglages communs à toutes les sections (sauf le séparateur)
-export interface PropsSection { fond: string; forme: string; formeHauteur: number; formeRetourner: boolean; espacement: string; }
-export const SECTION_DEFAUT: PropsSection = { fond: '', forme: 'aucune', formeHauteur: 60, formeRetourner: false, espacement: 'moyen' };
+export interface PropsSection { fond: string; forme: string; formeHauteur: number; formeRetourner: boolean; espacement: string; apparition: string; apparitionVitesse: string; }
+export const SECTION_DEFAUT: PropsSection = { fond: '', forme: 'aucune', formeHauteur: 60, formeRetourner: false, espacement: 'moyen', apparition: 'aucune', apparitionVitesse: 'moyenne' };
 
 // Photos : coins et ombre (« standard » = l'arrondi d'origine du bloc)
-export const PHOTO_DEFAUT = { coins: 'standard', ombre: 'non', grosseur: 'grand' };
+export const PHOTO_DEFAUT = { coins: 'standard', ombre: 'non', grosseur: 'grand', survol: 'aucune', survolForce: 'moyenne', survolCouleur: '' };
 
 // Formes du bord (le dessin est dans BlocsPagePerso.tsx). ⚠️ Même liste dans services/nettoyage_page_perso.js
 export const FORMES: [string, string][] = [
@@ -148,15 +151,17 @@ export const REGLAGES_DEFAUT: ReglagesPage = {
   couleurFond: '#ffffff',
   couleurTexte: '#222222',
   couleurTexteBouton: '#ffffff',
+  menuGrossir: false, menuCouleur: true, menuPastille: false, menuSouligne: false, menuSoulevement: false,
+  menuCouleurSurvol: '', menuCouleurPastille: '', menuVitesse: 'moyenne',
 };
 
 // Champs d'un bloc fraîchement ajouté
 export const BLOCS_DEFAUT: Record<TypeBloc, any> = {
   Titre: { ...SECTION_DEFAUT, surtitre: '', titre: 'Votre titre', sousTitre: '', alignement: 'centre' },
-  TexteImage: { ...SECTION_DEFAUT, ...PHOTO_DEFAUT, titre: 'Votre titre', texte: 'Présentez ici votre entreprise, un produit ou un service.', photoUrl: '', photoAlt: '', position: 'droite', boutonTexte: '', boutonLien: '' },
+  TexteImage: { ...SECTION_DEFAUT, ...PHOTO_DEFAUT, titre: 'Votre titre', texte: 'Présentez ici votre entreprise, un produit ou un service.', photoUrl: '', photoAlt: '', position: 'droite', boutonTexte: '', boutonLien: '', survolBouton: 'aucune' },
   Galerie: { ...SECTION_DEFAUT, ...PHOTO_DEFAUT, titre: 'Galerie', photos: [] },
   Colonnes: {
-    ...SECTION_DEFAUT, titre: '', nombre: '3', ratio: '4-3', alignement: 'centre', coins: 'standard', bordure: 'non', ombre: 'non', ecart: 'moyen', formeBouton: 'plein', coinsBouton: 'standard',
+    ...SECTION_DEFAUT, titre: '', nombre: '3', ratio: '4-3', alignement: 'centre', coins: 'standard', bordure: 'non', ombre: 'non', ecart: 'moyen', formeBouton: 'plein', coinsBouton: 'standard', survol: 'aucune', survolForce: 'moyenne', survolCouleur: '', survolBouton: 'aucune',
     colonnes: [1, 2, 3].map(() => ({ ...COLONNE_VIDE, titre: 'Titre de la colonne', texte: 'Le texte de votre colonne.' })),
   },
   Carrousel: { ...SECTION_DEFAUT, ...PHOTO_DEFAUT, titre: 'Carrousel', photos: [], ratio: '16-9', lecture: 'non', delai: '6', visibles: '1', vitesse: 'moyenne', direction: 'droite', espace: 'moyen' },

@@ -8,7 +8,7 @@ import PolitiquesVitrine from '../components/PolitiquesVitrine';
 import { texteSur, useCacherBadge, useLargeur, voile } from './communVitrine';
 import { adressePolice, AUCUN_ADDON, bandeauVisible, blocsDuMenu, completerPage, couleurSuivante, policeCSS } from './pagePersoCommun';
 import type { AddonsPage } from './pagePersoCommun';
-import { ContextePage, CSS_SECTIONS, RenduBloc } from './BlocsPagePerso';
+import { ContextePage, CSS_SECTIONS, cssMenu, RenduBloc } from './BlocsPagePerso';
 
 interface Props {
   config?: any;          // sites.config au complet
@@ -52,7 +52,7 @@ export default function TemplatePagePerso({ config: configSite, siteId, vendeurI
         :where(.pp) *, :where(.pp) *::before, :where(.pp) *::after { margin: 0; padding: 0; box-sizing: border-box; }
         .pp [data-ancre] { scroll-margin-top: 64px; }
         .pp .pp-lien { background: none; border: none; cursor: pointer; font-family: inherit; }
-        .pp .pp-lien:hover { color: ${cp} !important; }
+        ${cssMenu(r)}
         .pp .pp-btn { display: inline-block; background: ${cp}; color: ${r.couleurTexteBouton}; padding: 12px 28px; border-radius: 6px; font-size: 15px; font-weight: 600; text-decoration: none; }
         .pp .pp-btn:hover { opacity: 0.88; }
         ${CSS_SECTIONS}

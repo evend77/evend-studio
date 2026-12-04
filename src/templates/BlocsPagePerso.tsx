@@ -61,11 +61,15 @@ export function BlocTexteImage({ titre, texte, photoUrl, photoAlt, position, bou
   return (
     <section style={{ padding: marge(mobile) }}>
       <div style={{ maxWidth: 1000, margin: '0 auto', display: 'grid', gridTemplateColumns: deux ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)', gap: mobile ? 20 : 48, alignItems: 'center' }}>
-        {photoUrl && <img src={photoUrl} alt={photoAlt} loading="lazy" style={{ display: 'block', width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: rayon(coins, 10), boxShadow: ombrePhoto(ombre), maxWidth: largeurPhoto(grosseur, mobile), justifySelf: 'center', margin: mobile ? '0 auto' : undefined, order: deux && position !== 'gauche' ? 2 : 0 }} />}
+        {photoUrl && (
+          <CadrePhoto coins={coins} standard={10} ombre={ombre} style={{ width: '100%', maxWidth: largeurPhoto(grosseur, mobile), justifySelf: 'center', margin: mobile ? '0 auto' : undefined, order: deux && position !== 'gauche' ? 2 : 0 }}>
+            <img src={photoUrl} alt={photoAlt} loading="lazy" style={{ display: 'block', width: '100%', aspectRatio: '4 / 3', objectFit: 'cover' }} />
+          </CadrePhoto>
+        )}
         <div style={{ minWidth: 0, order: 1 }}>
           {titre && <TitreSection>{titre}</TitreSection>}
           {texte && <p style={{ fontSize: 16, color: voile(r.couleurTexte, 'cc'), lineHeight: 1.75, marginTop: titre ? 16 : 0, whiteSpace: 'pre-line', ...coupure }}>{texte}</p>}
-          {bouton && <a className="pp-btn" href={lien} target="_blank" rel="noopener noreferrer" style={{ marginTop: 24 }}>{boutonTexte}</a>}
+          {bouton && <a className="pp-btn pp-bouton" href={lien} target="_blank" rel="noopener noreferrer" style={{ marginTop: 24 }}>{boutonTexte}</a>}
         </div>
       </div>
     </section>
@@ -82,8 +86,10 @@ export function BlocGalerie({ titre, photos, coins, ombre, grosseur }: PropsGale
         {titre && <div style={{ textAlign: 'center', marginBottom: 24 }}><TitreSection>{titre}</TitreSection></div>}
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(${mobile ? (grosseur === 'petit' ? 3 : 2) : (grosseur === 'petit' ? 5 : grosseur === 'moyen' ? 4 : 3)}, minmax(0, 1fr))`, gap: mobile ? 8 : 14, alignItems: 'start' }}>
           {visibles.map((p, i) => (
-            <figure key={i} style={{ minWidth: 0 }}>
-              <img src={p.url} alt={p.legende} loading="lazy" style={{ display: 'block', width: '100%', aspectRatio: '1 / 1', objectFit: 'cover', borderRadius: rayon(coins, 8), boxShadow: ombrePhoto(ombre) }} />
+            <figure key={i} className="pp-item" style={{ minWidth: 0, ['--pp-i' as any]: i }}>
+              <CadrePhoto coins={coins} standard={8} ombre={ombre}>
+                <img src={p.url} alt={p.legende} loading="lazy" style={{ display: 'block', width: '100%', aspectRatio: '1 / 1', objectFit: 'cover' }} />
+              </CadrePhoto>
               {p.legende && <figcaption style={{ fontSize: 13, color: voile(r.couleurTexte, '99'), marginTop: 6, textAlign: 'center', ...coupure }}>{p.legende}</figcaption>}
             </figure>
           ))}
@@ -114,7 +120,7 @@ export function BlocServices({ titre, introduction, services }: PropsServices) {
     <Section titre={titre} largeur={800}>
       {introduction && <p style={{ textAlign: 'center', color: voile(r.couleurTexte, 'bb'), lineHeight: 1.7, marginBottom: 24, whiteSpace: 'pre-line', ...coupure }}>{introduction}</p>}
       {liste.map((s, i) => (
-        <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, padding: '16px 0', borderBottom: `1px solid ${voile(r.couleurTexte, '1f')}` }}>
+        <div key={i} className="pp-item" style={{ ['--pp-i' as any]: i, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, padding: '16px 0', borderBottom: `1px solid ${voile(r.couleurTexte, '1f')}` }}>
           <div style={{ minWidth: 0 }}>
             <p style={{ fontSize: 17, fontWeight: 600, ...coupure }}>{s.nom}</p>
             {s.description && <p style={{ fontSize: 14, color: voile(r.couleurTexte, '99'), lineHeight: 1.6, marginTop: 4, whiteSpace: 'pre-line', ...coupure }}>{s.description}</p>}
@@ -151,7 +157,7 @@ export function BlocTemoignages({ titre, temoignages }: PropsTemoignages) {
     <Section titre={titre} largeur={1000}>
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 16 }}>
         {liste.map((t, i) => (
-          <figure key={i} style={{ flex: mobile ? '1 1 100%' : '0 1 310px', minWidth: 0, padding: 24, borderRadius: 10, border: `1px solid ${voile(r.couleurPrincipale, '55')}` }}>
+          <figure key={i} className="pp-item" style={{ ['--pp-i' as any]: i, flex: mobile ? '1 1 100%' : '0 1 310px', minWidth: 0, padding: 24, borderRadius: 10, border: `1px solid ${voile(r.couleurPrincipale, '55')}` }}>
             <blockquote style={{ fontSize: 15, lineHeight: 1.7, color: voile(r.couleurTexte, 'dd'), whiteSpace: 'pre-line', ...coupure }}>{t.texte}</blockquote>
             {(t.nom || t.precision) && (
               <figcaption style={{ marginTop: 14, fontSize: 14, ...coupure }}>
@@ -284,6 +290,10 @@ function largeurPhoto(grosseur: string | undefined, mobile: boolean): string {
   if (grosseur === 'moyen') return mobile ? '82%' : '70%';
   return '100%';
 }
+// Cadre d'une photo : il porte l'arrondi, l'ombre et les effets au survol (le zoom reste à l'intérieur)
+function CadrePhoto({ coins, standard, ombre, style, children }: { coins?: string; standard: number; ombre?: string; style?: React.CSSProperties; children: React.ReactNode }) {
+  return <div className="pp-cadre" style={{ overflow: 'hidden', borderRadius: rayon(coins, standard), boxShadow: ombrePhoto(ombre), ...style }}>{children}</div>;
+}
 function ombrePhoto(ombre: string | undefined): string | undefined {
   return ombre === 'oui' ? '0 8px 24px rgba(0,0,0,0.18)' : undefined;
 }
@@ -326,7 +336,7 @@ function CarrouselUnique({ titre, photos, ratio, lecture, delai, coins, ombre, g
           departX.current = null;
           if (Math.abs(dx) > 50) va(courant + (dx < 0 ? 1 : -1));
         }}>
-        <div style={{ overflow: 'hidden', borderRadius: rayon(coins, 10), boxShadow: ombrePhoto(ombre), touchAction: 'pan-y' }}>
+        <div className="pp-cadre" style={{ overflow: 'hidden', borderRadius: rayon(coins, 10), boxShadow: ombrePhoto(ombre), touchAction: 'pan-y' }}>
           <div style={{ display: 'flex', transition: 'transform 0.45s ease', transform: `translateX(-${courant * 100}%)` }}>
             {visibles.map((p, k) => (
               <figure key={k} aria-hidden={k !== courant} style={{ flex: '0 0 100%', minWidth: 0 }}>
@@ -359,7 +369,7 @@ function CarrouselUnique({ titre, photos, ratio, lecture, delai, coins, ombre, g
 }
 
 // Plusieurs photos à la fois : elles défilent en continu, sans coupure
-function CarrouselDefilant({ titre, photos, ratio, vitesse, direction, espace, coins, ombre, grosseur, shown }: PropsCarrousel & { shown: number }) {
+function CarrouselDefilant({ titre, photos, ratio, vitesse, direction, espace, coins, ombre, grosseur, survol, shown }: PropsCarrousel & { shown: number }) {
   const { reglages: r, edition, mobile } = useContext(ContextePage);
   const visibles = (photos || []).filter(p => p && p.url);
   const n = visibles.length;
@@ -375,12 +385,13 @@ function CarrouselDefilant({ titre, photos, ratio, vitesse, direction, espace, c
   };
   return (
     <Section titre={titre} largeur={1100}>
-      <div role="region" aria-roledescription="carrousel" aria-label={titre || 'Carrousel de photos'} style={{ overflow: 'hidden', padding: ombre === 'oui' ? '10px 0 26px' : 0, maxWidth: largeurPhoto(grosseur, mobile), margin: '0 auto' }}>
+      <div role="region" aria-roledescription="carrousel" aria-label={titre || 'Carrousel de photos'} style={{ overflow: 'hidden', padding: ombre === 'oui' || (survol && survol !== 'aucune') ? '14px 0 26px' : 0, maxWidth: largeurPhoto(grosseur, mobile), margin: '0 auto' }}>
         <div className={defile ? 'pp-defile' : undefined} style={piste}>
           {liste.map((p, k) => (
             <figure key={k} aria-hidden={k >= n && defile} style={{ flex: `0 0 calc${base}`, minWidth: 0, marginRight: defile ? ecart : 0 }}>
-              <img src={p.url} alt={p.legende} draggable={false}
-                style={{ display: 'block', width: '100%', aspectRatio: RATIOS[ratio] || RATIOS['16-9'], objectFit: 'cover', borderRadius: rayon(coins, 10), boxShadow: ombrePhoto(ombre) }} />
+              <CadrePhoto coins={coins} standard={10} ombre={ombre}>
+                <img src={p.url} alt={p.legende} draggable={false} style={{ display: 'block', width: '100%', aspectRatio: RATIOS[ratio] || RATIOS['16-9'], objectFit: 'cover' }} />
+              </CadrePhoto>
               {p.legende && <figcaption style={{ fontSize: 13, color: voile(r.couleurTexte, '99'), marginTop: 6, textAlign: 'center', ...coupure }}>{p.legende}</figcaption>}
             </figure>
           ))}
@@ -424,8 +435,8 @@ export function BlocColonnes(p: PropsColonnes) {
           const plein = p.formeBouton !== 'contour';
           const contenu = !!(c.titre || c.texte || bouton);
           return (
-            <div key={i} style={{
-              display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden', borderRadius: rayonCarte, color: texte,
+            <div key={i} className="pp-cadre pp-item" style={{
+              ['--pp-i' as any]: i, display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden', borderRadius: rayonCarte, color: texte,
               background: fondCarte || voile(r.couleurTexte, '0d'), textAlign: centre ? 'center' : 'left',
               border: p.bordure === 'oui' ? `1px solid ${voile(texte, '44')}` : undefined, boxShadow: ombrePhoto(p.ombre),
             }}>
@@ -436,7 +447,7 @@ export function BlocColonnes(p: PropsColonnes) {
                   {c.texte && <p style={{ fontSize: 15, lineHeight: 1.7, color: voile(texte, 'dd'), marginTop: c.titre ? 12 : 0, whiteSpace: 'pre-line', ...coupure }}>{c.texte}</p>}
                   {bouton && (
                     <div style={{ marginTop: 'auto', paddingTop: 20 }}>
-                      <a href={lien} target="_blank" rel="noopener noreferrer"
+                      <a href={lien} target="_blank" rel="noopener noreferrer" className="pp-bouton"
                         style={{ display: 'inline-block', padding: '12px 24px', borderRadius: rayonBouton, fontSize: 15, fontWeight: 600, textDecoration: 'none', ...coupure,
                           background: plein ? fondBouton : 'transparent', color: plein ? textePourFond(fondBouton, r.couleurTexteBouton) : fondBouton, border: `2px solid ${fondBouton}` }}>
                         {c.boutonTexte}
@@ -516,6 +527,54 @@ export const CSS_SECTIONS = `
   @keyframes pp-defile-g { from { transform: translateX(0); } to { transform: translateX(var(--pp-decal)); } }
   @keyframes pp-defile-d { from { transform: translateX(var(--pp-decal)); } to { transform: translateX(0); } }
   .pp .pp-defile:hover { animation-play-state: paused !important; }
+  /* Effets au survol (ordinateur seulement) */
+  .pp .pp-cadre { transition: transform 0.35s ease, box-shadow 0.35s ease; }
+  .pp .pp-cadre img { transition: transform 0.6s ease, filter 0.35s ease; }
+  .pp .pp-bouton { transition: transform 0.3s ease, box-shadow 0.3s ease; }
+  .pp .pp-sf-legere { --pp-f: 0.5; }
+  .pp .pp-sf-moyenne { --pp-f: 1; }
+  .pp .pp-sf-forte { --pp-f: 1.7; }
+  .pp .pp-sv-voile .pp-cadre { position: relative; }
+  .pp .pp-sv-voile .pp-cadre::after { content: ''; position: absolute; inset: 0; background: var(--pp-sv-couleur, #c9a96e); opacity: 0; transition: opacity 0.35s ease; pointer-events: none; }
+  .pp .pp-sb-brille .pp-bouton, .pp .pp-sb-fleche .pp-bouton { position: relative; overflow: hidden; }
+  .pp .pp-sb-brille .pp-bouton::after { content: ''; position: absolute; top: 0; left: -75%; width: 50%; height: 100%; background: linear-gradient(100deg, transparent, rgba(255,255,255,0.55), transparent); transform: skewX(-20deg); }
+  .pp .pp-sb-fleche .pp-bouton::after { content: '\\2192'; display: inline-block; max-width: 0; margin-left: 0; opacity: 0; overflow: hidden; vertical-align: bottom; transition: max-width 0.3s ease, margin-left 0.3s ease, opacity 0.3s ease; }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .pp .pp-sv-soulevement .pp-cadre:hover { transform: translateY(calc(-7px * var(--pp-f, 1))); box-shadow: 0 calc(12px * var(--pp-f, 1)) calc(26px * var(--pp-f, 1)) rgba(0,0,0,0.22) !important; }
+    .pp .pp-sv-agrandissement .pp-cadre:hover { transform: scale(calc(1 + 0.05 * var(--pp-f, 1))); }
+    .pp .pp-sv-inclinaison .pp-cadre:hover { transform: rotate(calc(-2deg * var(--pp-f, 1))) scale(1.03); }
+    .pp .pp-sv-ombre .pp-cadre:hover { box-shadow: 0 calc(14px * var(--pp-f, 1)) calc(34px * var(--pp-f, 1)) rgba(0,0,0,0.32) !important; }
+    .pp .pp-sv-zoom .pp-cadre:hover img { transform: scale(calc(1 + 0.1 * var(--pp-f, 1))); }
+    .pp .pp-sv-eclaircir .pp-cadre:hover img { filter: brightness(calc(1 + 0.12 * var(--pp-f, 1))); }
+    .pp .pp-sv-assombrir .pp-cadre:hover img { filter: brightness(calc(1 - 0.15 * var(--pp-f, 1))); }
+    .pp .pp-sv-lueur .pp-cadre:hover { box-shadow: 0 0 calc(22px * var(--pp-f, 1)) calc(3px * var(--pp-f, 1)) var(--pp-sv-couleur, #c9a96e) !important; }
+    .pp .pp-sv-voile .pp-cadre:hover::after { opacity: calc(0.12 + 0.12 * var(--pp-f, 1)); }
+    .pp .pp-sv-3d .pp-cadre:hover { transform: perspective(800px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.03); transition: transform 0.12s linear, box-shadow 0.35s ease; box-shadow: 0 16px 36px rgba(0,0,0,0.28) !important; }
+    .pp .pp-sb-soulevement .pp-bouton:hover { transform: translateY(calc(-3px * var(--pp-f, 1))); box-shadow: 0 8px 18px rgba(0,0,0,0.25); }
+    .pp .pp-sb-agrandissement .pp-bouton:hover { transform: scale(calc(1 + 0.06 * var(--pp-f, 1))); }
+    .pp .pp-sb-ombre .pp-bouton:hover { box-shadow: 0 10px 24px rgba(0,0,0,0.35); }
+    .pp .pp-sb-lueur .pp-bouton:hover { box-shadow: 0 0 calc(18px * var(--pp-f, 1)) calc(2px * var(--pp-f, 1)) var(--pp-sv-couleur, #c9a96e); }
+    .pp .pp-sb-brille .pp-bouton:hover::after { left: 130%; transition: left 0.6s ease; }
+    .pp .pp-sb-fleche .pp-bouton:hover::after { max-width: 1.5em; margin-left: 8px; opacity: 1; }
+  }
+  /* Animation à l'apparition (site public) */
+  .pp .pp-sec { overflow-x: clip; }
+  .pp .pp-app { --pp-d: 0.7s; transition: opacity var(--pp-d) ease, transform var(--pp-d) ease; }
+  .pp .pp-app.pp-vit-lente { --pp-d: 1.2s; }
+  .pp .pp-app.pp-vit-rapide { --pp-d: 0.4s; }
+  .pp .pp-app-fondu:not(.pp-vu), .pp .pp-app-bas:not(.pp-vu), .pp .pp-app-gauche:not(.pp-vu), .pp .pp-app-droite:not(.pp-vu), .pp .pp-app-zoom:not(.pp-vu) { opacity: 0; }
+  .pp .pp-app-bas:not(.pp-vu) { transform: translateY(44px); }
+  .pp .pp-app-gauche:not(.pp-vu) { transform: translateX(-48px); }
+  .pp .pp-app-droite:not(.pp-vu) { transform: translateX(48px); }
+  .pp .pp-app-zoom:not(.pp-vu) { transform: scale(0.92); }
+  .pp .pp-app-cascade:not(.pp-vu):not(:has(.pp-item)) { opacity: 0; }
+  .pp .pp-app-cascade:not(.pp-vu) .pp-item { opacity: 0; }
+  .pp .pp-app-cascade.pp-vu .pp-item { animation: pp-cascade var(--pp-d) ease backwards; animation-delay: calc(var(--pp-i, 0) * 120ms); }
+  @keyframes pp-cascade { from { opacity: 0; transform: translateY(36px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .pp .pp-app, .pp .pp-app .pp-item { opacity: 1 !important; transform: none !important; transition: none !important; animation: none !important; }
+    .pp .pp-cadre, .pp .pp-cadre img, .pp .pp-bouton { transition: none !important; }
+  }
   @keyframes pp-ban-fondu { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) { .pp .pp-ban-anim { animation: none !important; } }
   @media (prefers-reduced-motion: reduce) { .pp .pp-defile { animation: none !important; } }
@@ -528,9 +587,46 @@ export const CSS_SECTIONS = `
 `;
 
 // Fond, espacement et forme du bas d'une section. « suivantFond » : couleur du bloc qui suit.
+const LISTE_SURVOL = ['soulevement', 'agrandissement', 'inclinaison', 'ombre', 'zoom', 'eclaircir', 'assombrir', 'lueur', 'voile', '3d'];
+const LISTE_SURVOL_BOUTON = ['soulevement', 'agrandissement', 'ombre', 'lueur', 'brille', 'fleche'];
+const LISTE_APPARITION = ['fondu', 'bas', 'gauche', 'droite', 'zoom', 'cascade'];
+const parmi = (v: any, liste: string[]) => (typeof v === 'string' && liste.indexOf(v) >= 0 ? v : '');
+
+// Largeur maximale d'une photo ou d'un groupe de photos selon la grosseur choisie
 export function Habillage({ props: p, suivantFond, children }: { props: any; suivantFond?: string; children: React.ReactNode }) {
   const ctx = useContext(ContextePage);
   const r = ctx.reglages;
+  const sv = parmi(p.survol, LISTE_SURVOL);
+  const sb = parmi(p.survolBouton, LISTE_SURVOL_BOUTON);
+  const force = p.survolForce === 'legere' || p.survolForce === 'forte' ? p.survolForce : 'moyenne';
+  const app = ctx.edition ? '' : parmi(p.apparition, LISTE_APPARITION);
+  const vit = p.apparitionVitesse === 'lente' || p.apparitionVitesse === 'rapide' ? p.apparitionVitesse : 'moyenne';
+  const [vu, setVu] = useState(!app);
+  const refCorps = useRef<HTMLDivElement>(null);
+  // Le bloc apparaît quand le visiteur arrive dessus (une seule fois)
+  useEffect(() => {
+    if (!app) { setVu(true); return; }
+    const el = refCorps.current;
+    if (!el || typeof IntersectionObserver === 'undefined' || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) { setVu(true); return; }
+    const obs = new IntersectionObserver(entrees => { if (entrees.some(e => e.isIntersecting)) { setVu(true); obs.disconnect(); } }, { rootMargin: '0px 0px -8% 0px' });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [app]);
+  // Effet 3D : la photo se penche vers la souris
+  const penche = (e: React.MouseEvent) => {
+    const c = (e.target as HTMLElement).closest ? (e.target as HTMLElement).closest('.pp-cadre') as HTMLElement | null : null;
+    if (!c) return;
+    const b = c.getBoundingClientRect();
+    const f = force === 'legere' ? 0.5 : force === 'forte' ? 1.7 : 1;
+    c.style.setProperty('--rx', `${(-((e.clientY - b.top) / b.height - 0.5) * 12 * f).toFixed(2)}deg`);
+    c.style.setProperty('--ry', `${(((e.clientX - b.left) / b.width - 0.5) * 14 * f).toFixed(2)}deg`);
+  };
+  const redresse = (e: React.MouseEvent) => {
+    const c = (e.target as HTMLElement).closest ? (e.target as HTMLElement).closest('.pp-cadre') as HTMLElement | null : null;
+    if (c && !c.contains(e.relatedTarget as Node)) { c.style.removeProperty('--rx'); c.style.removeProperty('--ry'); }
+  };
+  const classesCorps = ['pp-corps', sv && `pp-sv-${sv}`, sb && `pp-sb-${sb}`, (sv || sb) && `pp-sf-${force}`, app && `pp-app pp-app-${app} pp-vit-${vit}`, app && vu && 'pp-vu'].filter(Boolean).join(' ');
+  const styleCorps = sv || sb ? ({ ['--pp-sv-couleur' as any]: couleurValide(p.survolCouleur) ? p.survolCouleur : r.couleurPrincipale } as React.CSSProperties) : undefined;
   const fond = couleurValide(p.fond) ? p.fond : '';
   const texte = fond ? textePourFond(fond, r.couleurTexte) : r.couleurTexte;
   const forme = typeof p.forme === 'string' && p.forme !== 'aucune' && Object.prototype.hasOwnProperty.call(FORMES_DESSIN, p.forme) ? p.forme : '';
@@ -538,7 +634,7 @@ export function Habillage({ props: p, suivantFond, children }: { props: any; sui
   return (
     <ContextePage.Provider value={{ ...ctx, fond, reglages: texte === r.couleurTexte ? r : { ...r, couleurTexte: texte } }}>
       <div className={`pp-sec pp-esp-${esp}`} style={fond ? { background: fond } : undefined}>
-        <div className="pp-corps">{children}</div>
+        <div ref={refCorps} className={classesCorps} style={styleCorps} onMouseMove={sv === '3d' ? penche : undefined} onMouseOut={sv === '3d' ? redresse : undefined}>{children}</div>
         {forme && <FormeSVG forme={forme} hauteur={hauteurForme(p.formeHauteur)} retourner={p.formeRetourner === true} couleur={couleurValide(suivantFond) ? (suivantFond as string) : r.couleurFond} />}
       </div>
     </ContextePage.Provider>
@@ -752,6 +848,25 @@ export function BlocBandeau(p: PropsBandeau) {
       {edition && !dansPeriode && <span style={{ position: 'absolute', left: 6, top: 2, fontSize: 11, background: '#fff', color: '#b45309', padding: '1px 6px', borderRadius: 4 }}>Caché sur le site (hors des dates)</span>}
     </div>
   );
+}
+
+// Effets au survol des liens du menu (réglés dans « Page et couleurs »)
+export function cssMenu(r: ReglagesPage): string {
+  const t = r.menuVitesse === 'lente' ? '0.5s' : r.menuVitesse === 'rapide' ? '0.15s' : '0.28s';
+  const survol = couleurValide(r.menuCouleurSurvol) ? r.menuCouleurSurvol : r.couleurPrincipale;
+  const pastille = couleurValide(r.menuCouleurPastille) ? r.menuCouleurPastille : r.couleurPrincipale;
+  const transf: string[] = [];
+  if (r.menuGrossir) transf.push('scale(1.14)');
+  if (r.menuSoulevement) transf.push('translateY(-3px)');
+  const regles: string[] = [];
+  if (transf.length) regles.push(`transform: ${transf.join(' ')};`);
+  if (r.menuPastille) regles.push(`background-color: ${pastille};`, `color: ${textePourFond(pastille, r.couleurTexte)} !important;`);
+  else if (r.menuCouleur) regles.push(`color: ${survol} !important;`);
+  if (r.menuSouligne) regles.push('background-size: 100% 2px;');
+  return `
+        .pp .pp-lien { transition: transform ${t} ease, color ${t} ease, background-color ${t} ease, background-size ${t} ease;${r.menuSouligne ? ' background-image: linear-gradient(currentColor, currentColor); background-repeat: no-repeat; background-position: 0 calc(100% - 2px); background-size: 0 2px;' : ''}${r.menuPastille ? ' border-radius: 999px;' : ''} }
+        ${r.menuPastille ? '@media (min-width: 769px) { .pp .pp-lien { padding: 6px 14px !important; } }' : ''}
+        @media (hover: hover) { .pp .pp-lien:hover, .pp .pp-lien:focus-visible { ${regles.join(' ')} } }`;
 }
 
 export function RenduBloc({ type, props, suivantFond }: { type: TypeBloc; props: any; suivantFond?: string }) {

@@ -88,7 +88,12 @@ const dateHeure = (v) => {
 };
 
 // Photos : coins et ombre
-const photo = (p) => ({ coins: choix(p.coins, ['standard', 'aucun', 'arrondi', 'tres']), ombre: choix(p.ombre, ['non', 'oui']), grosseur: choix(p.grosseur, ['grand', 'moyen', 'petit']) });
+// Effets au survol : listes fermées. ⚠️ Mêmes valeurs que dans src/templates/BlocsPagePerso.tsx
+const SURVOL = ['aucune', 'soulevement', 'agrandissement', 'inclinaison', 'ombre', 'zoom', 'eclaircir', 'assombrir', 'lueur', 'voile', '3d'];
+const SURVOL_BOUTON = ['aucune', 'soulevement', 'agrandissement', 'ombre', 'lueur', 'brille', 'fleche'];
+const APPARITIONS = ['aucune', 'fondu', 'bas', 'gauche', 'droite', 'zoom', 'cascade'];
+const survol = (p) => ({ survol: choix(p.survol, SURVOL), survolForce: choix(p.survolForce, ['moyenne', 'legere', 'forte']), survolCouleur: couleur(p.survolCouleur, '') });
+const photo = (p) => ({ coins: choix(p.coins, ['standard', 'aucun', 'arrondi', 'tres']), ombre: choix(p.ombre, ['non', 'oui']), grosseur: choix(p.grosseur, ['grand', 'moyen', 'petit']), ...survol(p) });
 const listePhotos = (v) => (Array.isArray(v) ? v : []).slice(0, MAX_PHOTOS).map((x) => ({ url: image(objet(x).url), legende: texte(objet(x).legende, 150) }));
 
 // Réglages communs à toutes les sections (sauf le séparateur)
@@ -98,6 +103,8 @@ const section = (p) => ({
   formeHauteur: entier(p.formeHauteur, 20, 200, 60),
   formeRetourner: p.formeRetourner === true,
   espacement: choix(p.espacement, ['moyen', 'petit', 'grand']),
+  apparition: choix(p.apparition, APPARITIONS),
+  apparitionVitesse: choix(p.apparitionVitesse, ['moyenne', 'lente', 'rapide']),
 });
 
 const BLOCS = {
@@ -115,6 +122,7 @@ const BLOCS = {
     position: choix(p.position, ['droite', 'gauche']),
     boutonTexte: texte(p.boutonTexte, 40),
     boutonLien: lien(p.boutonLien),
+    survolBouton: choix(p.survolBouton, SURVOL_BOUTON),
     ...photo(p),
   }),
   Galerie: (p) => ({
@@ -133,6 +141,8 @@ const BLOCS = {
     ecart: choix(p.ecart, ['moyen', 'petit', 'grand']),
     formeBouton: choix(p.formeBouton, ['plein', 'contour']),
     coinsBouton: choix(p.coinsBouton, ['standard', 'droit', 'pilule']),
+    ...survol(p),
+    survolBouton: choix(p.survolBouton, SURVOL_BOUTON),
     colonnes: liste(p.colonnes, 3, (x) => ({
       photoUrl: image(x.photoUrl),
       photoAlt: texte(x.photoAlt, 150),
@@ -245,6 +255,14 @@ function reglages(p) {
     nom: texte(p.nom, 100),
     logoUrl: image(p.logoUrl),
     police: choix(p.police, ['moderne', 'classique', 'manuscrite']),
+    menuGrossir: p.menuGrossir === true,
+    menuCouleur: p.menuCouleur !== false,
+    menuPastille: p.menuPastille === true,
+    menuSouligne: p.menuSouligne === true,
+    menuSoulevement: p.menuSoulevement === true,
+    menuCouleurSurvol: couleur(p.menuCouleurSurvol, ''),
+    menuCouleurPastille: couleur(p.menuCouleurPastille, ''),
+    menuVitesse: choix(p.menuVitesse, ['moyenne', 'lente', 'rapide']),
   };
   Object.keys(COULEURS_DEFAUT).forEach((k) => { r[k] = couleur(p[k], COULEURS_DEFAUT[k]); });
   return r;
