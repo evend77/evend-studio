@@ -1,3 +1,4 @@
+// CHEMIN : src/pages/admin/ConfigurationGenerale.tsx
 import React, { useState, useEffect } from 'react';
 
 // ── Thème ─────────────────────────────────────────────────────────────────────
@@ -808,8 +809,8 @@ export default function ConfigurationGenerale({ naviguerVers }: ConfigurationGen
           if (data.stripe_actif !== undefined) setStripeActif(data.stripe_actif);
           if (data.paypal_actif !== undefined) setPaypalActif(data.paypal_actif);
           if (data.avis_actifs !== undefined) setAvisActifs(data.avis_actifs);
-          if (data.notifs_auto_vendeurs !== undefined) setNotifsAutoVendeurs(data.notifs_auto_vendeurs);
-          if (data.utiliser_plans_vendeur !== undefined) setUtiliserPlansVendeur(data.utiliser_plans_vendeur);
+          if (data.notifs_auto_gestionnaires !== undefined) setNotifsAutoVendeurs(data.notifs_auto_gestionnaires);
+          if (data.utiliser_plans_gestionnaire !== undefined) setUtiliserPlansVendeur(data.utiliser_plans_gestionnaire);
           if (data.max_produits !== undefined) setMaxProduits(data.max_produits);
           if (data.nom_plateforme !== undefined) setNomPlateforme(data.nom_plateforme);
           if (data.taux_tps !== undefined) setTauxTps(parseFloat(data.taux_tps));
@@ -856,12 +857,12 @@ export default function ConfigurationGenerale({ naviguerVers }: ConfigurationGen
           
           // Configuration vendeur (extrait - garde tous les paramètres)
           if (data.permettre_expedition !== undefined) setPermettreExpedition(data.permettre_expedition);
-          if (data.approuver_auto_vendeur !== undefined) setApprouverAutoVendeur(data.approuver_auto_vendeur);
-          if (data.importer_vendeurs_csv !== undefined) setImporterVendeursCSV(data.importer_vendeurs_csv);
+          if (data.approuver_auto_gestionnaire !== undefined) setApprouverAutoVendeur(data.approuver_auto_gestionnaire);
+          if (data.importer_gestionnaires_csv !== undefined) setImporterVendeursCSV(data.importer_gestionnaires_csv);
           if (data.voir_details_client !== undefined) setVoirDetailsClient(data.voir_details_client);
           if (data.voir_email_client !== undefined) setVoirEmailClient(data.voir_email_client);
           if (data.voir_telephone_client !== undefined) setVoirTelephoneClient(data.voir_telephone_client);
-          if (data.politique_vendeur !== undefined) setPolitiqueVendeur(data.politique_vendeur);
+          if (data.politique_gestionnaire !== undefined) setPolitiqueVendeur(data.politique_gestionnaire);
           if (data.permettre_ajout_personnel !== undefined) setPermettreAjoutPersonnel(data.permettre_ajout_personnel);
           if (data.restreindre_inscription !== undefined) setRestreindreInscription(data.restreindre_inscription);
           if (data.verification_email !== undefined) setVerificationEmail(data.verification_email);
@@ -885,8 +886,8 @@ export default function ConfigurationGenerale({ naviguerVers }: ConfigurationGen
           if (data.seuil_stock_faible !== undefined) setSeuilStockFaible(data.seuil_stock_faible);
           if (data.modifier_valeur_par_defaut_champ !== undefined) setModifierValeurParDefautChamp(data.modifier_valeur_par_defaut_champ);
           if (data.synchroniser_meta_objet !== undefined) setSynchroniserMetaObjet(data.synchroniser_meta_objet);
-          if (data.vacances_vendeur !== undefined) setVacancesVendeur(data.vacances_vendeur);
-          if (data.vendeur_sur_boutique !== undefined) setVendeurSurBoutique(data.vendeur_sur_boutique);
+          if (data.vacances_gestionnaire !== undefined) setVacancesVendeur(data.vacances_gestionnaire);
+          if (data.gestionnaire_sur_boutique !== undefined) setVendeurSurBoutique(data.gestionnaire_sur_boutique);
           if (data.option_inscription !== undefined) setOptionInscription(data.option_inscription);
           if (data.shop_faq !== undefined) setShopFaq(data.shop_faq);
           if (data.c2c_marketplace !== undefined) setC2cMarketplace(data.c2c_marketplace);
@@ -917,7 +918,7 @@ export default function ConfigurationGenerale({ naviguerVers }: ConfigurationGen
           if (data.collections_obligatoires !== undefined) setCollectionsObligatoires(data.collections_obligatoires);
           if (data.max_collections !== undefined) setMaxCollections(data.max_collections);
           if (data.assignation_produits_par !== undefined) setAssignationProduitsPar(data.assignation_produits_par);
-          if (data.affichage_nom_vendeur !== undefined) setAffichageNomVendeur(data.affichage_nom_vendeur);
+          if (data.affichage_nom_gestionnaire !== undefined) setAffichageNomVendeur(data.affichage_nom_gestionnaire);
           if (data.utiliser_s3 !== undefined) setUtiliserS3(data.utiliser_s3);
           if (data.editeur_description !== undefined) setEditeurDescription(data.editeur_description);
           if (data.sauvegarder_brouillon !== undefined) setSauvegarderBrouillon(data.sauvegarder_brouillon);
@@ -994,7 +995,7 @@ export default function ConfigurationGenerale({ naviguerVers }: ConfigurationGen
           if (data.montant_encaisable !== undefined) setMontantEncaisable(data.montant_encaisable);
           if (data.jours_remboursement !== undefined) setJoursRemboursement(data.jours_remboursement);
           if (data.calcul_montant_encaisable !== undefined) setCalculMontantEncaisable(data.calcul_montant_encaisable);
-          if (data.permettre_jours_remboursement_vendeur !== undefined) setPermettreJoursRemboursementVendeur(data.permettre_jours_remboursement_vendeur);
+          if (data.permettre_jours_remboursement_gestionnaire !== undefined) setPermettreJoursRemboursementVendeur(data.permettre_jours_remboursement_gestionnaire);
           if (data.gerer_remise_commande !== undefined) setGererRemiseCommande(data.gerer_remise_commande);
           if (data.frais_remise !== undefined) setFraisRemise(data.frais_remise);
           if (data.ajouter_tva_balise_commande !== undefined) setAjouterTVABaliseCommande(data.ajouter_tva_balise_commande);
@@ -1040,7 +1041,7 @@ export default function ConfigurationGenerale({ naviguerVers }: ConfigurationGen
           if (data.commission_max !== undefined) setCommissionMax(data.commission_max);
           if (data.baremes_commission !== undefined) setBaremesCommission(data.baremes_commission);
           if (data.commissions_categorie !== undefined) setCommissionsCategorie(data.commissions_categorie);
-          if (data.commissions_vendeur !== undefined) setCommissionsVendeur(data.commissions_vendeur);
+          if (data.commissions_gestionnaire !== undefined) setCommissionsVendeur(data.commissions_gestionnaire);
         }
       } catch (error) {
         console.error('❌ Erreur chargement configuration admin:', error);
@@ -1398,7 +1399,9 @@ export default function ConfigurationGenerale({ naviguerVers }: ConfigurationGen
         });
 
         if (!response.ok) {
-            throw new Error(`Erreur HTTP: ${response.status}`);
+            // Le serveur explique la cause dans « error » : on l'affiche pour savoir quoi corriger
+            const corps = await response.json().catch(() => null);
+            throw new Error(corps && corps.error ? String(corps.error) : `Erreur HTTP: ${response.status}`);
         }
 
         const data = await response.json();
@@ -1408,7 +1411,7 @@ export default function ConfigurationGenerale({ naviguerVers }: ConfigurationGen
         showToast('✅ Configuration sauvegardée avec succès !', 'success');
     } catch (error) {
         console.error('❌ Erreur sauvegarde:', error);
-        showToast('❌ Erreur lors de la sauvegarde', 'danger');
+        showToast(`❌ Sauvegarde refusée : ${error instanceof Error ? error.message : 'erreur inconnue'}`, 'danger');
     }
 };
 

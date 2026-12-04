@@ -242,6 +242,21 @@ const curseur = (label: string, min: number, max: number, defaut: number): any =
   },
 });
 
+// Barre à glisser (réglage d'intensité)
+const barre = (label: string, min: number, max: number, defaut: number, unite: string): any => ({
+  type: 'custom',
+  label,
+  render: ({ value, onChange }: any) => {
+    const v = typeof value === 'number' ? value : defaut;
+    return (
+      <label style={{ display: 'block' }}>
+        <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#333', marginBottom: 5 }}>{label} : {v}{unite}</span>
+        <input type="range" min={min} max={max} step={1} value={v} aria-label={label} onChange={e => onChange(Number(e.target.value))} style={{ width: '100%' }} />
+      </label>
+    );
+  },
+});
+
 const coche = (label: string): any => ({
   type: 'custom',
   label,
@@ -400,13 +415,49 @@ const CONFIG: Config<any> = {
       couleurTexte: couleur('Couleur du texte', 'couleurTexte'),
       couleurTexteBouton: couleur('Texte des boutons', 'couleurTexteBouton'),
       menuCouleur: coche('Menu : le lien change de couleur au survol'),
-      menuGrossir: coche('Menu : le lien grossit au survol'),
-      menuPastille: coche('Menu : une pastille de fond apparaît au survol'),
-      menuSouligne: coche('Menu : un soulignement s’anime au survol'),
-      menuSoulevement: coche('Menu : le lien se soulève au survol'),
       menuCouleurSurvol: fond('Menu : couleur du lien au survol', 'Couleur principale de la page'),
+      menuGrossir: coche('Menu : le lien grossit au survol'),
+      menuGrossirForce: barre('Menu : grosseur au survol', 102, 160, 114, ' %'),
+      menuIncliner: coche('Menu : le lien s’incline au survol'),
+      menuInclinerAngle: barre('Menu : angle d’inclinaison', 1, 15, 4, '°'),
+      menuSoulevement: coche('Menu : le lien se soulève au survol'),
+      menuSoulevementHauteur: barre('Menu : hauteur du soulèvement', 1, 12, 3, ' px'),
+      menuSecouer: coche('Menu : le lien secoue au survol'),
+      menuSecouerForce: barre('Menu : force de la secousse', 1, 10, 3, ' px'),
+      menuSecouerVitesse: barre('Menu : vitesse de la secousse (1 lente, 10 rapide)', 1, 10, 5, ''),
+      menuSecouerNombre: barre('Menu : nombre de secousses (0 = en continu)', 0, 5, 3, ' fois'),
+      menuSecouerSens: choix('Menu : sens de la secousse', [['horizontal', 'De gauche à droite'], ['vertical', 'De haut en bas']]),
+      menuPastille: coche('Menu : une pastille de fond apparaît au survol'),
       menuCouleurPastille: fond('Menu : couleur de la pastille', 'Couleur principale de la page'),
+      menuPastilleDegrade: coche('Menu : pastille en dégradé de deux couleurs'),
+      menuCouleurPastille2: fond('Menu : deuxième couleur du dégradé', 'Même couleur que la pastille'),
+      menuPastilleOmbre: coche('Menu : ombre sous la pastille'),
+      menuSouligne: coche('Menu : un soulignement s’anime au survol'),
+      menuSouligneEpaisseur: barre('Menu : épaisseur du soulignement', 1, 6, 2, ' px'),
+      menuLueur: coche('Menu : lueur colorée autour du texte au survol'),
+      menuLueurForce: barre('Menu : intensité de la lueur', 1, 10, 5, ''),
+      menuCouleurLueur: fond('Menu : couleur de la lueur', 'Couleur principale de la page'),
+      menuBordure: coche('Menu : une bordure apparaît autour du lien au survol'),
+      menuBordureEpaisseur: barre('Menu : épaisseur de la bordure', 1, 4, 2, ' px'),
       menuVitesse: choix('Menu : vitesse de l’effet', [['moyenne', 'Moyenne'], ['lente', 'Lente'], ['rapide', 'Rapide']]),
+    },
+    // Les réglages d'un effet du menu n'apparaissent que si l'effet est coché
+    resolveFields: (data: any, { fields }: any) => {
+      const f = { ...fields };
+      const p = data.props || {};
+      const retirer: string[] = [];
+      if (!p.menuCouleur && !p.menuBordure) retirer.push('menuCouleurSurvol');
+      if (!p.menuGrossir) retirer.push('menuGrossirForce');
+      if (!p.menuIncliner) retirer.push('menuInclinerAngle');
+      if (!p.menuSoulevement) retirer.push('menuSoulevementHauteur');
+      if (!p.menuSecouer) retirer.push('menuSecouerForce', 'menuSecouerVitesse', 'menuSecouerNombre', 'menuSecouerSens');
+      if (!p.menuPastille) retirer.push('menuCouleurPastille', 'menuPastilleDegrade', 'menuPastilleOmbre', 'menuCouleurPastille2');
+      else if (!p.menuPastilleDegrade) retirer.push('menuCouleurPastille2');
+      if (!p.menuSouligne) retirer.push('menuSouligneEpaisseur');
+      if (!p.menuLueur) retirer.push('menuLueurForce', 'menuCouleurLueur');
+      if (!p.menuBordure) retirer.push('menuBordureEpaisseur');
+      retirer.forEach(k => { delete f[k]; });
+      return f;
     },
     defaultProps: REGLAGES_DEFAUT,
     render: ({ children, ...props }: any) => <ApercuPage reglages={{ ...REGLAGES_DEFAUT, ...props }}>{children}</ApercuPage>,

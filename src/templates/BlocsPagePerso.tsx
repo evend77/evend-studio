@@ -852,21 +852,50 @@ export function BlocBandeau(p: PropsBandeau) {
 
 // Effets au survol des liens du menu (réglés dans « Page et couleurs »)
 export function cssMenu(r: ReglagesPage): string {
+  const nb = (v: any, min: number, max: number, def: number) => { const x = Number(v); return isFinite(x) ? Math.min(max, Math.max(min, x)) : def; };
   const t = r.menuVitesse === 'lente' ? '0.5s' : r.menuVitesse === 'rapide' ? '0.15s' : '0.28s';
-  const survol = couleurValide(r.menuCouleurSurvol) ? r.menuCouleurSurvol : r.couleurPrincipale;
-  const pastille = couleurValide(r.menuCouleurPastille) ? r.menuCouleurPastille : r.couleurPrincipale;
+  const cp = r.couleurPrincipale;
+  const cSurvol = couleurValide(r.menuCouleurSurvol) ? r.menuCouleurSurvol : cp;
+  const cPast = couleurValide(r.menuCouleurPastille) ? r.menuCouleurPastille : cp;
+  const cPast2 = r.menuPastilleDegrade && couleurValide(r.menuCouleurPastille2) ? r.menuCouleurPastille2 : cPast;
+  const cLueur = couleurValide(r.menuCouleurLueur) ? r.menuCouleurLueur : cp;
+  // Mouvements combinables : grossir, incliner, soulever
   const transf: string[] = [];
-  if (r.menuGrossir) transf.push('scale(1.14)');
-  if (r.menuSoulevement) transf.push('translateY(-3px)');
+  if (r.menuGrossir) transf.push(`scale(${(nb(r.menuGrossirForce, 102, 160, 114) / 100).toFixed(2)})`);
+  if (r.menuIncliner) transf.push(`rotate(${-nb(r.menuInclinerAngle, 1, 15, 4)}deg)`);
+  if (r.menuSoulevement) transf.push(`translateY(-${nb(r.menuSoulevementHauteur, 1, 12, 3)}px)`);
+  const base = transf.join(' ');
   const regles: string[] = [];
-  if (transf.length) regles.push(`transform: ${transf.join(' ')};`);
-  if (r.menuPastille) regles.push(`background-color: ${pastille};`, `color: ${textePourFond(pastille, r.couleurTexte)} !important;`);
-  else if (r.menuCouleur) regles.push(`color: ${survol} !important;`);
-  if (r.menuSouligne) regles.push('background-size: 100% 2px;');
+  const ombres: string[] = [];
+  if (base) regles.push(`transform: ${base};`);
+  if (r.menuPastille) {
+    regles.push(r.menuPastilleDegrade ? `background-image: linear-gradient(135deg, ${cPast}, ${cPast2});` : `background-color: ${cPast};`, `color: ${texteAuto(cPast, cPast2)} !important;`);
+    if (r.menuPastilleOmbre) ombres.push('0 6px 14px rgba(0,0,0,0.28)');
+  } else if (r.menuCouleur) regles.push(`color: ${cSurvol} !important;`);
+  if (r.menuBordure) ombres.push(`inset 0 0 0 ${nb(r.menuBordureEpaisseur, 1, 4, 2)}px ${cSurvol}`);
+  if (ombres.length) regles.push(`box-shadow: ${ombres.join(', ')};`);
+  if (r.menuLueur) { const f = nb(r.menuLueurForce, 1, 10, 5); regles.push(`text-shadow: 0 0 ${f * 2}px ${cLueur}, 0 0 ${f * 4}px ${cLueur};`); }
+  // Secousse : 1 à 5 fois, ou en continu tant que la souris reste dessus
+  let secousse = '';
+  let animation = '';
+  if (r.menuSecouer) {
+    const force = nb(r.menuSecouerForce, 1, 10, 3);
+    const duree = (0.95 - (nb(r.menuSecouerVitesse, 1, 10, 5) - 1) * 0.085).toFixed(2);
+    const fois = Math.round(nb(r.menuSecouerNombre, 0, 5, 3));
+    const axe = r.menuSecouerSens === 'vertical' ? 'Y' : 'X';
+    const pos = (d: number) => `transform: ${base ? `${base} ` : ''}translate${axe}(${d}px);`;
+    secousse = `@keyframes pp-menu-secoue { 0%, 100% { ${pos(0)} } 20% { ${pos(-force)} } 40% { ${pos(force)} } 60% { ${pos(-force)} } 80% { ${pos(force)} } }`;
+    animation = `animation: pp-menu-secoue ${duree}s ease-in-out ${fois === 0 ? 'infinite' : fois};`;
+  }
+  const epaisseur = nb(r.menuSouligneEpaisseur, 1, 6, 2);
+  const avecPadding = r.menuPastille || r.menuBordure;
   return `
-        .pp .pp-lien { transition: transform ${t} ease, color ${t} ease, background-color ${t} ease, background-size ${t} ease;${r.menuSouligne ? ' background-image: linear-gradient(currentColor, currentColor); background-repeat: no-repeat; background-position: 0 calc(100% - 2px); background-size: 0 2px;' : ''}${r.menuPastille ? ' border-radius: 999px;' : ''} }
-        ${r.menuPastille ? '@media (min-width: 769px) { .pp .pp-lien { padding: 6px 14px !important; } }' : ''}
-        @media (hover: hover) { .pp .pp-lien:hover, .pp .pp-lien:focus-visible { ${regles.join(' ')} } }`;
+        .pp .pp-lien { position: relative; transition: transform ${t} ease, color ${t} ease, background-color ${t} ease, box-shadow ${t} ease, text-shadow ${t} ease;${avecPadding ? ' border-radius: 999px;' : ''} }
+        ${r.menuSouligne ? `.pp .pp-lien::after { content: ''; position: absolute; left: 0; bottom: 0; width: 0; height: ${epaisseur}px; background: currentColor; transition: width ${t} ease; }` : ''}
+        ${avecPadding ? '@media (min-width: 769px) { .pp .pp-lien { padding: 6px 14px !important; } }' : ''}
+        ${secousse}
+        @media (hover: hover) { .pp .pp-lien:hover, .pp .pp-lien:focus-visible { ${regles.join(' ')} } ${r.menuSouligne ? '.pp .pp-lien:hover::after, .pp .pp-lien:focus-visible::after { width: 100%; }' : ''} }
+        ${animation ? `@media (hover: hover) and (prefers-reduced-motion: no-preference) { .pp .pp-lien:hover { ${animation} } }` : ''}`;
 }
 
 export function RenduBloc({ type, props, suivantFond }: { type: TypeBloc; props: any; suivantFond?: string }) {

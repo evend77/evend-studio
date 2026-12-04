@@ -1,4 +1,4 @@
-// routes/configuration_admin.js
+// CHEMIN : routes/configuration_admin.js
 const express = require('express');
 const router = express.Router();
 const pool = require('../db');
@@ -66,8 +66,8 @@ router.post('/', authenticateToken, isAdmin, async (req, res) => {
                 stripe_actif = $5,
                 paypal_actif = $6,
                 avis_actifs = $7,
-                notifs_auto_vendeurs = $8,
-                utiliser_plans_vendeur = $9,
+                notifs_auto_gestionnaires = $8,
+                utiliser_plans_gestionnaire = $9,
                 max_produits = $10,
                 email_contact = $11,
                 store_email = $12,
@@ -93,12 +93,12 @@ router.post('/', authenticateToken, isAdmin, async (req, res) => {
                 
                 -- Configuration vendeur (27-68)
                 permettre_expedition = $28,
-                approuver_auto_vendeur = $29,
-                importer_vendeurs_csv = $30,
+                approuver_auto_gestionnaire = $29,
+                importer_gestionnaires_csv = $30,
                 voir_details_client = $31,
                 voir_email_client = $32,
                 voir_telephone_client = $33,
-                politique_vendeur = $34,
+                politique_gestionnaire = $34,
                 permettre_ajout_personnel = $35,
                 restreindre_inscription = $36,
                 verification_email = $37,
@@ -122,8 +122,8 @@ router.post('/', authenticateToken, isAdmin, async (req, res) => {
                 seuil_stock_faible = $55,
                 modifier_valeur_par_defaut_champ = $56,
                 synchroniser_meta_objet = $57,
-                vacances_vendeur = $58,
-                vendeur_sur_boutique = $59,
+                vacances_gestionnaire = $58,
+                gestionnaire_sur_boutique = $59,
                 option_inscription = $60,
                 shop_faq = $61,
                 c2c_marketplace = $62,
@@ -152,7 +152,7 @@ router.post('/', authenticateToken, isAdmin, async (req, res) => {
                 collections_obligatoires = $83,
                 max_collections = $84,
                 assignation_produits_par = $85,
-                affichage_nom_vendeur = $86,
+                affichage_nom_gestionnaire = $86,
                 utiliser_s3 = $87,
                 editeur_description = $88,
                 sauvegarder_brouillon = $89,
@@ -229,7 +229,7 @@ router.post('/', authenticateToken, isAdmin, async (req, res) => {
                 montant_encaisable = $158,
                 jours_remboursement = $159,
                 calcul_montant_encaisable = $160,
-                permettre_jours_remboursement_vendeur = $161,
+                permettre_jours_remboursement_gestionnaire = $161,
                 gerer_remise_commande = $162,
                 frais_remise = $163,
                 ajouter_tva_balise_commande = $164,
@@ -275,7 +275,7 @@ router.post('/', authenticateToken, isAdmin, async (req, res) => {
                 commission_max = $200,
                 baremes_commission = $201::jsonb,
                 commissions_categorie = $202::jsonb,
-                commissions_vendeur = $203::jsonb,
+                commissions_gestionnaire = $203::jsonb,
                 
                 -- Taxes admin (203-204)
                 mode_taxe = $204,

@@ -17,6 +17,11 @@ export interface ReglagesPage {
   // Effets au survol des liens du menu (ordinateur)
   menuGrossir: boolean; menuCouleur: boolean; menuPastille: boolean; menuSouligne: boolean; menuSoulevement: boolean;
   menuCouleurSurvol: string; menuCouleurPastille: string; menuVitesse: string;
+  menuGrossirForce: number; menuIncliner: boolean; menuInclinerAngle: number; menuSoulevementHauteur: number; menuSouligneEpaisseur: number;
+  menuSecouer: boolean; menuSecouerForce: number; menuSecouerVitesse: number; menuSecouerNombre: number; menuSecouerSens: string;
+  menuLueur: boolean; menuLueurForce: number; menuCouleurLueur: string;
+  menuPastilleDegrade: boolean; menuCouleurPastille2: string; menuPastilleOmbre: boolean;
+  menuBordure: boolean; menuBordureEpaisseur: number;
 }
 
 export interface PropsTitre { surtitre: string; titre: string; sousTitre: string; alignement: string; }
@@ -153,6 +158,11 @@ export const REGLAGES_DEFAUT: ReglagesPage = {
   couleurTexteBouton: '#ffffff',
   menuGrossir: false, menuCouleur: true, menuPastille: false, menuSouligne: false, menuSoulevement: false,
   menuCouleurSurvol: '', menuCouleurPastille: '', menuVitesse: 'moyenne',
+  menuGrossirForce: 114, menuIncliner: false, menuInclinerAngle: 4, menuSoulevementHauteur: 3, menuSouligneEpaisseur: 2,
+  menuSecouer: false, menuSecouerForce: 3, menuSecouerVitesse: 5, menuSecouerNombre: 3, menuSecouerSens: 'horizontal',
+  menuLueur: false, menuLueurForce: 5, menuCouleurLueur: '',
+  menuPastilleDegrade: false, menuCouleurPastille2: '', menuPastilleOmbre: false,
+  menuBordure: false, menuBordureEpaisseur: 2,
 };
 
 // Champs d'un bloc fraîchement ajouté
