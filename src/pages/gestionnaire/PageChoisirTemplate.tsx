@@ -15,6 +15,7 @@ interface Props {
 
 // ─── Configs démo hardcodées pour chaque template ────────────────────────────
 const DEMO_CONFIGS: Record<string, any> = {
+  'boutique-perso': { nomBoutique: 'Ma Boutique' },   // Boutique personnalisée : l'aperçu montre sa mise en page de départ (produits d'exemple ajoutés par SitePreview)
   'boutique-premium': {
     nomBoutique: 'Ma Boutique Premium',
     __produits_demo__: [
@@ -1161,6 +1162,12 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
               desc: "La boutique haut de gamme — style sombre luxueux avec accents dorés. Accueil animé, catalogue, fiche produit avec zoom sur les photos, blog, FAQ, page À propos, contact, ticker défilant en haut de page et footer configurable. Compte acheteur et panier intégrés.",
               icone: '💎', couleur: '#c9a96e', disponible: true, badge: 'Premium', badgeCouleur: '#c9a96e',
               pages: ['Accueil', 'Catalogue', 'Fiche produit', 'Blog', 'FAQ', 'À propos', 'Contact', 'Panier', 'Wishlist', 'Compte'],
+            },
+            {
+              id: 'boutique-perso', titre: 'Boutique personnalisée',
+              desc: "Une boutique sombre et dorée dont vous composez les pages bloc par bloc : accueil, à propos, FAQ, contact, blogue, une page libre, le catalogue et la fiche produit. Couleurs, polices, menu et pied de page entièrement réglables. Compte acheteur et panier intégrés.",
+              icone: '🛍️', couleur: '#c9a96e', disponible: true, badge: 'Nouveau', badgeCouleur: '#c9a96e',
+              pages: ['Accueil', 'Catalogue', 'Fiche produit', 'Blogue', 'FAQ', 'À propos', 'Contact', 'Page libre', 'Panier', 'Compte'],
             },
             {
               id: 'boutique-simple', titre: 'Mono-produit',

@@ -13,6 +13,7 @@ export const PHOTOS: Record<string, string> = {
   // Boutique — Générique
   'boutique-simplisse':    'https://images.pexels.com/photos/230544/pexels-photo-230544.jpeg?auto=compress&cs=tinysrgb&w=800',
   'boutique-premium':      'https://images.pexels.com/photos/1029243/pexels-photo-1029243.jpeg?auto=compress&cs=tinysrgb&w=800',
+  'boutique-perso':        'https://images.pexels.com/photos/1029243/pexels-photo-1029243.jpeg?auto=compress&cs=tinysrgb&w=800',   // photo provisoire (celle du Premium)
   'boutique-simple':       'https://images.pexels.com/photos/5632399/pexels-photo-5632399.jpeg?auto=compress&cs=tinysrgb&w=800',
   'boutique-complete':     'https://images.pexels.com/photos/5632371/pexels-photo-5632371.jpeg?auto=compress&cs=tinysrgb&w=800',
   'boutique-catalogue':    'https://images.pexels.com/photos/5709661/pexels-photo-5709661.jpeg?auto=compress&cs=tinysrgb&w=800',
@@ -160,6 +161,14 @@ export const TEMPLATES: Template[] = [
     groupe: 'boutique-generique',
     description: 'La boutique haut de gamme — style sombre luxueux avec accents dorés. Zoom sur les photos, ticker défilant, page À propos, blog, FAQ, compte acheteur et panier intégrés.',
     fonctionnalites: ['Zoom sur les photos produit', 'Ticker défilant & page À propos', 'Blog & FAQ intégrés', 'Compte acheteur et panier intégrés'],
+    disponible: true, nouveau: true, couleur: '#c9a96e',
+  },
+  {
+    id: 'boutique-perso',
+    nom: 'Boutique personnalisée',
+    groupe: 'boutique-generique',
+    description: "Une boutique sombre et dorée dont vous composez les pages bloc par bloc : accueil, à propos, FAQ, contact, blogue, une page libre, le catalogue et la fiche produit. Couleurs, polices, menu et pied de page entièrement réglables.",
+    fonctionnalites: ['Pages composées par blocs (glisser-déposer)', 'Catalogue et fiche produit en blocs', 'Couleurs, polices, menu et pied de page réglables', 'Panier, compte acheteur et add-ons de boutique intégrés'],
     disponible: true, nouveau: true, couleur: '#c9a96e',
   },
   {

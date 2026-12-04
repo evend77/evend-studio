@@ -22,7 +22,6 @@ import AvisProduitBoutique, { useAvisProduit } from '../pages/boutique/AvisProdu
 import OffreCompteur from './multivendeur/MVOffre';   // add-on « Offres du jour » : compte à rebours (heure du serveur)
 import { BoutiqueSouhaitBouton, BoutiqueSouhaitCarte, BoutiqueSouhaitProduit, BoutiqueSouhaitsAcces, BoutiqueFavorisToast, useCarteSuperposition } from '../components/BoutiqueFavoris';   // add-on « Favoris » : cœurs, icône d'en-tête, notifications
 import { ba, ajouterAuPanier as ajouterAuPanierServeur, messageAcheteur, PROVINCES } from '../pages/boutique/boutiqueAcheteurApi';
-import { useCacherBadge } from './communVitrine';   // option Branding : « Propulsé par e-Vend Studio » masqué
 import { adressePolices, AUCUN_ADDON, bandeauVisible, couleurSuivante, policeCSS } from './pagePersoCommun';
 import type { BlocPage } from './pagePersoCommun';
 import { ContextePage, CSS_SECTIONS, cssMenu, cssTypo } from './BlocsPagePerso';
@@ -246,7 +245,7 @@ export default function TemplateBoutiquePerso({ config: configBrut, siteId, vend
   const raw: any = {};     // catalogue et fiche produit : réglages de départ (ils deviennent configurables aux étapes 3 et 4)
   const estDemoPrem = !!configBrut?.__produits_demo__;   // contenu d'exemple : seulement en démo, jamais sur une vraie boutique
   const apercu = estDemoPrem || !(vendeurId>0);           // galerie de templates : aucun envoi, aucune infolettre
-  const cacherBadge = useCacherBadge(vendeurId||undefined);
+  const cacherBadge = r.footer.afficherPropulse === false;   // add-on « Cacher le branding » (badge_evend_masquer) : posé par SitePreview ; sans add-on, le badge s'affiche toujours
   const urlPolices = adressePolices(r, NOMS_PAGES.reduce((l:BlocPage[],n)=>l.concat(bp.pages[n].content),[]));
   // Lecture de la config du gestionnaire : texte saisi, sinon exemple ; interrupteur actif sauf s'il est coupé ; liste saisie, sinon exemples
   const tx=(sec:string,cle:string,defaut:string):string=>{ const v=raw?.[sec]?.[cle]; return typeof v==='string'&&v.trim()?v.trim():defaut; };
@@ -255,9 +254,7 @@ export default function TemplateBoutiquePerso({ config: configBrut, siteId, vend
   const aListe=(sec:string,cle:string,ok:(x:any)=>boolean):boolean=>estDemoPrem||(Array.isArray(raw?.[sec]?.[cle])&&raw[sec][cle].some((x:any)=>x&&typeof x==='object'&&ok(x)));
   const nbr=(sec:string,cle:string,defaut:number,min:number,max:number):number=>{ const n=Number(raw?.[sec]?.[cle]); return Number.isFinite(n)&&n>=min&&n<=max?Math.round(n):defaut; };
   const optsCarte={ prix:on('catalogue','afficherPrix'), stock:on('catalogue','afficherStock') };
-  const couleurBtn=/^#[0-9a-f]{6}$/i.test(String(raw?.ficheProduit?.boutonCouleur||''))?String(raw.ficheProduit.boutonCouleur):'';
-  const lumi=couleurBtn?(parseInt(couleurBtn.slice(1,3),16)*0.299+parseInt(couleurBtn.slice(3,5),16)*0.587+parseInt(couleurBtn.slice(5,7),16)*0.114)/255:0;
-  const styleBtnProduit:React.CSSProperties=couleurBtn?{ background:couleurBtn,color:lumi>0.55?CTB:CT }:{};
+  const styleBtnCouleur=(c:string):React.CSSProperties=>{ if(!/^#[0-9a-f]{6}$/i.test(String(c||''))) return {}; const l=(parseInt(c.slice(1,3),16)*0.299+parseInt(c.slice(3,5),16)*0.587+parseInt(c.slice(5,7),16)*0.114)/255; return { background:c,color:l>0.55?CTB:CT }; };   // couleur du bouton « Ajouter au panier » (bloc FicheAchat)
   const partager=(reseau:string,titre:string)=>{
     const u=encodeURIComponent(window.location.href), t=encodeURIComponent(titre);
     const url=reseau==='Facebook'?`https://www.facebook.com/sharer/sharer.php?u=${u}`:reseau==='Pinterest'?`https://pinterest.com/pin/create/button/?url=${u}&description=${t}`:`https://twitter.com/intent/tweet?url=${u}&text=${t}`;
@@ -302,7 +299,8 @@ export default function TemplateBoutiquePerso({ config: configBrut, siteId, vend
   const [filtrePrixMax,setFiltrePrixMax] = useState('');
   const [tri,setTri]               = useState<'recent'|'prix_asc'|'prix_desc'|'note'>('recent');
   const [vueCatalogue,setVueCatalogue] = useState<'grille'|'liste'>('grille');
-  const [colonnes,setColonnes]     = useState(()=>{ const n=Number(raw?.catalogue?.colonnes); return n>=2&&n<=4?Math.round(n):3; });
+  const [filtresPanneau,setFiltresPanneau] = useState(()=>typeof window==='undefined'||window.innerWidth>768);   // panneau des filtres du catalogue (ouvert sur ordinateur)
+  const [colonnes,setColonnes]     = useState(()=>{ const g=bp.pages.catalogue.content.filter(b=>(b.type as string)==='CatalogueGrille')[0]; const n=Number(g&&g.props.colonnes); return n>=2&&n<=4?Math.round(n):3; });
   const [photoIdx,setPhotoIdx]     = useState(0);
   const [qteChoisie,setQteChoisie] = useState(1);
   const [varianteChoisie,setVarianteChoisie] = useState<Record<string,string>>({});
@@ -546,29 +544,34 @@ export default function TemplateBoutiquePerso({ config: configBrut, siteId, vend
     </nav>
   );
 
+  // Le catalogue est fait de blocs (entête, outils, grille) que le gestionnaire ordonne. ⚠️ Appelé comme une fonction (pas comme un composant) :
+  // un composant défini ici serait recréé à chaque lettre tapée et la recherche perdrait le focus.
   const PageCatalogue = () => {
-    const [filtresPanneau,setFiltresPanneau] = useState(!isMobile);
-    return (
-      <div style={{ maxWidth:1300,margin:'0 auto',padding:'40px 24px' }}>
-        <div style={{ marginBottom:32 }}><div style={{ fontSize:11,color:cp,fontWeight:700,letterSpacing:'0.2em',textTransform:'uppercase',marginBottom:8 }}>✦ {tx('catalogue','surtitre','Catalogue')}</div><h1 style={{ fontSize:isMobile?28:40,fontWeight:900,color:CT,margin:0 }}>{tx('catalogue','titre','Tous nos produits')}</h1></div>
+    const SC:Record<string,(x:any)=>React.ReactNode> = {
+      CatalogueEntete:(x)=>(
+        <div style={{ marginBottom:32 }}>{x.surtitre&&<div style={{ fontSize:11,color:cp,fontWeight:700,letterSpacing:'0.2em',textTransform:'uppercase',marginBottom:8 }}>✦ {x.surtitre}</div>}{x.titre&&<h1 style={{ fontSize:isMobile?28:40,fontWeight:900,color:CT,margin:0 }}>{x.titre}</h1>}</div>
+      ),
+      CatalogueOutils:(x)=>(
         <div style={{ display:'flex',gap:12,marginBottom:24,alignItems:'center',flexWrap:'wrap' }}>
-          {on('catalogue','afficherRecherche')&&<div style={{ flex:1,minWidth:200,position:'relative' }}>
+          {x.afficherRecherche&&<div style={{ flex:1,minWidth:200,position:'relative' }}>
             <span style={{ position:'absolute',left:14,top:'50%',transform:'translateY(-50%)',color:CD,fontSize:14 }}>🔍</span>
             <input type="text" placeholder="Rechercher..." value={filtreRecherche} maxLength={100} onChange={e=>setFiltreRecherche(limiterSaisie(e.target.value,100))} style={{ ...styleInput,paddingLeft:40,fontSize:13 }}/>
           </div>}
-          <select value={tri} onChange={e=>setTri(e.target.value as any)} style={{ padding:'12px 16px',background:SURF,border:`1px solid ${NEU2}`,borderRadius:10,fontSize:13,color:CT,cursor:'pointer',outline:'none' }}>
+          {x.afficherTri&&<select value={tri} onChange={e=>setTri(e.target.value as any)} style={{ padding:'12px 16px',background:SURF,border:`1px solid ${NEU2}`,borderRadius:10,fontSize:13,color:CT,cursor:'pointer',outline:'none' }}>
             <option value="recent">Plus récents</option><option value="prix_asc">Prix croissant</option><option value="prix_desc">Prix décroissant</option><option value="note">Mieux notés</option>
-          </select>
-          <div style={{ display:'flex',border:`1px solid ${NEU2}`,borderRadius:10,overflow:'hidden' }}>
+          </select>}
+          {x.afficherVue&&<div style={{ display:'flex',border:`1px solid ${NEU2}`,borderRadius:10,overflow:'hidden' }}>
             {(['grille','liste'] as const).map(v=><button key={v} onClick={()=>setVueCatalogue(v)} style={{ padding:'10px 14px',background:vueCatalogue===v?SURF2:'transparent',border:'none',color:vueCatalogue===v?cp:CD,cursor:'pointer',fontSize:16 }}>{v==='grille'?'⊞':'≡'}</button>)}
-          </div>
-          {vueCatalogue==='grille'&&!isMobile&&<div style={{ display:'flex',border:`1px solid ${NEU2}`,borderRadius:10,overflow:'hidden' }}>
+          </div>}
+          {x.afficherColonnes&&vueCatalogue==='grille'&&!isMobile&&<div style={{ display:'flex',border:`1px solid ${NEU2}`,borderRadius:10,overflow:'hidden' }}>
             {[2,3,4].map(n=><button key={n} onClick={()=>setColonnes(n)} style={{ padding:'10px 14px',background:colonnes===n?SURF2:'transparent',border:'none',color:colonnes===n?cp:CD,cursor:'pointer',fontSize:12,fontWeight:700 }}>{n}</button>)}
           </div>}
-          {on('catalogue','afficherFiltres')&&<button onClick={()=>setFiltresPanneau(!filtresPanneau)} style={{ padding:'12px 16px',background:filtresPanneau?`${cp}20`:SURF,border:`1px solid ${filtresPanneau?cp:NEU2}`,borderRadius:10,color:filtresPanneau?cp:CD,fontSize:13,cursor:'pointer',fontWeight:600 }}>⚡ Filtres</button>}
+          {x.afficherFiltres&&<button onClick={()=>setFiltresPanneau(!filtresPanneau)} style={{ padding:'12px 16px',background:filtresPanneau?`${cp}20`:SURF,border:`1px solid ${filtresPanneau?cp:NEU2}`,borderRadius:10,color:filtresPanneau?cp:CD,fontSize:13,cursor:'pointer',fontWeight:600 }}>⚡ Filtres</button>}
         </div>
+      ),
+      CatalogueGrille:(x)=>(
         <div style={{ display:'flex',gap:24,alignItems:'flex-start' }}>
-          {filtresPanneau&&on('catalogue','afficherFiltres')&&<div style={{ width:240,flexShrink:0,background:SURF,border:`1px solid ${NEU}`,borderRadius:14,padding:20,position:'sticky',top:90,maxHeight:'calc(100vh - 110px)',overflowY:'auto' }}>
+          {filtresPanneau&&x.afficherFiltres&&<div style={{ width:240,flexShrink:0,background:SURF,border:`1px solid ${NEU}`,borderRadius:14,padding:20,position:'sticky',top:90,maxHeight:'calc(100vh - 110px)',overflowY:'auto' }}>
             <h3 style={{ fontSize:11,fontWeight:700,color:cp,textTransform:'uppercase',letterSpacing:'0.15em',margin:'0 0 16px' }}>Catégories</h3>
             <div style={{ marginBottom:24 }}>
               <button onClick={()=>setFiltreCat('')} style={{ display:'block',width:'100%',textAlign:'left',padding:'8px 12px',background:!filtreCat?`${cp}20`:'none',border:'none',borderRadius:7,color:!filtreCat?cp:CD,fontSize:13,cursor:'pointer',marginBottom:4 }}>Tous</button>
@@ -582,16 +585,32 @@ export default function TemplateBoutiquePerso({ config: configBrut, siteId, vend
             {(filtreCat||filtreRecherche||filtrePrixMin||filtrePrixMax)&&<button onClick={()=>{setFiltreCat('');setFiltreRecherche('');setFiltrePrixMin('');setFiltrePrixMax('');}} style={{ width:'100%',padding:'10px',background:'rgba(239,68,68,0.15)',border:'1px solid rgba(239,68,68,0.3)',borderRadius:8,color:'#ef4444',fontSize:13,cursor:'pointer',fontWeight:600 }}>✕ Effacer</button>}
           </div>}
           <div style={{ flex:1 }}>
-            <div style={{ marginBottom:16,fontSize:13,color:CD }}><strong style={{ color:CT }}>{produitsFiltres.length}</strong> produit{produitsFiltres.length>1?'s':''}</div>
-            {produitsFiltres.length===0 ? <div style={{ textAlign:'center',padding:'80px 0',color:CD }}><div style={{ fontSize:56,marginBottom:16 }}>🔍</div><h3 style={{ color:CD,fontWeight:600,marginBottom:8 }}>{tx('catalogue','videTitre','Aucun produit')}</h3><p>{tx('catalogue','videTexte','Modifiez vos filtres')}</p></div>
+            {x.afficherCompteur&&<div style={{ marginBottom:16,fontSize:13,color:CD }}><strong style={{ color:CT }}>{produitsFiltres.length}</strong> produit{produitsFiltres.length>1?'s':''}</div>}
+            {produitsFiltres.length===0 ? <div style={{ textAlign:'center',padding:'80px 0',color:CD }}><div style={{ fontSize:56,marginBottom:16 }}>🔍</div><h3 style={{ color:CD,fontWeight:600,marginBottom:8 }}>{x.videTitre}</h3><p>{x.videTexte}</p></div>
             : vueCatalogue==='grille'
-              ? <div style={{ display:'grid',gridTemplateColumns:isMobile?'repeat(2,1fr)':`repeat(${colonnes},1fr)`,gap:isMobile?12:20 }}>{produitsFiltres.map(p=><CarteProduit offre={offreCtx} opts={optsCarte} key={p.id} produit={p} cp={cp} onClick={()=>voirProduit(p)} gid={vendeurId} connecte={!!acheteur} demo={produitsDemo}/>)}</div>
-              : <div style={{ display:'flex',flexDirection:'column',gap:12 }}>{produitsFiltres.map(p=><CarteProduit offre={offreCtx} opts={optsCarte} key={p.id} produit={p} cp={cp} onClick={()=>voirProduit(p)} vue="liste" gid={vendeurId} connecte={!!acheteur} demo={produitsDemo}/>)}</div>}
+              ? <div style={{ display:'grid',gridTemplateColumns:isMobile?'repeat(2,1fr)':`repeat(${colonnes},1fr)`,gap:isMobile?12:20 }}>{produitsFiltres.map(p=><CarteProduit offre={offreCtx} opts={{ prix:x.afficherPrix,stock:x.afficherStock }} key={p.id} produit={p} cp={cp} onClick={()=>voirProduit(p)} gid={vendeurId} connecte={!!acheteur} demo={produitsDemo}/>)}</div>
+              : <div style={{ display:'flex',flexDirection:'column',gap:12 }}>{produitsFiltres.map(p=><CarteProduit offre={offreCtx} opts={{ prix:x.afficherPrix,stock:x.afficherStock }} key={p.id} produit={p} cp={cp} onClick={()=>voirProduit(p)} vue="liste" gid={vendeurId} connecte={!!acheteur} demo={produitsDemo}/>)}</div>}
           </div>
         </div>
-      </div>
+      ),
+    };
+    const contenu=bp.pages.catalogue.content;
+    return (
+      <ContextePage.Provider value={{ reglages: r, mobile: isMobile, edition: false, addons: AUCUN_ADDON, siteId, vendeurId }}>
+        <div style={{ padding:'40px 0' }}>
+          {contenu.map((b,i)=>{
+            const f=SC[b.type];
+            if(!f){   // bloc libre
+              const suiv=contenu[i+1];
+              return <div key={b.props.id} data-ancre={b.props.id}><RenduBlocBoutique type={b.type} props={b.props} suivantFond={suiv&&!SC[suiv.type]?couleurSuivante(suiv,r):pal.fond}/></div>;
+            }
+            return <div key={b.props.id} style={{ maxWidth:1300,margin:'0 auto',padding:'0 24px' }}>{f(b.props)}</div>;
+          })}
+        </div>
+      </ContextePage.Provider>
     );
   };
+
 
   const PageEncheres = () => (
     <div style={{ maxWidth:1300,margin:'0 auto',padding:'40px 24px' }}>
@@ -663,55 +682,65 @@ export default function TemplateBoutiquePerso({ config: configBrut, siteId, vend
     const parutionBloquee=!!p.date_parution&&!ouvertes[p.id];   // pas encore en vente : compte à rebours, aucun achat
     const epuise=p.stock===0||(vSel!==null&&stockDe(vSel)===0);
     const photos = Array.from(new Set([p.photo_principale,...(p.photos||[])].filter(Boolean))) as string[];   // la photo principale est aussi dans « photos » : sans doublon
-    const similaires = on('ficheProduit','afficherSimilaires')?produits.filter(pr=>pr.id!==p.id&&pr.categorie===p.categorie).slice(0,nbr('ficheProduit','similairesNombre',4,1,8)):[];
-
-    return (
-      <div style={{ maxWidth:1300,margin:'0 auto',padding:'40px 24px' }}>
+    // Chaque section de la fiche est un bloc que le gestionnaire place où il veut (colonne gauche, droite ou toute la largeur).
+    // ⚠️ Les sections sont appelées comme des fonctions (pas comme des composants) : le bloc de personnalisation garde ce que l'acheteur a saisi.
+    const RATIOS:Record<string,string>={ carre:'1',portrait:'3 / 4',paysage:'4 / 3' };
+    const tt=(t:string)=>t==='petit'?(isMobile?20:24):t==='grand'?(isMobile?30:44):(isMobile?24:32);
+    const tp=(t:string)=>t==='petit'?28:t==='grand'?46:36;
+    const lstFiche=(l:any,demo:any[],ok:(y:any)=>boolean):any[]=>{ const a=(Array.isArray(l)?l:[]).filter((y:any)=>y&&typeof y==='object'&&ok(y)); return a.length>0?a:(estDemoPrem?demo:[]); };
+    const S:Record<string,(x:any)=>React.ReactNode> = {
+      FicheFil:(x)=>(
         <div style={{ display:'flex',gap:8,alignItems:'center',fontSize:12,color:CD,marginBottom:32 }}>
           <button onClick={()=>naviguer('accueil')} style={{ background:'none',border:'none',color:cp,cursor:'pointer',fontSize:12 }}>Accueil</button>
           <span>›</span><button onClick={()=>naviguer('catalogue')} style={{ background:'none',border:'none',color:cp,cursor:'pointer',fontSize:12 }}>Catalogue</button>
           {p.categorie&&<><span>›</span><button onClick={()=>{setFiltreCat(p.categorie!);naviguer('catalogue');}} style={{ background:'none',border:'none',color:cp,cursor:'pointer',fontSize:12 }}>{p.categorie}</button></>}
           <span>›</span><span style={{ color:CD }}>{p.titre}</span>
         </div>
-
-        <div style={{ display:'grid',gridTemplateColumns:isMobile?'1fr':'1fr 1fr',gap:56,alignItems:'flex-start' }}>
-          {/* Galerie avec zoom */}
+      ),
+      FicheGalerie:(x)=>(
           <div>
-            <div style={{ position:'relative',borderRadius:16,overflow:'hidden',background:SURF,aspectRatio:'1',marginBottom:12,cursor:!on('ficheProduit','afficherZoom')?'default':zoomActif?'zoom-out':'zoom-in' }}
-              onClick={()=>{ if(on('ficheProduit','afficherZoom')) setZoomActif(!zoomActif); }}
+            <div style={{ position:'relative',borderRadius:16,overflow:'hidden',background:SURF,aspectRatio:RATIOS[x.ratio]||'1',marginBottom:12,cursor:!x.afficherZoom?'default':zoomActif?'zoom-out':'zoom-in' }}
+              onClick={()=>{ if(x.afficherZoom) setZoomActif(!zoomActif); }}
               onMouseMove={e=>{const r=e.currentTarget.getBoundingClientRect();setSourisPos({x:((e.clientX-r.left)/r.width)*100,y:((e.clientY-r.top)/r.height)*100});}}>
               {photos.length>0
                 ? <img src={photos[photoIdx]} alt={p.titre} style={{ width:'100%',height:'100%',objectFit:'cover',transition:'transform 0.3s ease',transform:zoomActif?`scale(2) translate(${50-sourisPos.x}%,${50-sourisPos.y}%)`:'scale(1)',transformOrigin:`${sourisPos.x}% ${sourisPos.y}%` }}/>
                 : <div style={{ width:'100%',height:'100%',display:'flex',alignItems:'center',justifyContent:'center',fontSize:80,color:NEU2 }}>{p.emoji||'📦'}</div>}
-              {enPromo&&<span style={{ position:'absolute',top:16,left:16,background:PROMO,color:'#ffffff',fontSize:12,fontWeight:800,padding:'4px 12px',borderRadius:8 }}>SOLDE -{Math.round((1-p.prix_promo!/p.prix)*100)}%</span>}
-              {on('ficheProduit','afficherZoom')&&<div style={{ position:'absolute',bottom:12,right:12,background:'rgba(0,0,0,0.6)',backdropFilter:'blur(4px)',borderRadius:6,padding:'4px 10px',fontSize:11,color:CD }}>{zoomActif?'🔍 Cliquer pour dézoomer':'🔍 Cliquer pour zoomer'}</div>}
+              {x.afficherSolde&&enPromo&&<span style={{ position:'absolute',top:16,left:16,background:PROMO,color:'#ffffff',fontSize:12,fontWeight:800,padding:'4px 12px',borderRadius:8 }}>SOLDE -{Math.round((1-p.prix_promo!/p.prix)*100)}%</span>}
+              {x.afficherZoom&&<div style={{ position:'absolute',bottom:12,right:12,background:'rgba(0,0,0,0.6)',backdropFilter:'blur(4px)',borderRadius:6,padding:'4px 10px',fontSize:11,color:CD }}>{zoomActif?'🔍 Cliquer pour dézoomer':'🔍 Cliquer pour zoomer'}</div>}
             </div>
-            {photos.length>1&&<div style={{ display:'flex',gap:8,flexWrap:'wrap' }}>
+            {x.afficherMiniatures&&photos.length>1&&<div style={{ display:'flex',gap:8,flexWrap:'wrap' }}>
               {photos.map((ph,i)=><div key={i} onClick={()=>{setPhotoIdx(i);setZoomActif(false);}} style={{ width:68,height:68,borderRadius:8,overflow:'hidden',cursor:'pointer',border:`2px solid ${photoIdx===i?cp:NEU2}`,transition:'border-color 0.2s' }}><img src={ph} alt="" style={{ width:'100%',height:'100%',objectFit:'cover' }}/></div>)}
             </div>}
           </div>
+      ),
+      FicheEntete:(x)=>(
+        <>
+            {x.afficherCategorie&&p.categorie&&<div style={{ fontSize:10,color:cp,fontWeight:700,textTransform:'uppercase',letterSpacing:'0.15em',marginBottom:8 }}>{p.categorie}</div>}
+            {x.afficherMarque&&p.marque&&<div style={{ fontSize:11,color:CD,marginBottom:6,textTransform:'uppercase',letterSpacing:'0.1em' }}>{p.marque}</div>}
+            <h1 style={{ fontSize:tt(x.taille),fontWeight:900,color:CT,marginBottom:16,lineHeight:1.15 }}>{p.titre}</h1>
+            {x.afficherAvis&&resumeAvis(p)&&<div style={{ display:'flex',alignItems:'center',gap:10,marginBottom:20 }}><Etoiles note={resumeAvis(p)!.note} taille={16}/><span style={{ fontSize:13,color:CD }}>{resumeAvis(p)!.note.toFixed(1)} ({resumeAvis(p)!.nb} avis)</span><button onClick={()=>setOngletProduit('avis')} style={{ background:'none',border:'none',color:cp,fontSize:12,cursor:'pointer',textDecoration:'underline' }}>Voir les avis</button></div>}
 
-          {/* Infos */}
-          <div>
-            {p.categorie&&<div style={{ fontSize:10,color:cp,fontWeight:700,textTransform:'uppercase',letterSpacing:'0.15em',marginBottom:8 }}>{p.categorie}</div>}
-            {p.marque&&<div style={{ fontSize:11,color:CD,marginBottom:6,textTransform:'uppercase',letterSpacing:'0.1em' }}>{p.marque}</div>}
-            <h1 style={{ fontSize:isMobile?24:32,fontWeight:900,color:CT,marginBottom:16,lineHeight:1.15 }}>{p.titre}</h1>
-            {on('ficheProduit','afficherAvis')&&resumeAvis(p)&&<div style={{ display:'flex',alignItems:'center',gap:10,marginBottom:20 }}><Etoiles note={resumeAvis(p)!.note} taille={16}/><span style={{ fontSize:13,color:CD }}>{resumeAvis(p)!.note.toFixed(1)} ({resumeAvis(p)!.nb} avis)</span><button onClick={()=>setOngletProduit('avis')} style={{ background:'none',border:'none',color:cp,fontSize:12,cursor:'pointer',textDecoration:'underline' }}>Voir les avis</button></div>}
-
+        </>
+      ),
+      FichePrix:(x)=>(
+        <>
             {p.offre_fin&&<OffreCompteur fin={p.offre_fin} heureServeur={heureServeur} onFini={offreCtx.onFini}/>}
             {p.date_parution&&<BoutiqueParutionCountdown dateParution={p.date_parution} gestionnaireId={vendeurId} heureServeur={heureServeur} onOuvert={()=>{ setOuvertes(m=>({...m,[p.id]:true})); setTimeout(()=>{ chargerCatalogue(); },1500); }}/>}
             <div style={{ display:'flex',alignItems:'baseline',gap:12,marginBottom:24 }}>
-              {prixVar!==null ? <span style={{ fontSize:36,fontWeight:900,color:cp }}>{px(prixVar)}</span> : enPromo ? (<><span style={{ fontSize:36,fontWeight:900,color:PROMO }}>{px(p.prix_promo!)}</span><span style={{ fontSize:20,color:CD,textDecoration:'line-through' }}>{px(p.prix)}</span></>) : <span style={{ fontSize:36,fontWeight:900,color:cp }}>{px(p.prix)}</span>}
+              {prixVar!==null ? <span style={{ fontSize:tp(x.taille),fontWeight:900,color:cp }}>{px(prixVar)}</span> : enPromo ? (<><span style={{ fontSize:tp(x.taille),fontWeight:900,color:PROMO }}>{px(p.prix_promo!)}</span><span style={{ fontSize:20,color:CD,textDecoration:'line-through' }}>{px(p.prix)}</span></>) : <span style={{ fontSize:tp(x.taille),fontWeight:900,color:cp }}>{px(p.prix)}</span>}
             </div>
 
             {!parutionBloquee&&p.paliers&&p.paliers.length>0&&<PaliersProduitBoutique produit={p as any} quantite={qteChoisie} variante={Object.values(varianteChoisie).join(' / ')} couleur={cp}/>}
 
-            {!parutionBloquee&&<div style={{ display:'flex',gap:16,marginBottom:20,flexWrap:'wrap' }}>
-              {p.stock!==undefined&&p.stock!==null&&!(enchActive(p)&&p.stock===0)&&<span style={{ fontSize:12,fontWeight:600,color:p.stock>5?'#4ade80':p.stock>0?'#f59e0b':'#ef4444' }}>{enchActive(p)&&p.stock>0?`✓ En stock (${p.stock} disponible${p.stock>1?'s':''})`:p.stock>5?'✅ En stock':p.stock>0?`⚠️ Plus que ${p.stock} !`:'❌ Épuisé'}</span>}
-              {enchActive(p)&&<span style={{ fontSize:12,fontWeight:600,color:'#f59e0b' }}>🔨 {p.stock===undefined||p.stock===null?'1 unité en vente aux enchères':'En stock (1 réservé enchère)'}</span>}
-              {p.sku&&<span style={{ fontSize:11,color:CD }}>SKU: {p.sku}</span>}
+            {!parutionBloquee&&(x.afficherStock||x.afficherSku)&&<div style={{ display:'flex',gap:16,marginBottom:20,flexWrap:'wrap' }}>
+              {x.afficherStock&&p.stock!==undefined&&p.stock!==null&&!(enchActive(p)&&p.stock===0)&&<span style={{ fontSize:12,fontWeight:600,color:p.stock>5?'#4ade80':p.stock>0?'#f59e0b':'#ef4444' }}>{enchActive(p)&&p.stock>0?`✓ En stock (${p.stock} disponible${p.stock>1?'s':''})`:p.stock>5?'✅ En stock':p.stock>0?`⚠️ Plus que ${p.stock} !`:'❌ Épuisé'}</span>}
+              {x.afficherStock&&enchActive(p)&&<span style={{ fontSize:12,fontWeight:600,color:'#f59e0b' }}>🔨 {p.stock===undefined||p.stock===null?'1 unité en vente aux enchères':'En stock (1 réservé enchère)'}</span>}
+              {x.afficherSku&&p.sku&&<span style={{ fontSize:11,color:CD }}>SKU: {p.sku}</span>}
             </div>}
-
+        </>
+      ),
+      FicheOptions:(x)=>(
+        <>
             {!parutionBloquee&&varsPlates.length>0&&(
               <div style={{ marginBottom:18 }}>
                 <div style={{ fontSize:12,fontWeight:700,color:CD,textTransform:'uppercase',letterSpacing:'0.1em',marginBottom:8 }}>Variante</div>
@@ -732,7 +761,7 @@ export default function TemplateBoutiquePerso({ config: configBrut, siteId, vend
 
             {!parutionBloquee&&!venteDirecteBloquee(p)&&vendeurId>0&&!modeDemo&&<BoutiquePersonnalisation key={p.id} gestionnaireId={vendeurId} produitId={p.id} couleur={cp} reference={persoRef}/>}
 
-            {!parutionBloquee&&!venteDirecteBloquee(p)&&<div style={{ marginBottom:20 }}>
+            {x.afficherQuantite&&!parutionBloquee&&!venteDirecteBloquee(p)&&<div style={{ marginBottom:20 }}>
               <div style={{ fontSize:12,fontWeight:700,color:CD,textTransform:'uppercase',letterSpacing:'0.1em',marginBottom:8 }}>Quantité</div>
               <div style={{ display:'flex',alignItems:'center',gap:12 }}>
                 <button onClick={()=>setQteChoisie(q=>Math.max(1,q-1))} style={{ width:42,height:42,borderRadius:8,border:`1px solid ${NEU2}`,background:SURF,color:CT,cursor:'pointer',fontSize:18,fontWeight:700 }}>−</button>
@@ -740,13 +769,16 @@ export default function TemplateBoutiquePerso({ config: configBrut, siteId, vend
                 <button onClick={()=>setQteChoisie(q=>stockMax!=null?Math.min(Math.max(1,stockMax),q+1):q+1)} style={{ width:42,height:42,borderRadius:8,border:`1px solid ${NEU2}`,background:SURF,color:CT,cursor:'pointer',fontSize:18,fontWeight:700,opacity:stockMax!=null&&qteChoisie>=stockMax?0.4:1 }}>+</button>
               </div>
             </div>}
-
+        </>
+      ),
+      FicheAchat:(x)=>(
+        <>
             <div style={{ display:'flex',gap:10,marginBottom:20,flexWrap:'wrap' }}>
               <BoutiqueSouhaitProduit zone="avant_panier" enLigne gestionnaireId={vendeurId} produitId={p.id} connecte={!!acheteur} demo={produitsDemo} masque={parutionBloquee&&cfgParution.bloquer_wishlist}/>
               {parutionBloquee&&(cfgParution.afficher_message_atc&&cfgParution.texte_atc_bloque
                 ? <div style={{ flex:1,padding:'14px 16px',borderRadius:12,background:'rgba(251,191,36,0.12)',border:'1px solid rgba(251,191,36,0.4)',color:'#fcd34d',fontSize:14,fontWeight:700,textAlign:'center' }}>{cfgParution.texte_atc_bloque}</div>
                 : <button disabled style={{ flex:1,...styleBtn,padding:'16px 24px',fontSize:15,opacity:0.5,cursor:'not-allowed' }}>⏳ Pas encore disponible</button>)}
-              {!parutionBloquee&&!venteDirecteBloquee(p)&&<button onClick={()=>ajouterAuPanier(p)} disabled={epuise} style={{ flex:1,...styleBtn,...styleBtnProduit,padding:'16px 24px',fontSize:15,opacity:epuise?0.5:1,cursor:epuise?'not-allowed':'pointer' }}>{epuise?'ÉPUISÉ':'🛒 '+tx('ficheProduit','boutonLabel','Ajouter au panier').toUpperCase()}</button>}
+              {!parutionBloquee&&!venteDirecteBloquee(p)&&<button onClick={()=>ajouterAuPanier(p)} disabled={epuise} style={{ flex:1,...styleBtn,...styleBtnCouleur(x.boutonCouleur),padding:'16px 24px',fontSize:15,opacity:epuise?0.5:1,cursor:epuise?'not-allowed':'pointer' }}>{epuise?'ÉPUISÉ':'🛒 '+(x.boutonTexte||'Ajouter au panier').toUpperCase()}</button>}
               <BoutiqueSouhaitProduit zone="apres_panier" enLigne gestionnaireId={vendeurId} produitId={p.id} connecte={!!acheteur} demo={produitsDemo} masque={parutionBloquee&&cfgParution.bloquer_wishlist}/>
             </div>
 
@@ -756,26 +788,36 @@ export default function TemplateBoutiquePerso({ config: configBrut, siteId, vend
             <FaireOffreBoutique gestionnaireId={vendeurId} produitId={p.id} prix={prixVar!==null?prixVar:enPromo?p.prix_promo!:p.prix} variante={Object.values(varianteChoisie).join(' / ')}
               varianteRequise={varManquante||!!(p.variantes&&p.variantes.some(v=>Array.isArray(v.valeurs)&&!varianteChoisie[v.nom]))} masque={p.stock===0||parutionBloquee} couleurAccent={cp} isDemo={modeDemo}
               allerConnexion={()=>{ setAvisPanier('Connectez-vous pour faire une offre.'); naviguer('login'); }} onPanier={()=>{ setVueCompte('panier'); naviguer('compte'); }}/>
-
-            {aListe('ficheProduit','reassurance',x=>!!x.texte)&&<div style={{ background:SURF,border:`1px solid ${NEU}`,borderRadius:12,padding:'14px 16px',marginBottom:24 }}>
-              {lst('ficheProduit','reassurance',DEMO.reassurance,x=>!!x.texte).slice(0,5).map(({ico,texte:txt}:any,i:number)=>(
+        </>
+      ),
+      FicheReassurance:(x)=>{
+        const liR=lstFiche(x.elements,DEMO.reassurance,y=>!!y.texte).slice(0,5);
+        return (
+          <>
+            {liR.length>0&&<div style={{ background:SURF,border:`1px solid ${NEU}`,borderRadius:12,padding:'14px 16px',marginBottom:24 }}>
+              {liR.map(({ico,texte:txt}:any,i:number)=>(
                 <div key={i} style={{ display:'flex',alignItems:'center',gap:10,padding:'6px 0',borderBottom:'1px solid #1a1a1a',fontSize:13,color:CD }}><span>{ico}</span><span>{txt}</span></div>
               ))}
             </div>}
-
-            {on('ficheProduit','afficherPartage')&&<div style={{ display:'flex',gap:8,alignItems:'center' }}>
+          </>
+        );
+      },
+      FichePartage:(x)=>(
+        <>
+            {<div style={{ display:'flex',gap:8,alignItems:'center' }}>
               <span style={{ fontSize:12,color:CD }}>Partager :</span>
               {[['Facebook','🔵'],['Pinterest','📌'],['X','𝕏']].map(([nom,ico])=>(
                 <button key={nom as string} onClick={()=>partager(nom as string,p.titre)} style={{ padding:'6px 12px',background:SURF,border:`1px solid ${NEU2}`,borderRadius:6,color:CD,fontSize:12,cursor:'pointer',display:'flex',alignItems:'center',gap:4 }}>{ico} {nom}</button>
               ))}
             </div>}
-          </div>
-        </div>
-
-        {/* Onglets */}
+        </>
+      ),
+      FicheOnglets:(x)=>{
+        const liL=lstFiche(x.livraisonInfos,DEMO.livraisonInfos,y=>!!(y.titre||y.delai||y.info)).slice(0,6);
+        return (
         <div style={{ marginTop:56,borderTop:`1px solid ${BORD}`,paddingTop:40 }}>
           <div style={{ display:'flex',gap:0,borderBottom:`1px solid ${NEU}`,marginBottom:32 }}>
-            {([['description','Description'],['avis',avisReel?`Avis (${avisProd.etat!.total})`:'Avis'],['livraison','Livraison']] as const).filter(([id])=>id!=='avis'||(on('ficheProduit','afficherAvis')&&(produitsDemo||avisReel))).map(([id,label])=>(
+            {([['description','Description'],['avis',avisReel?`Avis (${avisProd.etat!.total})`:'Avis'],['livraison','Livraison']] as const).filter(([id])=>id==='description'||(id==='livraison'&&x.afficherLivraison&&liL.length>0)||(id==='avis'&&x.afficherAvis&&(produitsDemo||avisReel))).map(([id,label])=>(
               <button key={id} onClick={()=>setOngletProduit(id)} style={{ padding:'14px 24px',background:'none',border:'none',borderBottom:`2px solid ${ongletProduit===id?cp:'transparent'}`,color:ongletProduit===id?cp:CD,fontSize:14,fontWeight:ongletProduit===id?700:500,cursor:'pointer',marginBottom:-1,transition:'all 0.2s',letterSpacing:'0.04em' }}>{label}</button>
             ))}
           </div>
@@ -790,7 +832,7 @@ export default function TemplateBoutiquePerso({ config: configBrut, siteId, vend
           )}
           {ongletProduit==='livraison'&&(
             <div style={{ maxWidth:560 }}>
-              {lst('ficheProduit','livraisonInfos',DEMO.livraisonInfos,x=>!!(x.titre||x.delai||x.info)).slice(0,6).map(({ico,titre,delai,info}:any,i:number)=>(
+              {liL.map(({ico,titre,delai,info}:any,i:number)=>(
                 <div key={i} style={{ display:'flex',gap:16,padding:'18px 0',borderBottom:`1px solid ${NEU}` }}>
                   <div style={{ width:44,height:44,borderRadius:10,background:`${cp}15`,border:`1px solid ${BORD}`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:20,flexShrink:0 }}>{ico}</div>
                   <div><div style={{ fontSize:14,fontWeight:700,color:CT,marginBottom:4 }}>{titre}</div><div style={{ fontSize:13,color:cp,marginBottom:4 }}>{delai}</div><div style={{ fontSize:12,color:CD }}>{info}</div></div>
@@ -799,20 +841,61 @@ export default function TemplateBoutiquePerso({ config: configBrut, siteId, vend
             </div>
           )}
         </div>
-
+        );
+      },
+      FicheQuestions:(x)=>(
+        <>
         {/* Add-on « Questions sur le produit » : bloc caché par le serveur si l'add-on ou l'interrupteur est coupé */}
         <QuestionsProduitBoutique gestionnaireId={vendeurId} produitId={p.id} couleurAccent={cp} isDemo={modeDemo}
           allerConnexion={()=>{ setAvisPanier('Connectez-vous pour poser une question.'); naviguer('login'); }}/>
-
-        {/* Similaires */}
-        {similaires.length>0&&<div style={{ marginTop:72,paddingTop:48,borderTop:`1px solid ${BORD}` }}>
-          <div style={{ fontSize:11,color:cp,fontWeight:700,letterSpacing:'0.2em',textTransform:'uppercase',marginBottom:10 }}>✦ {tx('ficheProduit','similairesSurtitre','Vous aimerez aussi')}</div>
-          <h2 style={{ fontSize:isMobile?24:32,fontWeight:900,color:CT,marginBottom:28 }}>{tx('ficheProduit','similairesTitre','Produits similaires')}</h2>
-          <div style={{ display:'grid',gridTemplateColumns:isMobile?'repeat(2,1fr)':`repeat(${Math.min(4,nbr('ficheProduit','similairesNombre',4,1,8))},1fr)`,gap:16 }}>
-            {similaires.map(p=><CarteProduit offre={offreCtx} opts={optsCarte} key={p.id} produit={p} cp={cp} onClick={()=>voirProduit(p)} gid={vendeurId} connecte={!!acheteur} demo={produitsDemo}/>)}
+        </>
+      ),
+      FicheSimilaires:(x)=>{
+        const sim=produits.filter(pr=>pr.id!==p.id&&pr.categorie===p.categorie).slice(0,Math.max(1,Math.min(8,Number(x.nombre)||4)));
+        return (
+          <>
+        {sim.length>0&&<div style={{ marginTop:72,paddingTop:48,borderTop:`1px solid ${BORD}` }}>
+          {x.surtitre&&<div style={{ fontSize:11,color:cp,fontWeight:700,letterSpacing:'0.2em',textTransform:'uppercase',marginBottom:10 }}>✦ {x.surtitre}</div>}
+          {x.titre&&<h2 style={{ fontSize:isMobile?24:32,fontWeight:900,color:CT,marginBottom:28 }}>{x.titre}</h2>}
+          <div style={{ display:'grid',gridTemplateColumns:isMobile?'repeat(2,1fr)':`repeat(${Math.min(4,Math.max(1,Number(x.nombre)||4))},1fr)`,gap:16 }}>
+            {sim.map(p=><CarteProduit offre={offreCtx} opts={optsCarte} key={p.id} produit={p} cp={cp} onClick={()=>voirProduit(p)} gid={vendeurId} connecte={!!acheteur} demo={produitsDemo}/>)}
           </div>
         </div>}
-      </div>
+          </>
+        );
+      },
+    };
+
+    // Mise en page : les blocs « gauche » et « droite » qui se suivent forment une rangée à deux colonnes ; un bloc « pleine largeur » ou libre coupe la rangée.
+    const contenu=bp.pages.produit.content;
+    const rangs:React.ReactNode[]=[];
+    let colG:React.ReactNode[]=[], colD:React.ReactNode[]=[];
+    const vider=(k:string)=>{
+      if(!colG.length&&!colD.length) return;
+      rangs.push(<div key={'rangee-'+k} style={{ maxWidth:1300,margin:'0 auto',padding:'0 24px' }}><div style={{ display:'grid',gridTemplateColumns:isMobile?'1fr':'1fr 1fr',gap:isMobile?32:56,alignItems:'flex-start' }}>
+        {colG.length>0&&<div>{colG}</div>}{colD.length>0&&<div style={{ gridColumn:!isMobile&&!colG.length?2:undefined }}>{colD}</div>}
+      </div></div>);
+      colG=[]; colD=[];
+    };
+    contenu.forEach((b,i)=>{
+      const f=S[b.type];
+      if(!f){   // bloc libre (titre, texte et image, vidéo, séparateur, bandeau)
+        vider(b.props.id);
+        const suiv=contenu[i+1];
+        rangs.push(<div key={b.props.id} data-ancre={b.props.id}><RenduBlocBoutique type={b.type} props={b.props} suivantFond={suiv&&!S[suiv.type]?couleurSuivante(suiv,r):pal.fond}/></div>);
+        return;
+      }
+      const col=b.props.colonne;
+      if(col==='gauche') colG.push(<div key={b.props.id}>{f(b.props)}</div>);
+      else if(col==='droite') colD.push(<div key={b.props.id}>{f(b.props)}</div>);
+      else { vider(b.props.id); rangs.push(<div key={b.props.id} style={{ maxWidth:1300,margin:'0 auto',padding:'0 24px' }}>{f(b.props)}</div>); }
+    });
+    vider('fin');
+
+    return (
+      <ContextePage.Provider value={{ reglages: r, mobile: isMobile, edition: false, addons: AUCUN_ADDON, siteId, vendeurId }}>
+        <div style={{ padding:'40px 0' }}>{rangs}</div>
+      </ContextePage.Provider>
     );
   };
 
@@ -1032,7 +1115,7 @@ export default function TemplateBoutiquePerso({ config: configBrut, siteId, vend
       <ContexteBoutique.Provider value={donnees}>
         <main style={{ flex:1 }}>
           {page==='accueil'   && blocsDe('accueil')}
-          {page==='catalogue' && <PageCatalogue/>}
+          {page==='catalogue' && PageCatalogue()}
           {page==='offres'    && <PageOffres/>}
           {page==='encheres'  && <PageEncheres/>}
           {page==='produit'   && PageProduit()}   {/* appelée comme fonction : le bloc de personnalisation garde ce que l'acheteur a saisi quand la quantité ou la variante change */}

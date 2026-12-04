@@ -13,6 +13,7 @@ export interface LienMenu { page: string; libelle: string; visible: boolean; }
 export interface LienPied { libelle: string; cible: string; url: string; }
 export interface ColonnePied { titre: string; liens: LienPied[]; }
 export interface PiedBoutique {
+  afficherPropulse?: boolean;   // jamais enregistré : posé par SitePreview selon l'add-on « Cacher le branding » (false = badge masqué)
   nomBoutique: string; slogan: string; couleurFond: string; couleurTexte: string;
   reseaux: Record<string, string>;
   colonnes: ColonnePied[];
@@ -128,16 +129,42 @@ export const BLOCS_BOUTIQUE_DEFAUT: Record<TypeBlocBoutique, any> = {
   Coordonnees: { ...SECTION_DEFAUT, titre: 'Nos coordonnées', adresse: '', telephone: '', courriel: '', heures: '', afficherCarte: false, urlCarte: '' },
 };
 
+// ─── Blocs fonctionnels de la fiche produit ───
+// Ils se placent dans une colonne (gauche ou droite) ou sur toute la largeur (pleine). ⚠️ Même liste que BLOCS_FICHE du serveur.
+export type ColonneFiche = 'gauche' | 'droite' | 'pleine';
+export const BLOCS_FICHE_DEFAUT: Record<string, any> = {
+  FicheFil: { colonne: 'pleine' },
+  FicheGalerie: { colonne: 'gauche', afficherZoom: true, afficherMiniatures: true, afficherSolde: true, ratio: 'carre' },
+  FicheEntete: { colonne: 'droite', afficherCategorie: true, afficherMarque: true, afficherAvis: true, taille: 'moyen' },
+  FichePrix: { colonne: 'droite', afficherStock: true, afficherSku: true, taille: 'moyen' },
+  FicheOptions: { colonne: 'droite', afficherQuantite: true },
+  FicheAchat: { colonne: 'droite', boutonTexte: 'Ajouter au panier', boutonCouleur: '' },
+  FicheReassurance: { colonne: 'droite', elements: [] },
+  FichePartage: { colonne: 'droite' },
+  FicheOnglets: { colonne: 'pleine', afficherAvis: true, afficherLivraison: true, livraisonInfos: [] },
+  FicheQuestions: { colonne: 'pleine' },
+  FicheSimilaires: { colonne: 'pleine', surtitre: 'Vous aimerez aussi', titre: 'Produits similaires', nombre: 4 },
+};
+export const BLOCS_FICHE: string[] = Object.keys(BLOCS_FICHE_DEFAUT);
+
+// ─── Blocs fonctionnels du catalogue ─── ⚠️ Même liste que BLOCS_CATALOGUE du serveur.
+export const BLOCS_CATALOGUE_DEFAUT: Record<string, any> = {
+  CatalogueEntete: { surtitre: 'Catalogue', titre: 'Tous nos produits' },
+  CatalogueOutils: { afficherRecherche: true, afficherTri: true, afficherVue: true, afficherColonnes: true, afficherFiltres: true },
+  CatalogueGrille: { afficherFiltres: true, afficherCompteur: true, colonnes: '3', afficherPrix: true, afficherStock: true, videTitre: 'Aucun produit', videTexte: 'Modifiez vos filtres' },
+};
+export const BLOCS_CATALOGUE: string[] = Object.keys(BLOCS_CATALOGUE_DEFAUT);
+
 // Blocs permis (⚠️ même répartition que BLOCS_LIBRES / BOUTIQUE_LIBRES du serveur)
 const LIBRES = ['Titre', 'TexteImage', 'Galerie', 'Colonnes', 'Carrousel', 'Services', 'Horaires', 'Temoignages', 'FAQ', 'Video', 'Contact', 'Bandeau', 'Separateur'];
 const BOUTIQUE = Object.keys(BLOCS_BOUTIQUE_DEFAUT);
 export const BLOCS_PAGE_LIBRE: string[] = [...LIBRES, ...BOUTIQUE];
 export const BLOCS_PAR_PAGE: Record<NomPage, string[]> = {
   accueil: BLOCS_PAGE_LIBRE, apropos: BLOCS_PAGE_LIBRE, faq: BLOCS_PAGE_LIBRE, contact: BLOCS_PAGE_LIBRE, blog: BLOCS_PAGE_LIBRE, libre: BLOCS_PAGE_LIBRE,
-  catalogue: LIBRES,   // étape 4 : blocs du catalogue
-  produit: ['Titre', 'TexteImage', 'Video', 'Separateur', 'Bandeau'],   // étape 3 : blocs de la fiche produit
+  catalogue: [...LIBRES, ...BLOCS_CATALOGUE],
+  produit: ['Titre', 'TexteImage', 'Video', 'Separateur', 'Bandeau', ...BLOCS_FICHE],
 };
-export const defautDuBloc = (type: string): any => (Object.prototype.hasOwnProperty.call(BLOCS_BOUTIQUE_DEFAUT, type) ? (BLOCS_BOUTIQUE_DEFAUT as any)[type] : Object.prototype.hasOwnProperty.call(BLOCS_DEFAUT, type) ? (BLOCS_DEFAUT as any)[type] : null);
+export const defautDuBloc = (type: string): any => (Object.prototype.hasOwnProperty.call(BLOCS_BOUTIQUE_DEFAUT, type) ? (BLOCS_BOUTIQUE_DEFAUT as any)[type] : Object.prototype.hasOwnProperty.call(BLOCS_FICHE_DEFAUT, type) ? BLOCS_FICHE_DEFAUT[type] : Object.prototype.hasOwnProperty.call(BLOCS_CATALOGUE_DEFAUT, type) ? BLOCS_CATALOGUE_DEFAUT[type] : Object.prototype.hasOwnProperty.call(BLOCS_DEFAUT, type) ? (BLOCS_DEFAUT as any)[type] : null);
 
 // ─── Pages de départ (modifiables) ───
 const b = (type: string, id: string, props: any = {}): BlocPage => ({ type: type as any, props: { id, ...props } });
@@ -152,8 +179,8 @@ export const PAGES_DEPART: Record<NomPage, BlocPage[]> = {
   contact: [b('Titre', 'Titre-depart', { surtitre: 'Contact', titre: 'Nous contacter', sousTitre: '', alignement: 'centre' }), b('Coordonnees', 'Coordonnees-depart'), b('Contact', 'Contact-depart', { titre: 'Écrivez-nous' })],
   blog: [b('Titre', 'Titre-depart', { surtitre: 'Blogue', titre: 'Notre univers', sousTitre: '', alignement: 'centre' }), b('ListeBlog', 'Blog-depart', { surtitre: '', titre: '' })],
   libre: [b('Titre', 'Titre-depart', { surtitre: '', titre: 'Votre titre', sousTitre: 'Cette page est libre : ajoutez les blocs que vous voulez.', alignement: 'centre' })],
-  catalogue: [],
-  produit: [],
+  catalogue: ['CatalogueEntete', 'CatalogueOutils', 'CatalogueGrille'].map(t => b(t, `${t}-depart`)),
+  produit: ['FicheFil', 'FicheGalerie', 'FicheEntete', 'FichePrix', 'FicheOptions', 'FicheAchat', 'FicheReassurance', 'FichePartage', 'FicheOnglets', 'FicheQuestions', 'FicheSimilaires'].map(t => b(t, `${t}-depart`)),
 };
 
 export interface PageBoutique { content: BlocPage[]; }
@@ -174,6 +201,8 @@ function completerBlocs(page: any, nom: NomPage): PageBoutique {
     props.id = props.id || `${type}-${i}`;
     content.push({ type: type as any, props });
   });
+  // La fiche produit et le catalogue ne restent jamais vides : sans bloc, on remet la mise en page de départ
+  if ((nom === 'produit' || nom === 'catalogue') && content.length === 0) return { content: PAGES_DEPART[nom].map(x => ({ type: x.type, props: { ...defautDuBloc(x.type), ...x.props } })) };
   return { content };
 }
 

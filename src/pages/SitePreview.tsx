@@ -33,6 +33,7 @@ import TemplateSpectacle              from '../templates/TemplateSpectacle';
 import TemplateReservationTable       from '../templates/TemplateReservationTable';
 import TemplatePriseRdv               from '../templates/TemplatePriseRdv';
 import TemplatePagePerso              from '../templates/TemplatePagePerso';
+import TemplateBoutiquePerso          from '../templates/TemplateBoutiquePerso';   // Boutique personnalisée (boutique-perso)
 import TemplateCagnotteClassique      from '../templates/TemplateCagnotteClassique';
 import TemplateCagnotteCause          from '../templates/TemplateCagnotteCause';
 import TemplateCagnotteHorizon        from '../templates/TemplateCagnotteHorizon';
@@ -111,7 +112,7 @@ import TemplateBoutiqueSimplisseMode, { migrerMode } from '../templates/Template
 import TemplateBoutiquePremium        from '../templates/TemplateBoutiquePremium';
 import TemplateBoutiqueBeaute         from '../templates/TemplateBoutiqueBeaute';
 import TemplateMultiVendeurPremium    from '../templates/multivendeur/TemplateMultiVendeurPremium';
-import { configPremiumAvecBadge, configSimplisseAvecBadge, configSimpleAvecBadge, configCompleteAvecBadge, configCatalogueAvecBadge, configModeAvecBadge, configFermeAvecBadge, configArtisanAvecBadge, configAutoAvecBadge, configJouetsAvecBadge, configGothiqueAvecBadge, configBDAvecBadge, configFuturisteAvecBadge, configTechAvecBadge, configRoseAvecBadge, configBonbonAvecBadge, configSoleilAvecBadge, configSentierAvecBadge, configChantierAvecBadge, configCafeAvecBadge, configSakuraAvecBadge, configSportAvecBadge, configJoyauAvecBadge, configEcumeAvecBadge, configAudaceAvecBadge, configCarnavalAvecBadge, configPatchworkAvecBadge, configVigieAvecBadge, configAuroreAvecBadge, configGalerieAvecBadge, configRallyeAvecBadge, configPaonAvecBadge, configPopAvecBadge, configNocturneAvecBadge, configOrbiteAvecBadge, configRetroAvecBadge, configArcadeAvecBadge, configVapeurAvecBadge } from '../templates/shared/addons/badgeEvendMasquer';
+import { configBoutiquePersoAvecBadge, configPremiumAvecBadge, configSimplisseAvecBadge, configSimpleAvecBadge, configCompleteAvecBadge, configCatalogueAvecBadge, configModeAvecBadge, configFermeAvecBadge, configArtisanAvecBadge, configAutoAvecBadge, configJouetsAvecBadge, configGothiqueAvecBadge, configBDAvecBadge, configFuturisteAvecBadge, configTechAvecBadge, configRoseAvecBadge, configBonbonAvecBadge, configSoleilAvecBadge, configSentierAvecBadge, configChantierAvecBadge, configCafeAvecBadge, configSakuraAvecBadge, configSportAvecBadge, configJoyauAvecBadge, configEcumeAvecBadge, configAudaceAvecBadge, configCarnavalAvecBadge, configPatchworkAvecBadge, configVigieAvecBadge, configAuroreAvecBadge, configGalerieAvecBadge, configRallyeAvecBadge, configPaonAvecBadge, configPopAvecBadge, configNocturneAvecBadge, configOrbiteAvecBadge, configRetroAvecBadge, configArcadeAvecBadge, configVapeurAvecBadge } from '../templates/shared/addons/badgeEvendMasquer';
 import EffetsBoutiqueSolo             from '../components/EffetsBoutiqueSolo';   // add-on « Effets de boutique » : décorations de saison / de vente et musique de fond
 
 const API_BASE = '/api';
@@ -156,7 +157,7 @@ const estArcadeBoutique = (t: string) => t === 'boutique-arcade';
 const estVapeurBoutique = (t: string) => t === 'boutique-vapeur';
 const estModeBoutique = (t: string) => t.startsWith('boutique-simplisse-mode');
 const estSimplisseSeul = (t: string) => (t.startsWith('boutique-simplisse') && !t.startsWith('boutique-simplisse-mode')) || estMonoProduit(t) || estCompleteBoutique(t) || estCatalogueBoutique(t) || estAgricoleBoutique(t) || estArtisanBoutique(t) || estAutoBoutique(t) || estJouetsBoutique(t) || estGothiqueBoutique(t) || estBDBoutique(t) || estFuturisteBoutique(t) || estTechBoutique(t) || estRoseBoutique(t) || estBonbonBoutique(t) || estSoleilBoutique(t) || estSentierBoutique(t) || estChantierBoutique(t) || estCafeBoutique(t) || estSakuraBoutique(t) || estSportBoutique(t) || estJoyauBoutique(t) || estEcumeBoutique(t) || estAudaceBoutique(t) || estCarnavalBoutique(t) || estPatchworkBoutique(t) || estVigieBoutique(t) || estAuroreBoutique(t) || estGalerieBoutique(t) || estRallyeBoutique(t) || estPaonBoutique(t) || estPopBoutique(t) || estNocturneBoutique(t) || estOrbiteBoutique(t) || estRetroBoutique(t) || estArcadeBoutique(t) || estVapeurBoutique(t) || estModeBoutique(t);
-const estBoutiqueSolo = (t: string) => ['boutique-premium', 'boutique-simplisse', 'boutique-beaute'].some(p => t.startsWith(p)) || estMonoProduit(t) || estCompleteBoutique(t) || estCatalogueBoutique(t) || estAgricoleBoutique(t) || estArtisanBoutique(t) || estAutoBoutique(t) || estJouetsBoutique(t) || estGothiqueBoutique(t) || estBDBoutique(t) || estFuturisteBoutique(t) || estTechBoutique(t) || estRoseBoutique(t) || estBonbonBoutique(t) || estSoleilBoutique(t) || estSentierBoutique(t) || estChantierBoutique(t) || estCafeBoutique(t) || estSakuraBoutique(t) || estSportBoutique(t) || estJoyauBoutique(t) || estEcumeBoutique(t) || estAudaceBoutique(t) || estCarnavalBoutique(t) || estPatchworkBoutique(t) || estVigieBoutique(t) || estAuroreBoutique(t) || estGalerieBoutique(t) || estRallyeBoutique(t) || estPaonBoutique(t) || estPopBoutique(t) || estNocturneBoutique(t) || estOrbiteBoutique(t) || estRetroBoutique(t) || estArcadeBoutique(t) || estVapeurBoutique(t);
+const estBoutiqueSolo = (t: string) => ['boutique-premium', 'boutique-perso', 'boutique-simplisse', 'boutique-beaute'].some(p => t.startsWith(p)) || estMonoProduit(t) || estCompleteBoutique(t) || estCatalogueBoutique(t) || estAgricoleBoutique(t) || estArtisanBoutique(t) || estAutoBoutique(t) || estJouetsBoutique(t) || estGothiqueBoutique(t) || estBDBoutique(t) || estFuturisteBoutique(t) || estTechBoutique(t) || estRoseBoutique(t) || estBonbonBoutique(t) || estSoleilBoutique(t) || estSentierBoutique(t) || estChantierBoutique(t) || estCafeBoutique(t) || estSakuraBoutique(t) || estSportBoutique(t) || estJoyauBoutique(t) || estEcumeBoutique(t) || estAudaceBoutique(t) || estCarnavalBoutique(t) || estPatchworkBoutique(t) || estVigieBoutique(t) || estAuroreBoutique(t) || estGalerieBoutique(t) || estRallyeBoutique(t) || estPaonBoutique(t) || estPopBoutique(t) || estNocturneBoutique(t) || estOrbiteBoutique(t) || estRetroBoutique(t) || estArcadeBoutique(t) || estVapeurBoutique(t);
 
 interface SitePreviewProps {
   vendeurIdProp?: number | string;
@@ -2121,7 +2122,7 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
 
   // Add-on Analytique — track le chargement du site, respecte le consentement
   // cookie du visiteur. Jamais actif en mode démo ni sans vendeurId.
-  useAnalytics(vendeurId, !isDemo && !!options?.analytique && !(forceTemplate || siteData?.template_id || '').startsWith('multi-vendeur-premium') && !(forceTemplate || siteData?.template_id || '').startsWith('boutique-premium') && !estSimplisseSeul(forceTemplate || siteData?.template_id || ''));   // le template Multi-vendeur Premium suit ses pages internes lui-même ; la boutique Premium utilise son propre add-on Analytique (useBoutiqueAnalytique)
+  useAnalytics(vendeurId, !isDemo && !!options?.analytique && !(forceTemplate || siteData?.template_id || '').startsWith('multi-vendeur-premium') && !(forceTemplate || siteData?.template_id || '').startsWith('boutique-premium') && !(forceTemplate || siteData?.template_id || '').startsWith('boutique-perso') && !estSimplisseSeul(forceTemplate || siteData?.template_id || ''));   // le template Multi-vendeur Premium suit ses pages internes lui-même ; la boutique Premium utilise son propre add-on Analytique (useBoutiqueAnalytique)
 
   if (loading) return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'sans-serif', flexDirection: 'column', gap: 16, background: '#0d0d0d' }}>
@@ -2344,6 +2345,11 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
       // Add-on « Cacher le branding » : badge « Propulsé par » masqué seulement si l'add-on est activé
       return <TemplateBoutiqueSimple config={isDemo ? configDemo : configSimpleAvecBadge(configDemo, addonsBoutique)} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
     }
+    if (templateId === 'boutique-perso') {
+      // Add-on « Cacher le branding » : badge « Propulsé par » masqué seulement si l'add-on est activé
+      const configDemo = isDemo ? { ...config, __produits_demo__: DEMO_PRODUITS_PREMIUM } : config;
+      return <TemplateBoutiquePerso config={isDemo ? configDemo : configBoutiquePersoAvecBadge(configDemo, addonsBoutique)} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
+    }
     if (templateId.startsWith('boutique-premium')) {
       const configDemo = isDemo
         ? { ...config, __produits_demo__: DEMO_PRODUITS_PREMIUM }
@@ -2407,6 +2413,11 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
       // Add-on « Cacher le branding » : badge « Propulsé par » masqué seulement si l'add-on est activé
       return <TemplateBoutiqueSimple config={isDemo ? configDemo : configSimpleAvecBadge(configDemo, addonsBoutique)} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
     }
+    if (templateId === 'boutique-perso') {
+      // Add-on « Cacher le branding » : badge « Propulsé par » masqué seulement si l'add-on est activé
+      const configDemo = isDemo ? { ...config, __produits_demo__: DEMO_PRODUITS_PREMIUM } : config;
+      return <TemplateBoutiquePerso config={isDemo ? configDemo : configBoutiquePersoAvecBadge(configDemo, addonsBoutique)} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
+    }
     if (templateId.startsWith('boutique-premium')) {
       const configDemo = isDemo
         ? { ...config, __produits_demo__: DEMO_PRODUITS_PREMIUM }
@@ -2469,6 +2480,11 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
       const configDemo = isDemo ? { ...config, __produits_demo__: DEMO_PRODUITS_MONO } : config;
       // Add-on « Cacher le branding » : badge « Propulsé par » masqué seulement si l'add-on est activé
       return <TemplateBoutiqueSimple config={isDemo ? configDemo : configSimpleAvecBadge(configDemo, addonsBoutique)} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
+    }
+    if (templateId === 'boutique-perso') {
+      // Add-on « Cacher le branding » : badge « Propulsé par » masqué seulement si l'add-on est activé
+      const configDemo = isDemo ? { ...config, __produits_demo__: DEMO_PRODUITS_PREMIUM } : config;
+      return <TemplateBoutiquePerso config={isDemo ? configDemo : configBoutiquePersoAvecBadge(configDemo, addonsBoutique)} siteId={siteId} vendeurId={Number(vendeurId || 0)} />;
     }
     if (templateId.startsWith('boutique-premium')) {
       const configDemo = isDemo
@@ -2565,7 +2581,7 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
       {/* Vérificateur d'âge — actif seulement si l'add-on est activé, jamais en mode démo.
           Le template Multi-vendeur Premium monte le sien (règle forfait/add-on) : on ne le double pas ici,
           sinon deux fenêtres s'empilent et il faut cliquer deux fois pour la fermer. */}
-      {!isDemo && vendeurId && !templateId.startsWith('multi-vendeur-premium') && !templateId.startsWith('boutique-premium') && !estSimplisseSeul(templateId) && <VerificateurAge vendeurId={Number(vendeurId)} />}
+      {!isDemo && vendeurId && !templateId.startsWith('multi-vendeur-premium') && !templateId.startsWith('boutique-premium') && !templateId.startsWith('boutique-perso') && !estSimplisseSeul(templateId) && <VerificateurAge vendeurId={Number(vendeurId)} />}
 
       {/* Popup Annonce — templates boutique (solo) : suit l'add-on « Popup Annonce » de la boutique (jamais options_gestionnaire), jamais en mode démo.
           Placé avant le contenu : la bannière du haut se place dans la page, au-dessus du menu. */}

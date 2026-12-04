@@ -17,7 +17,7 @@ import { adressePolices, AUCUN_ADDON, couleurSuivante, policeCSS } from '../../t
 import type { BlocPage } from '../../templates/pagePersoCommun';
 import { ContextePage, CSS_SECTIONS, cssMenu, cssTypo } from '../../templates/BlocsPagePerso';
 import { ContexteBoutique, DONNEES_VIDES, RenduBlocBoutique } from '../../templates/BlocsBoutiquePerso';
-import { BLOCS_BOUTIQUE_DEFAUT, BLOCS_PAR_PAGE, completerBoutique, defautDuBloc, PAGES_SITE, paletteBoutique, POLITIQUES_PIED, REGLAGES_BOUTIQUE_DEFAUT, RESEAUX } from '../../templates/boutiquePersoCommun';
+import { BLOCS_BOUTIQUE_DEFAUT, BLOCS_CATALOGUE_DEFAUT, BLOCS_FICHE_DEFAUT, BLOCS_PAR_PAGE, completerBoutique, defautDuBloc, PAGES_SITE, paletteBoutique, POLITIQUES_PIED, REGLAGES_BOUTIQUE_DEFAUT, RESEAUX } from '../../templates/boutiquePersoCommun';
 import type { BoutiquePerso, ColonnePied, LienMenu, LienPied, NomPage, ReglagesBoutique } from '../../templates/boutiquePersoCommun';
 
 const API = '/api';
@@ -153,6 +153,53 @@ const BLOCS_EDITEUR: Record<string, any> = {
     defaultProps: defautDuBloc('Contact'), render: rendu('Contact'),
   }),
 };
+
+// ─── Blocs de la fiche produit ────────────────────────────────────────────────
+// Pas de fond ni d'espacement : ils se placent dans une colonne (gauche, droite) ou sur toute la largeur.
+// Les add-ons (enchères, offres, personnalisation, avis, questions, paliers) y apparaissent seulement s'ils sont actifs.
+const COLONNE = (defaut: string) => choix('Emplacement', [['gauche', 'Colonne de gauche'], ['droite', 'Colonne de droite'], ['pleine', 'Toute la largeur']]);
+const TAILLES: [string, string][] = [['petit', 'Petite'], ['moyen', 'Moyenne'], ['grand', 'Grande']];
+const ficheBloc = (label: string, fields: any, type: string, colonnes = true): any => ({
+  label, fields: colonnes ? { colonne: COLONNE(''), ...fields } : fields, defaultProps: BLOCS_FICHE_DEFAUT[type], render: rendu(type),
+});
+const BLOCS_FICHE_EDITEUR: Record<string, any> = {
+  FicheFil: ficheBloc('Fil d’Ariane (Accueil › Catalogue › …)', {}, 'FicheFil', false),
+  FicheGalerie: ficheBloc('Galerie de photos', { ratio: choix('Forme de la photo', [['carre', 'Carrée'], ['portrait', 'Portrait'], ['paysage', 'Paysage']]), afficherZoom: coche('Zoom au clic'), afficherMiniatures: coche('Petites photos sous la grande'), afficherSolde: coche('Étiquette SOLDE') }, 'FicheGalerie'),
+  FicheEntete: ficheBloc('Titre du produit', { afficherCategorie: coche('Afficher la catégorie'), afficherMarque: coche('Afficher la marque'), afficherAvis: coche('Afficher la note (add-on Avis)'), taille: choix('Taille du titre', TAILLES) }, 'FicheEntete'),
+  FichePrix: ficheBloc('Prix et stock', { taille: choix('Taille du prix', TAILLES), afficherStock: coche('Afficher le stock'), afficherSku: coche('Afficher le code (SKU)') }, 'FichePrix'),
+  FicheOptions: ficheBloc('Options et quantité', { afficherQuantite: coche('Afficher le choix de quantité') }, 'FicheOptions'),
+  FicheAchat: ficheBloc('Bouton « Ajouter au panier » (+ enchères et offres)', { boutonTexte: texte('Texte du bouton', 40), boutonCouleur: fond('Couleur du bouton', 'Couleur des boutons de la boutique', '#c9a96e') }, 'FicheAchat'),
+  FicheReassurance: ficheBloc('Réassurance (livraison, retours…)', { elements: listeChamp('Points forts', '+ Ajouter un point', 5, { ico: '', texte: '' }, [['ico', 'Icône (un emoji)', 8], ['texte', 'Texte', 120]]) }, 'FicheReassurance'),
+  FichePartage: ficheBloc('Boutons de partage', {}, 'FichePartage'),
+  FicheOnglets: ficheBloc('Onglets (description, avis, livraison)', {
+    afficherAvis: coche('Onglet « Avis » (add-on Avis)'), afficherLivraison: coche('Onglet « Livraison »'),
+    livraisonInfos: listeChamp('Infos de livraison', '+ Ajouter une info', 6, { ico: '', titre: '', delai: '', info: '' }, [['ico', 'Icône (un emoji)', 8], ['titre', 'Titre', 80], ['delai', 'Délai', 80], ['info', 'Précision', 200, 2]]),
+  }, 'FicheOnglets', false),
+  FicheQuestions: ficheBloc('Questions sur le produit (add-on)', {}, 'FicheQuestions', false),
+  FicheSimilaires: ficheBloc('Produits similaires', { surtitre: texte('Petit texte au-dessus', 80), titre: texte('Titre', 150), nombre: barre('Nombre de produits', 1, 8, 4, '') }, 'FicheSimilaires', false),
+};
+Object.keys(BLOCS_FICHE_EDITEUR).forEach(k => { BLOCS_EDITEUR[k] = BLOCS_FICHE_EDITEUR[k]; });
+
+// ─── Blocs du catalogue ───────────────────────────────────────────────────────
+const BLOCS_CATALOGUE_EDITEUR: Record<string, any> = {
+  CatalogueEntete: { label: 'Titre du catalogue', fields: { surtitre: texte('Petit texte au-dessus', 80), titre: texte('Titre', 150) }, defaultProps: BLOCS_CATALOGUE_DEFAUT.CatalogueEntete, render: rendu('CatalogueEntete') },
+  CatalogueOutils: {
+    label: 'Recherche, tri et filtres',
+    fields: { afficherRecherche: coche('Barre de recherche'), afficherTri: coche('Choix du tri'), afficherVue: coche('Vue grille / liste'), afficherColonnes: coche('Choix du nombre de colonnes (ordinateur)'), afficherFiltres: coche('Bouton « Filtres »') },
+    defaultProps: BLOCS_CATALOGUE_DEFAUT.CatalogueOutils, render: rendu('CatalogueOutils'),
+  },
+  CatalogueGrille: {
+    label: 'Grille de produits',
+    fields: {
+      colonnes: choix('Colonnes au départ (ordinateur)', [['3', '3 colonnes'], ['2', '2 colonnes'], ['4', '4 colonnes']]),
+      afficherFiltres: coche('Panneau de filtres (catégories, prix)'), afficherCompteur: coche('Nombre de produits'),
+      afficherPrix: coche('Afficher le prix'), afficherStock: coche('Afficher « Plus que X ! »'),
+      videTitre: texte('Titre quand il n’y a aucun produit', 100), videTexte: texte('Texte quand il n’y a aucun produit', 200),
+    },
+    defaultProps: BLOCS_CATALOGUE_DEFAUT.CatalogueGrille, render: rendu('CatalogueGrille'),
+  },
+};
+Object.keys(BLOCS_CATALOGUE_EDITEUR).forEach(k => { BLOCS_EDITEUR[k] = BLOCS_CATALOGUE_EDITEUR[k]; });
 
 // Une section dans l'éditeur : elle a besoin de la couleur du bloc qui la suit
 function BlocEditeurBoutique({ type, props }: { type: string; props: any }) {
@@ -433,7 +480,7 @@ function PanneauInscription({ ins, maj }: { ins: any; maj: (p: any) => void }) {
 // ─── L'ÉDITEUR ────────────────────────────────────────────────────────────────
 
 type Onglet = NomPage | 'reglages' | 'inscription';
-const ONGLETS: [Onglet, string][] = [['accueil', 'Accueil'], ['apropos', 'À propos'], ['faq', 'FAQ'], ['contact', 'Contact'], ['blog', 'Blogue'], ['libre', 'Page libre'], ['reglages', '🎨 Réglages'], ['inscription', '👤 Inscription']];
+const ONGLETS: [Onglet, string][] = [['accueil', 'Accueil'], ['apropos', 'À propos'], ['faq', 'FAQ'], ['contact', 'Contact'], ['blog', 'Blogue'], ['libre', 'Page libre'], ['catalogue', 'Catalogue'], ['produit', 'Fiche produit'], ['reglages', '🎨 Réglages'], ['inscription', '👤 Inscription']];
 
 // Identifiants uniques pour les champs d'inscription ajoutés (le serveur les valide encore)
 function normaliser(b: BoutiquePerso): BoutiquePerso {
@@ -580,7 +627,7 @@ export default function ConfigTemplateBoutiquePerso({ vendeurId }: { vendeurId: 
         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '9px 12px', background: '#faf6ee', borderBottom: '1px solid #e6d6b6', color: '#5f4c24', fontSize: 13, lineHeight: 1.5, flexShrink: 0 }}>
           <span aria-hidden="true">💡</span>
           <span style={{ flex: 1, minWidth: 0 }}>
-            <strong>Comment faire :</strong> glissez un bloc de la liste <strong>« Blocs »</strong> (à gauche) dans la page, puis cliquez dessus pour le modifier. Les produits et articles montrés ici sont des exemples. Le catalogue et la fiche produit se configurent à une prochaine étape. Panier, compte et connexion ne changent pas.
+            <strong>Comment faire :</strong> glissez un bloc de la liste <strong>« Blocs »</strong> (à gauche) dans la page, puis cliquez dessus pour le modifier. Les produits et articles montrés ici sont des exemples. Dans « Fiche produit », chaque bloc a un emplacement (colonne de gauche, de droite ou toute la largeur) : ici ils s’empilent, sur le site ils se placent côte à côte. Dans « Catalogue », les blocs s’empilent de haut en bas : titre, outils, grille. Panier, compte et connexion ne changent pas.
           </span>
           <button type="button" aria-label="Fermer l’aide" onClick={() => setAide(false)} style={{ ...styleBouton, border: 'none', background: 'transparent', padding: '0 6px' }}>✕</button>
         </div>

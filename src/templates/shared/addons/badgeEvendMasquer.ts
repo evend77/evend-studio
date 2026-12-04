@@ -14,6 +14,14 @@ export function configPremiumAvecBadge(config: any, addons: Record<string, boole
   return { ...config, premium: { ...premium, footer: { ...(premium.footer || {}), afficherPropulse: !badgeMasque(addons) } } };
 }
 
+// Template Boutique personnalisée (boutique-perso) : le pied de page se lit dans config.boutiquePerso.root.props.footer.afficherPropulse
+export function configBoutiquePersoAvecBadge(config: any, addons: Record<string, boolean> | null | undefined): any {
+  const bp = (config && config.boutiquePerso) || {};
+  const root = bp.root || {};
+  const props = root.props || {};
+  return { ...config, boutiquePerso: { ...bp, root: { ...root, props: { ...props, footer: { ...(props.footer || {}), afficherPropulse: !badgeMasque(addons) } } } } };
+}
+
 // Template Simplisse : le pied de page se lit dans config.simplisse.footer.afficherPropulse
 // Template Mono-produit (boutique-simple) : le pied de page se lit dans config.simple.footer.afficherPropulse
 export function configSimpleAvecBadge(config: any, addons: Record<string, boolean> | null | undefined): any {

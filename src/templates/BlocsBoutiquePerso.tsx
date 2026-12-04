@@ -432,7 +432,44 @@ const BLOCS_BOUTIQUE: Record<string, (p: any) => React.ReactElement | null> = {
   ListeBlog: BlocListeBlog, Chiffres: BlocChiffres, Equipe: BlocEquipe, Coordonnees: BlocCoordonnees, Contact: BlocContactBoutique,
 };
 
+// ─── Aperçu des blocs de la fiche produit (éditeur seulement : sur le site, la fiche est dessinée par le template avec le vrai produit) ───
+const NOMS_FICHE: Record<string, string> = {
+  FicheFil: 'Fil d’Ariane', FicheGalerie: 'Galerie de photos', FicheEntete: 'Titre du produit', FichePrix: 'Prix et stock', FicheOptions: 'Options et quantité',
+  FicheAchat: 'Bouton d’achat', FicheReassurance: 'Réassurance', FichePartage: 'Partage', FicheOnglets: 'Onglets (description, avis, livraison)',
+  FicheQuestions: 'Questions sur le produit (add-on)', FicheSimilaires: 'Produits similaires',
+  CatalogueEntete: 'Titre du catalogue', CatalogueOutils: 'Recherche, tri et filtres', CatalogueGrille: 'Grille de produits',
+};
+export function ApercuFiche({ type, props }: { type: string; props: any }) {
+  const { palette: c, reglages } = useContext(ContexteBoutique);
+  const col: string = props.colonne || 'pleine';   // les blocs du catalogue n'ont pas de colonne : toute la largeur
+  const p0 = PRODUITS_DEMO[0];
+  const tg = (t: string) => (t === 'petit' ? 20 : t === 'grand' ? 34 : 26);
+  const boite: React.CSSProperties = { background: c.cartes, border: `1px solid ${c.bordNeutre}`, borderRadius: 10, padding: 12, color: c.texte };
+  let corps: React.ReactNode = null;
+  if (type === 'FicheFil') corps = <div style={{ fontSize: 12, color: c.doux }}>Accueil › Catalogue › {p0.categorie} › {p0.titre}</div>;
+  else if (type === 'FicheGalerie') corps = <div style={{ ...boite, aspectRatio: props.ratio === 'portrait' ? '3 / 4' : props.ratio === 'paysage' ? '4 / 3' : '1', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 48, maxHeight: 260 }}>📦</div>;
+  else if (type === 'FicheEntete') corps = (<div>{props.afficherCategorie && <div style={{ fontSize: 10, color: c.cp, fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase' }}>{p0.categorie}</div>}<div style={{ fontSize: tg(props.taille), fontWeight: 900, lineHeight: 1.15 }}>{p0.titre}</div>{props.afficherAvis && <div style={{ fontSize: 12, color: c.doux, marginTop: 6 }}>★★★★★ 4,8 (124 avis)</div>}</div>);
+  else if (type === 'FichePrix') corps = (<div><div style={{ fontSize: props.taille === 'petit' ? 24 : props.taille === 'grand' ? 40 : 32, fontWeight: 900, color: c.promo }}>{px(p0.prix_promo || p0.prix)} <span style={{ fontSize: 16, color: c.doux, textDecoration: 'line-through' }}>{px(p0.prix)}</span></div>{props.afficherStock && <div style={{ fontSize: 12, color: '#f59e0b' }}>⚠️ Plus que 5 !</div>}{props.afficherSku && <div style={{ fontSize: 11, color: c.doux }}>SKU: EXEMPLE-01</div>}</div>);
+  else if (type === 'FicheOptions') corps = (<div><div style={{ fontSize: 12, fontWeight: 700, color: c.doux, marginBottom: 6 }}>VARIANTE (si le produit en a)</div>{props.afficherQuantite && <div style={{ fontSize: 12, color: c.doux }}>QUANTITÉ  [ − ] 1 [ + ]</div>}</div>);
+  else if (type === 'FicheAchat') corps = (<div style={{ ...styleBoutonPlein(reglages, c, {}), textAlign: 'center', padding: '14px 20px', borderRadius: 10, fontWeight: 800, ...(/^#[0-9a-fA-F]{6}$/.test(props.boutonCouleur || '') ? { background: props.boutonCouleur } : {}) }}>🛒 {String(props.boutonTexte || 'Ajouter au panier').toUpperCase()}</div>);
+  else if (type === 'FicheReassurance') corps = (<div style={boite}>{(props.elements || []).filter((e: any) => e && e.texte).slice(0, 5).map((e: any, i: number) => <div key={i} style={{ fontSize: 13, color: c.doux, padding: '4px 0' }}>{e.ico} {e.texte}</div>)}{!(props.elements || []).some((e: any) => e && e.texte) && <div style={{ fontSize: 12, color: c.doux }}>Ajoutez vos points forts (livraison, retours…). Vide = rien d’affiché sur le site.</div>}</div>);
+  else if (type === 'FichePartage') corps = <div style={{ fontSize: 12, color: c.doux }}>Partager : Facebook · Pinterest · X</div>;
+  else if (type === 'FicheOnglets') corps = (<div><div style={{ fontSize: 14, fontWeight: 700, color: c.cp, borderBottom: `2px solid ${c.cp}`, display: 'inline-block', paddingBottom: 6, marginRight: 18 }}>Description</div>{props.afficherAvis && <span style={{ fontSize: 14, color: c.doux, marginRight: 18 }}>Avis</span>}{props.afficherLivraison && <span style={{ fontSize: 14, color: c.doux }}>Livraison</span>}<div style={{ fontSize: 13, color: c.doux, marginTop: 12 }}>{p0.description}</div></div>);
+  else if (type === 'FicheQuestions') corps = <div style={{ ...boite, fontSize: 12, color: c.doux }}>S’affiche seulement si l’add-on « Questions sur le produit » est actif.</div>;
+  else if (type === 'FicheSimilaires') corps = (<div>{props.surtitre && <div style={{ fontSize: 11, color: c.cp, fontWeight: 700, letterSpacing: '0.2em', textTransform: 'uppercase' }}>✦ {props.surtitre}</div>}{props.titre && <div style={{ fontSize: 24, fontWeight: 900 }}>{props.titre}</div>}<div style={{ fontSize: 12, color: c.doux, marginTop: 6 }}>{props.nombre || 4} produit(s) de la même catégorie</div></div>);
+  else if (type === 'CatalogueEntete') corps = (<div>{props.surtitre && <div style={{ fontSize: 11, color: c.cp, fontWeight: 700, letterSpacing: '0.2em', textTransform: 'uppercase' }}>✦ {props.surtitre}</div>}{props.titre && <div style={{ fontSize: 30, fontWeight: 900 }}>{props.titre}</div>}</div>);
+  else if (type === 'CatalogueOutils') corps = (<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: 12, color: c.doux }}>{props.afficherRecherche && <span style={{ ...boite, flex: 1, minWidth: 120 }}>🔍 Rechercher…</span>}{props.afficherTri && <span style={boite}>Plus récents ▾</span>}{props.afficherVue && <span style={boite}>⊞ ≡</span>}{props.afficherColonnes && <span style={boite}>2 3 4</span>}{props.afficherFiltres && <span style={boite}>⚡ Filtres</span>}</div>);
+  else if (type === 'CatalogueGrille') corps = (<div>{props.afficherCompteur && <div style={{ fontSize: 12, color: c.doux, marginBottom: 6 }}><strong style={{ color: c.texte }}>8</strong> produits</div>}<div style={{ display: 'flex', gap: 10 }}>{props.afficherFiltres && <div style={{ ...boite, width: 90, fontSize: 11, color: c.doux }}>Filtres (catégories, prix)</div>}<div style={{ flex: 1, display: 'grid', gridTemplateColumns: `repeat(${Number(props.colonnes) || 3},1fr)`, gap: 8 }}>{PRODUITS_DEMO.slice(0, (Number(props.colonnes) || 3) * 2).map(pr => <div key={pr.id} style={{ ...boite, padding: 6, fontSize: 10 }}><div style={{ height: 40, textAlign: 'center', fontSize: 20 }}>📦</div>{pr.titre}{props.afficherPrix && <div style={{ color: c.cp, fontWeight: 800 }}>{px(pr.prix)}</div>}</div>)}</div></div></div>);
+  return (
+    <div style={{ padding: '10px 24px', width: col === 'pleine' ? 'auto' : '50%', marginLeft: col === 'droite' ? 'auto' : 0, boxSizing: 'border-box', color: c.texte }}>
+      <div style={{ fontSize: 9, fontWeight: 800, color: c.cp, letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: 4, opacity: 0.8 }}>{NOMS_FICHE[type] || type}{type.indexOf('Fiche') === 0 ? ` · ${col === 'pleine' ? 'pleine largeur' : `colonne ${col}`}` : ''}</div>
+      {corps}
+    </div>
+  );
+}
+
 export function RenduBlocBoutique({ type, props, suivantFond }: { type: string; props: any; suivantFond?: string }) {
+  if (type.indexOf('Fiche') === 0 || type.indexOf('Catalogue') === 0) return <ApercuFiche type={type} props={props} />;   // blocs de la fiche produit : aperçu dans l'éditeur seulement
   const Bloc = Object.prototype.hasOwnProperty.call(BLOCS_BOUTIQUE, type) ? BLOCS_BOUTIQUE[type] : null;
   if (!Bloc) return <RenduBloc type={type as any} props={props} suivantFond={suivantFond} />;   // blocs libres (Titre, Galerie, FAQ, Bandeau...)
   return <Habillage props={props} suivantFond={suivantFond}><Bloc {...props} /></Habillage>;

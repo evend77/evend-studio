@@ -13,7 +13,7 @@
 //   Les pages panier, compte, connexion, inscription et politiques n'ont PAS de blocs : elles ne changent jamais.
 //
 // ⚠️ À CHAQUE NOUVEAU BLOC : l'ajouter dans BLOCS_BOUTIQUE (ou dans la liste de sa page), sinon il disparaît à l'enregistrement.
-// ⚠️ Les blocs de la fiche produit et du catalogue seront ajoutés aux étapes suivantes (listes FICHE et CATALOGUE ci-dessous).
+// ⚠️ Blocs fonctionnels : fiche produit (BLOCS_FICHE) et catalogue (BLOCS_CATALOGUE), plus bas.
 
 'use strict';
 
@@ -195,13 +195,81 @@ const BLOCS_BOUTIQUE = {
   }),
 };
 
+// ── Blocs fonctionnels de la fiche produit ───────────────────────────────────
+// Pas de fond ni d'espacement de section : ils se placent dans une colonne (gauche, droite) ou sur toute la largeur (pleine).
+// Les add-ons (enchères, offres, personnalisation, avis, questions, paliers) s'affichent seulement s'ils sont actifs : décidé par le site, jamais lu d'ici.
+const COLONNES = ['gauche', 'droite', 'pleine'];
+const colonne = (p, defaut) => (COLONNES.includes(p.colonne) ? p.colonne : defaut);
+const BLOCS_FICHE = {
+  FicheFil: (p) => ({ colonne: 'pleine' }),
+  FicheGalerie: (p) => ({
+    colonne: colonne(p, 'gauche'),
+    afficherZoom: p.afficherZoom !== false,
+    afficherMiniatures: p.afficherMiniatures !== false,
+    afficherSolde: p.afficherSolde !== false,
+    ratio: choix(p.ratio, ['carre', 'portrait', 'paysage']),
+  }),
+  FicheEntete: (p) => ({
+    colonne: colonne(p, 'droite'),
+    afficherCategorie: p.afficherCategorie !== false,
+    afficherMarque: p.afficherMarque !== false,
+    afficherAvis: p.afficherAvis !== false,
+    taille: choix(p.taille, ['moyen', 'petit', 'grand']),
+  }),
+  FichePrix: (p) => ({
+    colonne: colonne(p, 'droite'),
+    afficherStock: p.afficherStock !== false,
+    afficherSku: p.afficherSku !== false,
+    taille: choix(p.taille, ['moyen', 'petit', 'grand']),
+  }),
+  FicheOptions: (p) => ({ colonne: colonne(p, 'droite'), afficherQuantite: p.afficherQuantite !== false }),
+  FicheAchat: (p) => ({ colonne: colonne(p, 'droite'), boutonTexte: texte(p.boutonTexte, 40), boutonCouleur: couleur(p.boutonCouleur, '') }),
+  FicheReassurance: (p) => ({ colonne: colonne(p, 'droite'), elements: liste(p.elements, 5, (x) => ({ ico: texte(x.ico, 8), texte: texte(x.texte, 120) })) }),
+  FichePartage: (p) => ({ colonne: colonne(p, 'droite') }),
+  FicheOnglets: (p) => ({
+    colonne: 'pleine',
+    afficherAvis: p.afficherAvis !== false,
+    afficherLivraison: p.afficherLivraison !== false,
+    livraisonInfos: liste(p.livraisonInfos, 6, (x) => ({ ico: texte(x.ico, 8), titre: texte(x.titre, 80), delai: texte(x.delai, 80), info: texte(x.info, 200) })),
+  }),
+  FicheQuestions: (p) => ({ colonne: 'pleine' }),
+  FicheSimilaires: (p) => ({
+    colonne: 'pleine',
+    surtitre: texte(p.surtitre, 80),
+    titre: texte(p.titre, 150),
+    nombre: entier(p.nombre, 1, 8, 4),
+  }),
+};
+const FICHE = Object.keys(BLOCS_FICHE);
+
+// ── Blocs fonctionnels du catalogue ──────────────────────────────────────────
+// Entête (titre), outils (recherche, tri, vue, colonnes, bouton filtres) et grille (filtres, compteur, produits). Toute la largeur, sans fond de section.
+const BLOCS_CATALOGUE = {
+  CatalogueEntete: (p) => ({ surtitre: texte(p.surtitre, 80), titre: texte(p.titre, 150) }),
+  CatalogueOutils: (p) => ({
+    afficherRecherche: p.afficherRecherche !== false,
+    afficherTri: p.afficherTri !== false,
+    afficherVue: p.afficherVue !== false,
+    afficherColonnes: p.afficherColonnes !== false,
+    afficherFiltres: p.afficherFiltres !== false,
+  }),
+  CatalogueGrille: (p) => ({
+    afficherFiltres: p.afficherFiltres !== false,
+    afficherCompteur: p.afficherCompteur !== false,
+    colonnes: choix(p.colonnes, ['3', '2', '4']),
+    afficherPrix: p.afficherPrix !== false,
+    afficherStock: p.afficherStock !== false,
+    videTitre: texte(p.videTitre, 100),
+    videTexte: texte(p.videTexte, 200),
+  }),
+};
+const CATALOGUE = Object.keys(BLOCS_CATALOGUE);
+
 // ── Quels blocs sur quelle page ──────────────────────────────────────────────
 // Blocs libres de la Page personnalisée réutilisés tels quels (les add-ons de vitrine — Réservation, Abonnement, Sponsors — n'en font pas partie)
 const BLOCS_LIBRES = ['Titre', 'TexteImage', 'Galerie', 'Colonnes', 'Carrousel', 'Services', 'Horaires', 'Temoignages', 'FAQ', 'Video', 'Contact', 'Bandeau', 'Separateur'];
 const BOUTIQUE_LIBRES = ['HeroBoutique', 'ProduitsVedette', 'Categories', 'Avantages', 'Infolettre', 'ListeBlog', 'Chiffres', 'Equipe', 'Coordonnees'];
 const PAGE_LIBRE = [...BLOCS_LIBRES, ...BOUTIQUE_LIBRES];
-const FICHE = [];       // étape 3 : blocs de la fiche produit
-const CATALOGUE = [];   // étape 4 : blocs du catalogue
 
 const PAGES = {
   accueil: PAGE_LIBRE,
@@ -214,7 +282,7 @@ const PAGES = {
   produit: [...BLOCS_LIBRES.filter((t) => ['Titre', 'TexteImage', 'Video', 'Separateur', 'Bandeau'].includes(t)), ...FICHE],
 };
 
-const definition = (type) => (Object.prototype.hasOwnProperty.call(BLOCS_BOUTIQUE, type) ? BLOCS_BOUTIQUE[type] : Object.prototype.hasOwnProperty.call(PP.BLOCS, type) ? PP.BLOCS[type] : null);
+const definition = (type) => (Object.prototype.hasOwnProperty.call(BLOCS_BOUTIQUE, type) ? BLOCS_BOUTIQUE[type] : Object.prototype.hasOwnProperty.call(BLOCS_FICHE, type) ? BLOCS_FICHE[type] : Object.prototype.hasOwnProperty.call(BLOCS_CATALOGUE, type) ? BLOCS_CATALOGUE[type] : Object.prototype.hasOwnProperty.call(PP.BLOCS, type) ? PP.BLOCS[type] : null);
 
 function blocsDeLaPage(page, permis) {
   const ids = new Set();
@@ -229,7 +297,7 @@ function blocsDeLaPage(page, permis) {
     let id = typeof props.id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(props.id) ? props.id : '';
     if (!id || ids.has(id)) id = `${type}-${crypto.randomUUID()}`;
     ids.add(id);
-    content.push({ type, props: { id, ...def(props), ...(type === 'Separateur' || type === 'Bandeau' ? {} : PP.section(props)) } });
+    content.push({ type, props: { id, ...def(props), ...(type === 'Separateur' || type === 'Bandeau' || FICHE.includes(type) || CATALOGUE.includes(type) ? {} : PP.section(props)) } });
   }
   return { content };
 }
@@ -246,4 +314,4 @@ function boutiqueTropGrosse(brut) {
   return Buffer.byteLength(JSON.stringify(brut) || '', 'utf8') > MAX_OCTETS;
 }
 
-module.exports = { nettoyerBoutiquePerso, boutiqueTropGrosse, PAGES, PAGES_SITE, CIBLES, BLOCS_BOUTIQUE };
+module.exports = { nettoyerBoutiquePerso, boutiqueTropGrosse, PAGES, PAGES_SITE, CIBLES, BLOCS_BOUTIQUE, BLOCS_FICHE, BLOCS_CATALOGUE };
