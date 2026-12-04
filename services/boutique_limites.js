@@ -27,11 +27,16 @@ function nettoyerPaliers(brut) {
     .sort((a, b) => a.limite - b.limite);
 }
 
+// Boutique personnalisée : sa propre grille de paliers (page admin Boutiques) ; vide = elle garde ses « Prix Template ».
 // Grille de prix UNIQUE des boutiques (page admin Templates → « Boutiques (tarifs) ») : quand elle contient au moins un palier,
 // elle remplace les « Prix Template » de tous les templates boutique éligibles (voir services/boutiques_prix.js).
 async function paliersDuTemplate(templateId, db) {
   if (!templateId) return [];
   const PRIX = require('./boutiques_prix');
+  if (templateId === PRIX.PERSO) {
+    const gp = await PRIX.paliersPersoPourLimites(db);
+    if (gp.length) return gp;
+  }
   if (PRIX.suitLaGrille(templateId)) {
     const g = await PRIX.paliersPourLimites(db);
     if (g.length) return g;

@@ -1,7 +1,8 @@
-// src/pages/admin/PageAdminBoutiquesPrix.tsx
+// CHEMIN : src/pages/admin/PageAdminBoutiquesPrix.tsx
 // e-Vend Studio — Dashboard admin : grille de prix UNIQUE des templates de boutique (solo). Même présentation que PageAdminCagnotte.
 // Paliers selon le nombre de produits actifs (ex. 25 produits = X $, 50 produits = Y $). Aucun prix n'est écrit dans le code :
 // ce qui est réglé ici s'affiche dans « Choisir un template », dans la galerie publique des templates et sert de limite de produits.
+// + une 2e grille, propre à la Boutique personnalisée (boutique-perso) : mêmes paliers, mais séparée de la grille commune (vide = ses « Prix Template »).
 // API : /api/admin/boutiques-prix (lecture publique des prix : /api/boutiques/prix). Grille vide = chaque template garde ses « Prix Template ».
 
 import { useState, useEffect, useMemo } from 'react';
@@ -20,6 +21,7 @@ const nombre = (v: string): number => (v.trim() === '' ? NaN : Number(v.replace(
 
 export default function PageAdminBoutiquesPrix() {
   const [paliers, setPaliers] = useState<PalierSaisie[]>([]);
+  const [paliersPerso, setPaliersPerso] = useState<PalierSaisie[]>([]);   // grille de la Boutique personnalisée
   const [devise, setDevise] = useState('CAD');
   const [suffixe, setSuffixe] = useState('/ mois');
   const [chargement, setChargement] = useState(true);
@@ -30,8 +32,9 @@ export default function PageAdminBoutiquesPrix() {
 
   useEffect(() => { charger(); }, []);
 
+  const versListe = (l: any): PalierSaisie[] => (l || []).map((p: any) => ({ nom: String(p.nom || ''), limite: String(p.limite), prix: String(p.prix).replace('.', ',') }));
   const versSaisie = (d: any) => {
-    setPaliers((d.paliers || []).map((p: any) => ({ nom: String(p.nom || ''), limite: String(p.limite), prix: String(p.prix).replace('.', ',') })));
+    setPaliers(versListe(d.paliers)); setPaliersPerso(versListe(d.paliers_perso));
     setDevise(d.devise || 'CAD'); setSuffixe(d.suffixe || '');
   };
 
@@ -48,25 +51,29 @@ export default function PageAdminBoutiquesPrix() {
 
   function flash(m: string) { setOk(m); setTimeout(() => setOk(''), 3500); }
   function majPalier(i: number, p: Partial<PalierSaisie>) { setPaliers(a => a.map((x, j) => (j === i ? { ...x, ...p } : x))); setModifie(true); }
+  function majPalierPerso(i: number, p: Partial<PalierSaisie>) { setPaliersPerso(a => a.map((x, j) => (j === i ? { ...x, ...p } : x))); setModifie(true); }
+  const versCorps = (l: PalierSaisie[]) => l.map(p => ({ nom: p.nom.trim(), limite: nombre(p.limite), prix: nombre(p.prix) }));
 
   async function enregistrer() {
     setSauve(true); setErreur('');
     try {
-      const corps = { paliers: paliers.map(p => ({ nom: p.nom.trim(), limite: nombre(p.limite), prix: nombre(p.prix) })), devise, suffixe: suffixe.trim() };
+      const corps = { paliers: versCorps(paliers), paliers_perso: versCorps(paliersPerso), devise, suffixe: suffixe.trim() };
       const r = await fetch(API, { method: 'PUT', headers: entetes(), body: JSON.stringify(corps) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.message || 'Enregistrement refusé.');
       versSaisie(d); setModifie(false);
-      flash(d.paliers && d.paliers.length ? "Grille enregistrée — appliquée à tous les templates de boutique." : 'Grille vidée — les templates reprennent leurs « Prix Template ».');
+      flash(d.paliers && d.paliers.length ? "Grilles enregistrées — la grille commune et celle de la Boutique personnalisée." : 'Grille commune vidée — les templates reprennent leurs « Prix Template ».');
     } catch (e: any) { setErreur(e.message || "Erreur lors de l'enregistrement."); }
     finally { setSauve(false); }
   }
 
   // Aperçu de ce que voit le gestionnaire
-  const apercu = useMemo(() => paliers
+  const aperc = (l: PalierSaisie[]) => l
     .map(p => ({ nom: p.nom.trim(), limite: parseInt(p.limite, 10), prix: nombre(p.prix) }))
     .filter(p => Number.isInteger(p.limite) && p.limite > 0 && Number.isFinite(p.prix))
-    .sort((a, b) => a.limite - b.limite), [paliers]);
+    .sort((a, b) => a.limite - b.limite);
+  const apercu = useMemo(() => aperc(paliers), [paliers]);
+  const apercuPerso = useMemo(() => aperc(paliersPerso), [paliersPerso]);
 
   if (chargement) return <div style={s.page}><p style={s.muet}>Chargement…</p></div>;
 
@@ -75,7 +82,7 @@ export default function PageAdminBoutiquesPrix() {
       <div style={s.entete}>
         <div>
           <h1 style={s.titre}>🛍 Boutiques — grille de prix</h1>
-          <p style={s.sousTitre}>Une seule grille pour tous les templates de boutique : chaque palier = un nombre maximum de produits actifs et son prix. Elle s'affiche dans « Choisir un template » et dans la galerie publique.</p>
+          <p style={s.sousTitre}>Une grille commune à tous les templates de boutique (sauf la Boutique personnalisée, qui a sa propre grille plus bas) : chaque palier = un nombre maximum de produits actifs et son prix. Elle s'affiche dans « Choisir un template » et dans la galerie publique.</p>
         </div>
         {ok && <div style={s.badgeOk}>✓ {ok}</div>}
       </div>
@@ -107,6 +114,31 @@ export default function PageAdminBoutiquesPrix() {
         )}
       </div>
 
+      {/* BOUTIQUE PERSONNALISÉE : sa propre grille */}
+      <div style={s.carte}>
+        <h2 style={s.h2}>🛍️ Boutique personnalisée — paliers de prix</h2>
+        <p style={s.aide}>Grille propre au template « Boutique personnalisée » : elle remplace la grille commune ci-dessus pour ce template seulement (affichage des prix et limite de produits actifs). Si vous la videz, ce template reprend ses « Prix Template ».</p>
+        {paliersPerso.map((p, i) => (
+          <div key={i} style={s.ligne}>
+            <input style={{ ...s.input, flex: 2 }} value={p.nom} placeholder="Nom du palier" maxLength={40} onChange={e => majPalierPerso(i, { nom: e.target.value })} />
+            <label style={s.champ}><span style={s.lbl}>Produits max.</span>
+              <input style={s.input} inputMode="numeric" value={p.limite} placeholder="25" onChange={e => majPalierPerso(i, { limite: e.target.value.replace(/\D/g, '') })} /></label>
+            <label style={s.champ}><span style={s.lbl}>Prix ($)</span>
+              <input style={s.input} inputMode="decimal" value={p.prix} placeholder="14,99" onChange={e => majPalierPerso(i, { prix: e.target.value.replace(/[^0-9.,]/g, '') })} /></label>
+            <button style={s.btnX} title="Supprimer ce palier" onClick={() => { setPaliersPerso(a => a.filter((_, j) => j !== i)); setModifie(true); }}>✕</button>
+          </div>
+        ))}
+        <button style={s.btnAjout} disabled={paliersPerso.length >= 10}
+          onClick={() => { setPaliersPerso(a => [...a, { nom: 'Nouveau palier', limite: '', prix: '' }]); setModifie(true); }}>+ Ajouter un palier</button>
+        {apercuPerso.length > 0 && (
+          <div style={s.exemple}>
+            <p style={s.lbl}>Aperçu (ce que voit le gestionnaire)</p>
+            {apercuPerso.map((x, i) => <p key={i} style={s.exLigne}>{x.nom || `${x.limite} produits`} : <b>{argent(x.prix, devise, suffixe.trim())}</b> · jusqu'à {x.limite} produit{x.limite > 1 ? 's' : ''} actif{x.limite > 1 ? 's' : ''}</p>)}
+            <p style={{ ...s.exLigne, color: 'rgba(255,255,255,0.45)' }}>La carte du template affiche « À partir de {argent(Math.min(...apercuPerso.map(x => x.prix)), devise, suffixe.trim())} ».</p>
+          </div>
+        )}
+      </div>
+
       {/* DEVISE / TEXTE */}
       <div style={s.carte}>
         <h2 style={s.h2}>Affichage du prix</h2>
@@ -121,7 +153,7 @@ export default function PageAdminBoutiquesPrix() {
       <div style={s.barreSave}>
         <button style={{ ...s.btnSave, opacity: modifie && !sauve ? 1 : 0.5 }} disabled={!modifie || sauve} onClick={enregistrer}>{sauve ? 'Enregistrement…' : '💾 Enregistrer la grille'}</button>
         {modifie && <button style={s.btnLigne} onClick={charger}>Annuler les changements</button>}
-        <span style={s.muet}>Un gestionnaire dont le palier n'existe plus passe au plus petit palier qui contient ses produits actifs.</span>
+        <span style={s.muet}>Un gestionnaire dont le palier n'existe plus passe au plus petit palier qui contient ses produits actifs. La devise et le texte après le prix s'appliquent aux deux grilles.</span>
       </div>
     </div>
   );

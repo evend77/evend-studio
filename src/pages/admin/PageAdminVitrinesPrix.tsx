@@ -1,7 +1,8 @@
-// src/pages/admin/PageAdminVitrinesPrix.tsx
+// CHEMIN : src/pages/admin/PageAdminVitrinesPrix.tsx
 // e-Vend Studio — Dashboard admin : prix des sites VITRINE, UN PRIX PAR SOUS-CATÉGORIE (pas de paliers : une vitrine n'a pas de produits).
 // Même présentation que PageAdminCagnotte. Tous les templates d'une sous-catégorie ont le prix de leur sous-catégorie ; il s'affiche dans
 // « Choisir un template » et dans la galerie publique. Une sous-catégorie sans prix saisi garde son ancien prix (« Prix Template »).
+// + une section « Page personnalisée » : UN prix unique, indépendant des sous-catégories (champ vide = aucun prix saisi pour elle).
 // API : /api/admin/vitrines-prix (lecture publique des prix : /api/vitrines/prix).
 
 import { useState, useEffect } from 'react';
@@ -28,6 +29,7 @@ const nombre = (v: string): number => (v.trim() === '' ? NaN : Number(v.replace(
 
 export default function PageAdminVitrinesPrix() {
   const [prix, setPrix] = useState<Record<string, string>>({});
+  const [perso, setPerso] = useState('');   // prix unique de la Page personnalisée ('' = aucun)
   const [devise, setDevise] = useState('CAD');
   const [suffixe, setSuffixe] = useState('/ mois');
   const [chargement, setChargement] = useState(true);
@@ -42,6 +44,7 @@ export default function PageAdminVitrinesPrix() {
     const m: Record<string, string> = {};
     for (const g of GROUPES) { const v = d.prix && d.prix[g.id]; if (v !== undefined && v !== null) m[g.id] = String(v).replace('.', ','); }
     setPrix(m); setDevise(d.devise || 'CAD'); setSuffixe(d.suffixe || '');
+    setPerso(d.perso !== undefined && d.perso !== null ? String(d.perso).replace('.', ',') : '');
   };
 
   async function charger() {
@@ -63,11 +66,11 @@ export default function PageAdminVitrinesPrix() {
     try {
       const corps: Record<string, number> = {};
       for (const g of GROUPES) { const n = nombre(prix[g.id] || ''); if (Number.isFinite(n)) corps[g.id] = n; }
-      const r = await fetch(API, { method: 'PUT', headers: entetes(), body: JSON.stringify({ prix: corps, devise, suffixe: suffixe.trim() }) });
+      const r = await fetch(API, { method: 'PUT', headers: entetes(), body: JSON.stringify({ prix: corps, perso: Number.isFinite(nombre(perso)) ? nombre(perso) : null, devise, suffixe: suffixe.trim() }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.message || 'Enregistrement refusé.');
       versSaisie(d); setModifie(false);
-      flash('Prix enregistrés — appliqués à tous les templates de chaque sous-catégorie.');
+      flash('Prix enregistrés — sous-catégories et Page personnalisée.');
     } catch (e: any) { setErreur(e.message || "Erreur lors de l'enregistrement."); }
     finally { setSauve(false); }
   }
@@ -105,6 +108,18 @@ export default function PageAdminVitrinesPrix() {
             </div>
           );
         })}
+      </div>
+
+      <div style={s.carte}>
+        <h2 style={s.h2}>🧱 Page personnalisée — prix unique</h2>
+        <p style={s.aide}>Un seul prix pour le template « Page personnalisée », indépendant des sous-catégories ci-dessus. Laissez vide pour ne pas afficher de prix. Un prix de 0 affiche « Gratuit ».</p>
+        <div style={s.ligne}>
+          <label style={s.champ}><span style={s.lbl}>Prix ($)</span>
+            <input style={s.input} inputMode="decimal" value={perso} placeholder="20" onChange={e => { setPerso(e.target.value.replace(/[^0-9.,]/g, '')); setModifie(true); }} /></label>
+          <div style={{ flex: 1, minWidth: 120, fontSize: 13, color: 'rgba(255,255,255,0.7)', alignSelf: 'flex-end', paddingBottom: 10 }}>
+            {Number.isFinite(nombre(perso)) ? <b style={{ color: '#fff' }}>{argent(nombre(perso), devise, suffixe.trim())}</b> : <span style={{ color: 'rgba(255,255,255,0.4)' }}>aucun prix affiché</span>}
+          </div>
+        </div>
       </div>
 
       <div style={s.carte}>

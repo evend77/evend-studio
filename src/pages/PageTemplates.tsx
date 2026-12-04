@@ -119,6 +119,8 @@ export const PHOTOS: Record<string, string> = {
 // Synchronisé avec les groupes de PageChoisirTemplate.tsx
 
 export type Groupe =
+  | 'boutique-perso'
+  | 'vitrine-perso'
   | 'boutique-generique'
   | 'boutique-industrie'
   | 'multi-vendeur'
@@ -166,7 +168,7 @@ export const TEMPLATES: Template[] = [
   {
     id: 'boutique-perso',
     nom: 'Boutique personnalisée',
-    groupe: 'boutique-generique',
+    groupe: 'boutique-perso',
     description: "Une boutique sombre et dorée dont vous composez les pages bloc par bloc : accueil, à propos, FAQ, contact, blogue, une page libre, le catalogue et la fiche produit. Couleurs, polices, menu et pied de page entièrement réglables.",
     fonctionnalites: ['Pages composées par blocs (glisser-déposer)', 'Catalogue et fiche produit en blocs', 'Couleurs, polices, menu et pied de page réglables', 'Panier, compte acheteur et add-ons de boutique intégrés'],
     disponible: true, nouveau: true, couleur: '#c9a96e',
@@ -481,7 +483,7 @@ export const TEMPLATES: Template[] = [
   {
     id: 'vitrine-perso',
     nom: 'Page personnalisée',
-    groupe: 'vitrine',
+    groupe: 'vitrine-perso',
     description: 'Construisez votre page bloc par bloc',
     fonctionnalites: ['Blocs Titre, Texte et image, Galerie', 'Glissez, déplacez et retirez les blocs', 'Logo, police et couleurs'],
     disponible: true, nouveau: true, couleur: '#a8873f', icone: '🧱',
@@ -900,6 +902,8 @@ export const TEMPLATES: Template[] = [
 ];
 
 export const GROUPES: { id: Groupe; label: string; icone: string; couleur: string; desc: string }[] = [
+  { id: 'boutique-perso',     label: 'Boutique personnalisée',              icone: '🛍', couleur: '#c9a96e', desc: 'Composez les pages de votre boutique bloc par bloc : accueil, catalogue, fiche produit, couleurs et polices' },
+  { id: 'vitrine-perso',      label: 'Page personnalisée',                  icone: '🧱', couleur: '#a8873f', desc: 'Construisez votre page bloc par bloc' },
   { id: 'boutique-generique', label: 'Boutique en ligne — Générique',       icone: '🛍', couleur: '#2563eb', desc: 'Votre boutique complète, personnalisable, gérée depuis votre tableau de bord' },
   { id: 'boutique-industrie', label: 'Boutique en ligne — Par industrie',   icone: '🎨', couleur: '#d97706', desc: "Boutiques prêtes-à-l'emploi avec thème visuel dédié à votre secteur" },
   { id: 'multi-vendeur',      label: 'Transactionnel multi-produit — multi-vendeur', icone: '🏪', couleur: '#fbbf24', desc: 'Marketplace complète avec plusieurs vendeurs indépendants' },
@@ -935,13 +939,13 @@ export const CATEGORIES: Categorie[] = [
   {
     id: 'vitrines', titre: 'Sites Vitrine', icone: '🖼', couleur: '#c9a96e',
     seoDesc: "Créez un site vitrine professionnel pour présenter votre entreprise, vos services ou votre portfolio en ligne, sans vendre de produits. Idéal pour les restaurants, bureaux d'avocats, salons de coiffure, coachs, artistes, écoles de danse, de cuisine ou de musique, et tout professionnel indépendant qui veut une présence web soignée. Formulaire de contact, prise de rendez-vous, galerie photo, avis clients et référencement Google inclus dans chaque template.",
-    groupes: ['vitrine', 'vitrine-contact', 'cours', 'resto', 'profession', 'reservation'],
+    groupes: ['vitrine-perso', 'vitrine', 'vitrine-contact', 'cours', 'resto', 'profession', 'reservation'],
     excludeIds: ['reservation-location', 'reservation-location-astro'],
   },
   {
     id: 'boutiques', titre: 'Boutiques en ligne', icone: '🛍', couleur: '#2563eb',
     seoDesc: "Lancez votre boutique en ligne complète avec catalogue de produits, panier d'achat et paiement sécurisé par Stripe, gérée entièrement depuis votre tableau de bord — sans écrire une ligne de code. Que vous vendiez des vêtements, de l'artisanat, des produits fermiers ou des produits numériques, nos templates de commerce électronique s'adaptent à votre secteur d'activité au Québec et au Canada.",
-    groupes: ['boutique-generique', 'boutique-industrie'],
+    groupes: ['boutique-perso', 'boutique-generique', 'boutique-industrie'],
   },
   {
     id: 'multivendeur', titre: 'Marketplace Multivendeur', icone: '🏪', couleur: '#fbbf24',
@@ -1041,8 +1045,8 @@ function CarteTemplate({ t, onCommencer, prixAffiche }: { t: Template; onCommenc
       <div className="template-card-band" style={{ padding: '13px 18px', background: `linear-gradient(100deg, ${t.couleur}, ${t.couleur}bb)`, display: 'flex', alignItems: 'center', gap: 12, minHeight: 58 }}>
         <span className="template-card-icon" style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(0,0,0,0.22)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 19, flexShrink: 0 }}>{t.icone || '📄'}</span>
         <h3 className="template-card-title" style={{ flex: 1, minWidth: 0, fontSize: 19, fontWeight: 800, letterSpacing: '0.01em', lineHeight: 1.15, margin: 0, color: claire(t.couleur) ? '#14141c' : '#fff', textShadow: claire(t.couleur) ? 'none' : '0 1px 6px rgba(0,0,0,0.45)', overflowWrap: 'break-word', wordBreak: 'normal' }}>{t.nom}</h3>
-        {/* Page personnalisée : son prix n'est pas encore fixé, aucune étiquette */}
-        {t.id !== 'vitrine-perso' && <span className="template-card-price" style={{ flexShrink: 0, background: 'rgba(0,0,0,0.38)', color: !t.disponible ? '#fff' : estGratuit ? '#fff' : '#fbbf24', padding: '3px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>
+        {/* Page / Boutique personnalisée : étiquette seulement si leur prix est saisi dans l'admin (Vitrines → Page personnalisée ; Boutiques → Boutique personnalisée) */}
+        {((t.id !== 'vitrine-perso' && t.id !== 'boutique-perso') || !!prixAffiche) && <span className="template-card-price" style={{ flexShrink: 0, background: 'rgba(0,0,0,0.38)', color: !t.disponible ? '#fff' : estGratuit ? '#fff' : '#fbbf24', padding: '3px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>
           {!t.disponible ? 'Bientôt' : prixFinal}
         </span>}
       </div>
@@ -1381,11 +1385,15 @@ export default function PageTemplates() {
   }, []);
   // Vitrines : un prix par sous-catégorie (groupe), réglé dans l'admin (Templates → Vitrines (tarifs)) ; groupe sans prix = prix d'avant
   const [prixVitrines, setPrixVitrines] = useState<Record<string, string>>({});
+  const [prixVitrinePerso, setPrixVitrinePerso] = useState('');     // prix unique de la Page personnalisée (admin → Vitrines) ; vide = aucun
+  const [prixBoutiquePerso, setPrixBoutiquePerso] = useState('');   // « À partir de … » de la Boutique personnalisée (sa propre grille, admin → Boutiques) ; vide = ses « Prix Template »
   useEffect(() => {
     fetch('/api/vitrines/prix')
       .then(r => (r.ok ? r.json() : null))
       .then(d => {
-        if (!d || !d.success || !d.actif || !d.groupes) return;
+        if (!d || !d.success) return;
+        if (d.perso && d.perso.prix_texte) setPrixVitrinePerso(String(d.perso.prix_texte).slice(0, 60));
+        if (!d.actif || !d.groupes) return;
         const m: Record<string, string> = {};
         for (const g of Object.keys(d.groupes)) { const t = d.groupes[g] && d.groupes[g].prix_texte; if (t) m[g] = String(t).slice(0, 60); }
         setPrixVitrines(m);
@@ -1396,6 +1404,7 @@ export default function PageTemplates() {
     fetch('/api/boutiques/prix')
       .then(r => (r.ok ? r.json() : null))
       .then(d => {
+        if (d && d.success && d.perso && d.perso.actif && d.perso.a_partir_de) setPrixBoutiquePerso(String(d.perso.a_partir_de).slice(0, 60));
         if (!d || !d.success || !d.actif || !d.a_partir_de) return;
         setPrixBoutiques(String(d.a_partir_de).slice(0, 60));
         const pal = (Array.isArray(d.paliers) ? d.paliers : []).map((x: any) => ({ limite: parseInt(x?.limite, 10), prix: String(x?.prix || '').slice(0, 40), label: String(x?.label || '').slice(0, 40) })).filter((x: any) => Number.isInteger(x.limite) && x.limite > 0 && x.prix);
@@ -1440,10 +1449,12 @@ export default function PageTemplates() {
     if (t.groupe === 'annonces' && prixAnnonces) return prixAnnonces;
     if (t.groupe === 'enchere' && prixEncheres) return prixEncheres;
     if ((t.id === 'reservation-location' || t.id === 'reservation-location-astro') && prixLocations) return prixLocations;   // location de biens : grille de paliers
+    if (t.id === 'vitrine-perso') return prixVitrinePerso || undefined;   // Page personnalisée : son prix unique (jamais celui de la sous-catégorie)
+    if (t.id === 'boutique-perso') return prixBoutiquePerso || (prixParTemplate[t.id] && prixParTemplate[t.id] !== 'Gratuit' ? prixParTemplate[t.id] : undefined);   // Boutique personnalisée : sa propre grille, sinon son « Prix Template » ; sinon aucune étiquette
     if (prixVitrines[t.groupe]) return prixVitrines[t.groupe];   // vitrines : prix de la sous-catégorie
     if (t.groupe === 'multi-vendeur' && forfaitsMV.length) return `À partir de ${formaterArgent(Math.min(...forfaitsMV.map(p => p.prix)), 'CAD')} / mois`;
     // Boutiques solo : la grille unique remplace le prix par template (sauf Mono-produit)
-    if ((t.groupe === 'boutique-generique' || t.groupe === 'boutique-industrie') && prixBoutiques && t.id !== 'boutique-simple') return prixBoutiques;
+    if ((t.groupe === 'boutique-generique' || t.groupe === 'boutique-industrie') && prixBoutiques && t.id !== 'boutique-simple' && t.id !== 'boutique-perso') return prixBoutiques;
     return prixParTemplate[t.id];
   };
 

@@ -4,6 +4,8 @@
 //   • Une ligne unique dans vitrines_prix_reglages : prix { <groupe>: nombre }, devise, suffixe (ex. « / mois »).
 //   • Une sous-catégorie sans prix saisi garde le prix qu'elle avait avant (« Prix Template » / défaut de catégorie).
 //   • Un prix de 0 s'affiche « Gratuit ».
+//   • La PAGE PERSONNALISÉE (vitrine-perso) a son propre prix unique « prix_perso » (réglé dans la même page admin), indépendant des sous-catégories.
+//     Vide (null) = aucun prix saisi pour elle.
 // Aucun prix n'est écrit dans le code.
 
 'use strict';
@@ -25,6 +27,7 @@ function pret() {
         suffixe TEXT NOT NULL DEFAULT '/ mois',
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )`);
+      await pool.query('ALTER TABLE vitrines_prix_reglages ADD COLUMN IF NOT EXISTS prix_perso NUMERIC(10,2)');
       await pool.query('INSERT INTO vitrines_prix_reglages (id) VALUES (1) ON CONFLICT (id) DO NOTHING');
     })().catch((e) => { _pret = null; throw e; });
   }
@@ -45,9 +48,10 @@ function lirePrix(brut) {
 
 async function reglages(db) {
   await pret();
-  const r = await (db || pool).query('SELECT prix, devise, suffixe FROM vitrines_prix_reglages WHERE id = 1');
+  const r = await (db || pool).query('SELECT prix, prix_perso, devise, suffixe FROM vitrines_prix_reglages WHERE id = 1');
   const row = r.rows[0] || {};
-  return { prix: lirePrix(row.prix), devise: row.devise || 'CAD', suffixe: row.suffixe || '' };
+  const perso = row.prix_perso === null || row.prix_perso === undefined ? NaN : Number(row.prix_perso);
+  return { prix: lirePrix(row.prix), perso: Number.isFinite(perso) && perso >= 0 ? perso : null, devise: row.devise || 'CAD', suffixe: row.suffixe || '' };
 }
 
 function formaterPrix(n, devise, suffixe) {
@@ -56,7 +60,8 @@ function formaterPrix(n, devise, suffixe) {
   return suffixe ? `${f} ${suffixe}` : f;
 }
 
-// Validation de la saisie admin. Retourne { prix, devise, suffixe } ou lance une Error (message affiché à l'admin).
+// Validation de la saisie admin. Retourne { prix, perso, devise, suffixe } ou lance une Error (message affiché à l'admin).
+// perso : undefined = non fourni (le prix perso en place est conservé) ; '' ou null = effacé ; sinon un nombre.
 function valider(b) {
   b = b || {};
   const brut = b.prix && typeof b.prix === 'object' ? b.prix : {};
@@ -68,16 +73,26 @@ function valider(b) {
     if (!Number.isFinite(n) || n < 0 || n > 5000) throw new Error('Prix invalide (entre 0 $ et 5000 $).');
     prix[g] = Math.round(n * 100) / 100;
   }
+  let perso;
+  if (b.perso !== undefined) {
+    if (b.perso === '' || b.perso === null) perso = null;
+    else {
+      const n = Number(String(b.perso).replace(',', '.'));
+      if (!Number.isFinite(n) || n < 0 || n > 5000) throw new Error('Prix invalide (entre 0 $ et 5000 $).');
+      perso = Math.round(n * 100) / 100;
+    }
+  }
   const devise = String(b.devise || 'CAD').toUpperCase();
   if (!['CAD', 'USD'].includes(devise)) throw new Error('Devise non supportée.');
   const suffixe = nettoyerTexte(String(b.suffixe || ''), 20).trim();
-  return { prix, devise, suffixe };
+  return { prix, perso, devise, suffixe };
 }
 
 async function enregistrer(b) {
   await pret();
   const v = valider(b);
-  await pool.query('UPDATE vitrines_prix_reglages SET prix = $1, devise = $2, suffixe = $3, updated_at = NOW() WHERE id = 1', [JSON.stringify(v.prix), v.devise, v.suffixe]);
+  const perso = v.perso === undefined ? (await reglages()).perso : v.perso;
+  await pool.query('UPDATE vitrines_prix_reglages SET prix = $1, prix_perso = $2, devise = $3, suffixe = $4, updated_at = NOW() WHERE id = 1', [JSON.stringify(v.prix), perso, v.devise, v.suffixe]);
   return reglages();
 }
 

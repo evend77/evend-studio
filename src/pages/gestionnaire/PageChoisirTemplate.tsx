@@ -667,9 +667,17 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
             suffixeGrille = String(grille.suffixe || '');
             setGrilleBoutiques(paliersGrille);
             for (const t of CATALOGUE_TEMPLATES) {
-              if (!t.id.startsWith('boutique-') || t.id === 'boutique-simple') continue;
+              if (!t.id.startsWith('boutique-') || t.id === 'boutique-simple' || t.id === 'boutique-perso') continue;
               data.templates[t.id] = { ...(data.templates[t.id] || {}), prix_type: 'paliers', prix_paliers: paliersGrille };
             }
+          }
+        }
+        // Boutique personnalisée : sa propre grille (admin → Boutiques) ; vide = elle garde ses « Prix Template »
+        if (grille && grille.success && grille.perso && grille.perso.actif && Array.isArray(grille.perso.paliers) && grille.perso.paliers.length) {
+          const paliersPerso = grille.perso.paliers.map((x: any) => ({ label: String(x?.label || '').slice(0, 40), limite: parseInt(x?.limite, 10), prix: String(x?.prix || '').slice(0, 40) })).filter((x: any) => Number.isInteger(x.limite) && x.limite > 0 && x.prix);
+          if (paliersPerso.length) {
+            if (!suffixeGrille) suffixeGrille = String(grille.suffixe || '');
+            data.templates['boutique-perso'] = { ...(data.templates['boutique-perso'] || {}), prix_type: 'paliers', prix_paliers: paliersPerso, prix_texte: String(grille.perso.a_partir_de || '').slice(0, 60) || data.templates['boutique-perso']?.prix_texte };
           }
         }
         const map: Record<string, string> = {};
@@ -680,6 +688,8 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
           // Vitrines : le prix de la sous-catégorie (page admin Templates → Vitrines (tarifs)) remplace le prix par template
           const pv = vitrines && vitrines.success && vitrines.actif && vitrines.groupes && vitrines.groupes[t.groupe];
           if (pv && pv.prix_texte) map[t.id] = String(pv.prix_texte).slice(0, 60);
+          // Page personnalisée : son prix unique (admin → Vitrines → Page personnalisée) ; aucun prix saisi = aucune étiquette de prix
+          if (t.id === 'vitrine-perso') map[t.id] = vitrines && vitrines.success && vitrines.perso && vitrines.perso.prix_texte ? String(vitrines.perso.prix_texte).slice(0, 60) : '';
         }
         setPrixParTemplate(map);
         const pg: Record<string, string> = {};
@@ -690,7 +700,7 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
         }
         setPrixGroupesVitrines(pg);
         const info: Record<string, { prixMin: string; limiteMax: number }> = {};
-        for (const id of ['boutique-simplisse', 'boutique-simplisse-mode', 'boutique-premium', 'boutique-complete', 'boutique-catalogue', 'boutique-agricole', 'boutique-artisan', 'boutique-auto', 'boutique-jouets', 'boutique-gothique', 'boutique-bd', 'boutique-futuriste', 'boutique-tech', 'boutique-rose', 'boutique-bonbon', 'boutique-soleil', 'boutique-sentier', 'boutique-chantier', 'boutique-cafe', 'boutique-sakura', 'boutique-sport', 'boutique-joyau', 'boutique-ecume', 'boutique-carnaval', 'boutique-patchwork', 'boutique-vigie', 'boutique-aurore', 'boutique-galerie', 'boutique-rallye', 'boutique-paon', 'boutique-pop', 'boutique-nocturne', 'boutique-orbite', 'boutique-retro', 'boutique-arcade', 'boutique-vapeur']) {
+        for (const id of ['boutique-simplisse', 'boutique-simplisse-mode', 'boutique-premium', 'boutique-perso', 'boutique-complete', 'boutique-catalogue', 'boutique-agricole', 'boutique-artisan', 'boutique-auto', 'boutique-jouets', 'boutique-gothique', 'boutique-bd', 'boutique-futuriste', 'boutique-tech', 'boutique-rose', 'boutique-bonbon', 'boutique-soleil', 'boutique-sentier', 'boutique-chantier', 'boutique-cafe', 'boutique-sakura', 'boutique-sport', 'boutique-joyau', 'boutique-ecume', 'boutique-carnaval', 'boutique-patchwork', 'boutique-vigie', 'boutique-aurore', 'boutique-galerie', 'boutique-rallye', 'boutique-paon', 'boutique-pop', 'boutique-nocturne', 'boutique-orbite', 'boutique-retro', 'boutique-arcade', 'boutique-vapeur']) {
           let pal: any = data.templates[id]?.prix_paliers;
           if (typeof pal === 'string') { try { pal = JSON.parse(pal); } catch { pal = null; } }
           if (!Array.isArray(pal) || pal.length === 0) continue;
@@ -1149,6 +1159,17 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
       nouveau: true,
       sousGroupes: [
         {
+          titre: 'Boutique personnalisée',
+          templates: [
+            {
+              id: 'boutique-perso', titre: 'Boutique personnalisée',
+              desc: "Une boutique sombre et dorée dont vous composez les pages bloc par bloc : accueil, à propos, FAQ, contact, blogue, une page libre, le catalogue et la fiche produit. Couleurs, polices, menu et pied de page entièrement réglables. Compte acheteur et panier intégrés.",
+              icone: '🛍️', couleur: '#c9a96e', disponible: true, badge: 'Nouveau', badgeCouleur: '#c9a96e',
+              pages: ['Accueil', 'Catalogue', 'Fiche produit', 'Blogue', 'FAQ', 'À propos', 'Contact', 'Page libre', 'Panier', 'Compte'],
+            },
+          ]
+        },
+        {
           titre: 'Générique',
           templates: [
             {
@@ -1162,12 +1183,6 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
               desc: "La boutique haut de gamme — style sombre luxueux avec accents dorés. Accueil animé, catalogue, fiche produit avec zoom sur les photos, blog, FAQ, page À propos, contact, ticker défilant en haut de page et footer configurable. Compte acheteur et panier intégrés.",
               icone: '💎', couleur: '#c9a96e', disponible: true, badge: 'Premium', badgeCouleur: '#c9a96e',
               pages: ['Accueil', 'Catalogue', 'Fiche produit', 'Blog', 'FAQ', 'À propos', 'Contact', 'Panier', 'Wishlist', 'Compte'],
-            },
-            {
-              id: 'boutique-perso', titre: 'Boutique personnalisée',
-              desc: "Une boutique sombre et dorée dont vous composez les pages bloc par bloc : accueil, à propos, FAQ, contact, blogue, une page libre, le catalogue et la fiche produit. Couleurs, polices, menu et pied de page entièrement réglables. Compte acheteur et panier intégrés.",
-              icone: '🛍️', couleur: '#c9a96e', disponible: true, badge: 'Nouveau', badgeCouleur: '#c9a96e',
-              pages: ['Accueil', 'Catalogue', 'Fiche produit', 'Blogue', 'FAQ', 'À propos', 'Contact', 'Page libre', 'Panier', 'Compte'],
             },
             {
               id: 'boutique-simple', titre: 'Mono-produit',
@@ -2620,6 +2635,15 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
                           </div>
                         )}
 
+                        {t.id === 'boutique-perso' && infoPaliers[t.id] && (
+                          <div style={bx(t.couleur)}>
+                            <p style={pst}>
+                              {lignesAff(['✅ Géré depuis le tableau de bord — sans code', `✅ Jusqu'à ${infoPaliers[t.id].limiteMax} produits`])}
+                              <>💰 Dès <strong style={{ color: C.text }}>{infoPaliers[t.id].prixMin}/mois</strong> + taxes</>
+                            </p>
+                          </div>
+                        )}
+
                         {estMonoProduit && (
                           <div style={bx(t.couleur)}>
                             <p style={pst}>
@@ -2721,7 +2745,7 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
                             <span style={{ background: 'rgba(0,0,0,0.38)', borderRadius: 20, display: 'inline-flex' }}>
                               {!t.disponible
                                 ? <span style={{ fontSize: 11, background: 'transparent', color: '#fff', padding: '3px 10px', borderRadius: 20, fontWeight: 600 }}>Bientôt</span>
-                                : t.badge
+                                : t.badge && !((t.id === 'vitrine-perso' || t.id === 'boutique-perso') && prixDe(t) && prixDe(t) !== 'Gratuit')
                                 ? <span style={{ fontSize: 11, background: 'transparent', color: '#fff', padding: '3px 10px', borderRadius: 20, fontWeight: 700 }}>{t.badge}</span>
                                 : prixDe(t) && prixDe(t) !== 'Gratuit'
                                 ? <span style={{ fontSize: 11, background: 'transparent', color: '#fbbf24', padding: '3px 10px', borderRadius: 20, fontWeight: 700 }}>{prixDe(t)}</span>

@@ -4,6 +4,8 @@
 //   • Une ligne unique dans boutiques_prix_reglages : paliers [{ nom, limite, prix }], devise, suffixe (ex. « / mois »).
 //   • Tant que la grille est VIDE, les templates boutique-* éligibles gardent leurs paliers de « Prix Template » (templates_prix) comme avant.
 //   • Dès qu'elle contient au moins un palier, elle s'applique à TOUS les templates boutique-* éligibles (affichage des prix + limite de produits actifs).
+//   • La BOUTIQUE PERSONNALISÉE (boutique-perso) a sa propre grille « paliers_perso » (même forme), réglée dans la même page admin. Elle ne suit PAS
+//     la grille commune ; tant que sa grille est vide, elle garde ses « Prix Template ».
 // Aucun prix n'est écrit dans le code.
 
 'use strict';
@@ -22,6 +24,7 @@ function pret() {
         suffixe TEXT NOT NULL DEFAULT '/ mois',
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )`);
+      await pool.query(`ALTER TABLE boutiques_prix_reglages ADD COLUMN IF NOT EXISTS paliers_perso JSONB NOT NULL DEFAULT '[]'::jsonb`);
       await pool.query('INSERT INTO boutiques_prix_reglages (id) VALUES (1) ON CONFLICT (id) DO NOTHING');
     })().catch((e) => { _pret = null; throw e; });
   }
@@ -40,9 +43,9 @@ function lirePaliers(brut) {
 
 async function reglages(db) {
   await pret();
-  const r = await (db || pool).query('SELECT paliers, devise, suffixe FROM boutiques_prix_reglages WHERE id = 1');
+  const r = await (db || pool).query('SELECT paliers, paliers_perso, devise, suffixe FROM boutiques_prix_reglages WHERE id = 1');
   const row = r.rows[0] || {};
-  return { paliers: lirePaliers(row.paliers), devise: row.devise || 'CAD', suffixe: row.suffixe || '' };
+  return { paliers: lirePaliers(row.paliers), paliers_perso: lirePaliers(row.paliers_perso), devise: row.devise || 'CAD', suffixe: row.suffixe || '' };
 }
 
 function formaterPrix(n, devise, suffixe) {
@@ -56,38 +59,55 @@ async function paliersPourLimites(db) {
   return rg.paliers.map((p) => ({ label: p.nom || `${p.limite} produits`, limite: p.limite, prix: formaterPrix(p.prix, rg.devise, rg.suffixe) }));
 }
 
-// Validation de la saisie admin. Retourne { paliers, devise, suffixe } ou lance une Error (message affiché à l'admin).
-function valider(b) {
-  b = b || {};
-  if (!Array.isArray(b.paliers) || b.paliers.length > 10) throw new Error('Entre 0 et 10 paliers.');
+// Boutique personnalisée : mêmes paliers, mais sa propre grille (vide = elle garde ses « Prix Template »)
+async function paliersPersoPourLimites(db) {
+  const rg = await reglages(db);
+  return rg.paliers_perso.map((p) => ({ label: p.nom || `${p.limite} produits`, limite: p.limite, prix: formaterPrix(p.prix, rg.devise, rg.suffixe) }));
+}
+
+// Valide une liste de paliers (saisie admin). « etiq » précise de quelle grille il s'agit dans les messages d'erreur.
+function validerPaliers(liste, etiq) {
+  if (!Array.isArray(liste) || liste.length > 10) throw new Error(`Entre 0 et 10 paliers${etiq}.`);
   const vus = new Set();
   const paliers = [];
-  for (const p of b.paliers) {
+  for (const p of liste) {
     const limite = parseInt(p && p.limite, 10);
     const prix = (p && (p.prix === '' || p.prix === null || p.prix === undefined)) ? NaN : Number(String(p.prix).replace(',', '.'));
-    if (!Number.isInteger(limite) || limite < 1 || limite > 100000) throw new Error('Chaque palier doit avoir un nombre de produits entier (1 ou plus).');
-    if (!Number.isFinite(prix) || prix < 0 || prix > 5000) throw new Error(`Prix invalide pour le palier de ${limite} produits (entre 0 $ et 5000 $).`);
-    if (vus.has(limite)) throw new Error(`Deux paliers ont la même limite (${limite} produits).`);
+    if (!Number.isInteger(limite) || limite < 1 || limite > 100000) throw new Error(`Chaque palier doit avoir un nombre de produits entier (1 ou plus)${etiq}.`);
+    if (!Number.isFinite(prix) || prix < 0 || prix > 5000) throw new Error(`Prix invalide pour le palier de ${limite} produits (entre 0 $ et 5000 $)${etiq}.`);
+    if (vus.has(limite)) throw new Error(`Deux paliers ont la même limite (${limite} produits)${etiq}.`);
     vus.add(limite);
     const nom = nettoyerTexte(String((p && p.nom) || ''), 40).trim() || `${limite} produits`;
     paliers.push({ nom, limite, prix: Math.round(prix * 100) / 100 });
   }
   paliers.sort((a, b2) => a.limite - b2.limite);
+  return paliers;
+}
+
+// Validation de la saisie admin. Retourne { paliers, paliers_perso, devise, suffixe } ou lance une Error (message affiché à l'admin).
+// paliers_perso absent de la saisie = undefined (la grille perso en place est conservée).
+function valider(b) {
+  b = b || {};
+  const paliers = validerPaliers(b.paliers, '');
+  const paliers_perso = b.paliers_perso === undefined ? undefined : validerPaliers(b.paliers_perso, ' (boutique personnalisée)');
   const devise = String(b.devise || 'CAD').toUpperCase();
   if (!['CAD', 'USD'].includes(devise)) throw new Error('Devise non supportée.');
   const suffixe = nettoyerTexte(String(b.suffixe || ''), 20).trim();
-  return { paliers, devise, suffixe };
+  return { paliers, paliers_perso, devise, suffixe };
 }
 
 async function enregistrer(b) {
   await pret();
   const v = valider(b);
-  await pool.query('UPDATE boutiques_prix_reglages SET paliers = $1, devise = $2, suffixe = $3, updated_at = NOW() WHERE id = 1', [JSON.stringify(v.paliers), v.devise, v.suffixe]);
+  const perso = v.paliers_perso === undefined ? (await reglages()).paliers_perso : v.paliers_perso;
+  await pool.query('UPDATE boutiques_prix_reglages SET paliers = $1, paliers_perso = $2, devise = $3, suffixe = $4, updated_at = NOW() WHERE id = 1', [JSON.stringify(v.paliers), JSON.stringify(perso), v.devise, v.suffixe]);
   return reglages();
 }
 
-// Seul le Mono-produit ne suit pas la grille (il vend un seul produit : aucun palier). Tous les autres templates boutique-* la suivent.
-const HORS_GRILLE = ['boutique-simple'];
+// Ne suivent pas la grille commune : le Mono-produit (un seul produit : aucun palier) et la Boutique personnalisée (sa propre grille « paliers_perso »).
+// Tous les autres templates boutique-* la suivent.
+const PERSO = 'boutique-perso';
+const HORS_GRILLE = ['boutique-simple', PERSO];
 const suitLaGrille = (templateId) => { const t = String(templateId || ''); return t.startsWith('boutique-') && !HORS_GRILLE.includes(t); };
 
-module.exports = { HORS_GRILLE, suitLaGrille, pret, reglages, paliersPourLimites, formaterPrix, valider, enregistrer };
+module.exports = { HORS_GRILLE, PERSO, suitLaGrille, pret, reglages, paliersPourLimites, paliersPersoPourLimites, formaterPrix, valider, enregistrer };
