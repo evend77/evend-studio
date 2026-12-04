@@ -15,7 +15,7 @@ const cfgMV = require('./studio_config_mv');
 const { chiffrer, dechiffrer } = require('../src/utils/chiffrement');
 
 // Clés de config des templates solo (un site n'en utilise qu'une). Ajouter ici chaque nouveau template passé.
-const CLES_TEMPLATES = ['premium', 'simplisse', 'simple', 'complete', 'avance', 'mode', 'ferme', 'artisan', 'auto', 'jouets', 'gothique', 'bd', 'futuriste', 'tech', 'rose', 'bonbon', 'soleil', 'sentier', 'chantier', 'cafe', 'sakura', 'sport', 'joyau', 'ecume', 'audace', 'carnaval', 'patchwork', 'vigie', 'aurore', 'galerie', 'rallye', 'paon', 'pop', 'nocturne', 'orbite'];
+const CLES_TEMPLATES = ['premium', 'simplisse', 'simple', 'complete', 'avance', 'mode', 'ferme', 'artisan', 'auto', 'jouets', 'gothique', 'bd', 'futuriste', 'tech', 'rose', 'bonbon', 'soleil', 'sentier', 'chantier', 'cafe', 'sakura', 'sport', 'joyau', 'ecume', 'audace', 'carnaval', 'patchwork', 'vigie', 'aurore', 'galerie', 'rallye', 'paon', 'pop', 'nocturne', 'orbite', 'boutiquePerso'];
 
 // Clé de config d'un template solo d'après son identifiant (null = inconnu : on cherche alors dans toutes les clés ci-dessus).
 // Simplisse-Mode et Beauté seront ajoutés ici quand leur config d'inscription existera.
@@ -54,6 +54,7 @@ function cleDuTemplate(templateId) {
   if (t === 'boutique-catalogue') return 'avance';   // Catalogue Avancé : comparaison EXACTE
   if (t === 'boutique-complete') return 'complete';   // Boutique Complète : comparaison EXACTE
   if (t === 'boutique-simple') return 'simple';   // Mono-produit : comparaison EXACTE (« boutique-simplisse » commence par « boutique-simple »)
+  if (t === 'boutique-perso') return 'boutiquePerso';   // Boutique personnalisée : comparaison EXACTE (config : sites.config.boutiquePerso.inscription)
   if (t.startsWith('boutique-premium')) return 'premium';
   if (t.startsWith('boutique-simplisse') && !t.startsWith('boutique-simplisse-mode')) return 'simplisse';
   return null;

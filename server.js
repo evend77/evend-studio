@@ -365,6 +365,11 @@ app.put('/api/studio/sites/:gestionnaireId/config', authenticateToken, async (re
     return res.status(413).json({ message: 'Votre page est trop grosse. Retirez des blocs ou du texte.', code: 'PAGE_TROP_GROSSE' });
   }
 
+  // 🛍️ Boutique personnalisée : refusée si elle est trop grosse
+  if (configRecue && configRecue.boutiquePerso !== undefined && require('./services/nettoyage_boutique_perso').boutiqueTropGrosse(configRecue.boutiquePerso)) {
+    return res.status(413).json({ message: 'Votre boutique est trop grosse. Retirez des blocs ou du texte.', code: 'PAGE_TROP_GROSSE' });
+  }
+
   // 🧼 Contenu des vitrines nettoyé avant l'enregistrement (utils/sanitize.js)
   const config = require('./services/nettoyage_config_vitrine').nettoyerConfigVitrine(configRecue);
 

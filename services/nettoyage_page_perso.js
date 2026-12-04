@@ -274,7 +274,7 @@ const BLOCS = {
 };
 
 // Réglages communs à toute la page
-function reglages(p) {
+function reglages(p, defauts = COULEURS_DEFAUT) {
   const r = {
     nom: texte(p.nom, 100),
     logoUrl: image(p.logoUrl),
@@ -312,7 +312,7 @@ function reglages(p) {
     menuBordure: p.menuBordure === true,
     menuBordureEpaisseur: entier(p.menuBordureEpaisseur, 1, 4, 2),
   };
-  Object.keys(COULEURS_DEFAUT).forEach((k) => { r[k] = couleur(p[k], COULEURS_DEFAUT[k]); });
+  Object.keys(defauts).forEach((k) => { r[k] = couleur(p[k], defauts[k]); });
   return r;
 }
 
@@ -338,4 +338,9 @@ function pageTropGrosse(page) {
   return Buffer.byteLength(JSON.stringify(page) || '', 'utf8') > MAX_OCTETS;
 }
 
-module.exports = { nettoyerPagePerso, pageTropGrosse };
+// Partagé avec services/nettoyage_boutique_perso.js (même liste fermée, mêmes outils)
+module.exports = {
+  nettoyerPagePerso, pageTropGrosse,
+  BLOCS, section, reglages, COULEURS_DEFAUT, MAX_BLOCS, MAX_PHOTOS,
+  outils: { objet, liste, texte, choix, couleur, image, lien, entier, POLICES, POLICES_OU_VIDE, POIDS, GROSSEURS },
+};

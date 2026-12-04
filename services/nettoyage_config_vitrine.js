@@ -10,6 +10,7 @@
 
 const { nettoyerTexte } = require('../utils/sanitize');
 const { nettoyerPagePerso } = require('./nettoyage_page_perso');
+const { nettoyerBoutiquePerso } = require('./nettoyage_boutique_perso');
 
 const CLES_VITRINES = ['portfolio', 'cv', 'carte', 'evenement', 'vitrineRetro', 'bureau92', 'gameretro', 'proEntrepreneur', 'proTech', 'proBeaute', 'proMariage', 'proSante', 'paysager', 'avocat', 'resto', 'salon', 'bistro', 'foodtruck', 'boulangerie', 'yoga', 'coach', 'ecoleLangues', 'piano', 'ecoleDanse', 'ecolePeinture', 'ecoleCuisine', 'equitation', 'agricole', 'formationWeb', 'spectacle', 'reservationTable', 'priseRdv'];
 const CLES_INTERDITES = ['__proto__', 'constructor', 'prototype'];
@@ -107,6 +108,8 @@ function nettoyerConfigVitrine(config) {
   }
   // Page personnalisée : règles plus strictes (liste fermée), voir nettoyage_page_perso.js
   if (Object.prototype.hasOwnProperty.call(sortie, 'pagePerso')) sortie.pagePerso = nettoyerPagePerso(sortie.pagePerso);
+  // Boutique personnalisée (template boutique-perso) : liste fermée aussi, voir nettoyage_boutique_perso.js
+  if (Object.prototype.hasOwnProperty.call(sortie, 'boutiquePerso')) sortie.boutiquePerso = nettoyerBoutiquePerso(sortie.boutiquePerso);
   return sortie;
 }
 

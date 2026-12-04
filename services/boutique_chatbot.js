@@ -309,6 +309,36 @@ async function checkSourcePerso(q, gid) {
 
 const FLAG_POLITIQUE = { 'conditions-service': 'afficherConditions', confidentialite: 'afficherConfidentialite', 'retour-remboursement': 'afficherRetours', expedition: 'afficherLivraison', 'mentions-legales': 'afficherMentions', coordonnees: 'afficherCoordonnees' };
 
+// Boutique personnalisée (boutique-perso) : le contenu est dans des blocs. On le présente sous la même forme que les autres boutiques
+// ({ menu.masques, footer.politiques, faq.items, aPropos }) pour que la recherche ci-dessous marche sans changement.
+const objetSur = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+function vueBoutiquePerso(bp) {
+  const b = objetSur(bp);
+  const racine = objetSur(objetSur(b.root).props);
+  const pages = objetSur(b.pages);
+  const blocsDe = (nom, type) => (Array.isArray(objetSur(pages[nom]).content) ? pages[nom].content : []).filter((x) => x && x.type === type).map((x) => objetSur(x.props));
+  const tous = (type) => Object.keys(pages).flatMap((nom) => blocsDe(nom, type));
+  const liste = (v) => (Array.isArray(v) ? v : []);
+  const correspondance = { faq: 'faq', apropos: 'a-propos', blog: 'blog' };
+  const masques = liste(racine.menuLiens).filter((l) => l && l.visible === false && correspondance[l.page]).map((l) => correspondance[l.page]);
+  const titres = blocsDe('apropos', 'Titre');
+  const valeurs = [
+    ...blocsDe('apropos', 'TexteImage').map((x) => ({ titre: x.titre, desc: x.texte })),
+    ...blocsDe('apropos', 'Avantages').flatMap((x) => liste(x.elements).map((e) => ({ titre: objetSur(e).titre, desc: objetSur(e).desc }))),
+  ];
+  return {
+    menu: { masques },
+    footer: { politiques: objetSur(objetSur(racine.footer).politiques) },
+    faq: { items: tous('FAQ').flatMap((x) => liste(x.questions)) },
+    aPropos: {
+      titre: titres[0] && titres[0].titre, sousTitre: titres[0] && titres[0].surtitre, accroche: titres[0] && titres[0].sousTitre,
+      valeurs,
+      chiffres: blocsDe('apropos', 'Chiffres').flatMap((x) => liste(x.elements)),
+      equipe: blocsDe('apropos', 'Equipe').flatMap((x) => liste(x.membres)),
+    },
+  };
+}
+
 async function siteConfig(gid) {
   const r = await pool.query("SELECT template_id, config FROM sites WHERE gestionnaire_id = $1 AND template_id LIKE 'boutique-%' LIMIT 1", [gid]);
   let c = r.rows[0] && r.rows[0].config;
@@ -316,6 +346,7 @@ async function siteConfig(gid) {
   // La config du site vit sous la clé de son template : « simplisse » pour Simplisse, « simple » pour le Mono-produit, « complete » pour la Boutique Complète, « premium » pour les autres (comportement d'origine)
   const t = String((r.rows[0] && r.rows[0].template_id) || '');
   const cle = t === 'boutique-simple' ? 'simple' : t === 'boutique-complete' ? 'complete' : t === 'boutique-catalogue' ? 'avance' : t === 'boutique-agricole' ? 'ferme' : t === 'boutique-artisan' ? 'artisan' : t === 'boutique-auto' ? 'auto' : t === 'boutique-jouets' ? 'jouets' : t === 'boutique-gothique' ? 'gothique' : t === 'boutique-bd' ? 'bd' : t === 'boutique-futuriste' ? 'futuriste' : t === 'boutique-tech' ? 'tech' : t === 'boutique-rose' ? 'rose' : t === 'boutique-bonbon' ? 'bonbon' : t === 'boutique-soleil' ? 'soleil' : t === 'boutique-sentier' ? 'sentier' : t === 'boutique-chantier' ? 'chantier' : t === 'boutique-cafe' ? 'cafe' : t === 'boutique-sakura' ? 'sakura' : t === 'boutique-sport' ? 'sport' : t === 'boutique-joyau' ? 'joyau' : t === 'boutique-ecume' ? 'ecume' : t === 'boutique-audace' ? 'audace' : t === 'boutique-carnaval' ? 'carnaval' : t === 'boutique-patchwork' ? 'patchwork' : t === 'boutique-vigie' ? 'vigie' : t === 'boutique-aurore' ? 'aurore' : t === 'boutique-galerie' ? 'galerie' : t === 'boutique-rallye' ? 'rallye' : t === 'boutique-paon' ? 'paon' : t === 'boutique-pop' ? 'pop' : t === 'boutique-nocturne' ? 'nocturne' : t === 'boutique-orbite' ? 'orbite' : t.startsWith('boutique-simplisse-mode') ? 'mode' : (t.startsWith('boutique-simplisse') && !t.startsWith('boutique-simplisse-mode')) ? 'simplisse' : 'premium';   // Mono-produit et Complète : comparaison EXACTE
+  if (t === 'boutique-perso') return vueBoutiquePerso(c && c.boutiquePerso);   // Boutique personnalisée : lue dans ses blocs
   return (c && typeof c[cle] === 'object' && c[cle]) || {};
 }
 const valeursTexte = (o) => Object.values(o || {}).filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim()).join(' — ');
