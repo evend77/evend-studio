@@ -1541,8 +1541,16 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
 
   // ─── Stats pour le header dégradé ────────────────────────────────────────
   const tousLesTemplates = categories.flatMap(c => c.sousGroupes.flatMap(sg => sg.templates));
-  const nbTemplatesTotal = tousLesTemplates.length;
-  const nbGratuits = tousLesTemplates.filter((t: any) => t.disponible && !t.prix).length;
+  const nbTemplatesTotal = tousLesTemplates.filter((t: any) => t.disponible).length;
+  // « Gratuit » = le prix réellement affiché sur la carte (celui réglé dans l'admin, via prixDe), jamais un champ écrit en dur.
+  // Les templates perso sans prix saisi ne sont pas comptés (leur carte n'affiche ni « Gratuit » ni prix).
+  const estGratuitReel = (t: any): boolean => {
+    if (!t.disponible) return false;
+    const p = prixDe(t);
+    if (t.id === 'vitrine-perso' || t.id === 'boutique-perso') return false;   // sans prix saisi : prix à venir ; avec prix : payant
+    return !p || p === 'Gratuit';
+  };
+  const nbGratuits = tousLesTemplates.filter(estGratuitReel).length;
   const nbCategories = categories.filter(c => !(c as any).aVenir).length;
 
   return (
@@ -2221,7 +2229,7 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
                         gap: 4
                       }}>
                         <span>🎯</span>
-                        {categorie.sousGroupes.flatMap(sg => sg.templates).filter(t => t.disponible && !t.prix).length} gratuits
+                        {categorie.sousGroupes.flatMap(sg => sg.templates).filter(estGratuitReel).length} gratuits
                       </span>
                     </div>
                   )}
