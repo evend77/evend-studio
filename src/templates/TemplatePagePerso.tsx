@@ -6,9 +6,9 @@ import { useState } from 'react';
 import BoutiqueInfolettre from '../components/BoutiqueInfolettre';
 import PolitiquesVitrine from '../components/PolitiquesVitrine';
 import { texteSur, useCacherBadge, useLargeur, voile } from './communVitrine';
-import { adressePolice, AUCUN_ADDON, bandeauVisible, blocsDuMenu, completerPage, couleurSuivante, policeCSS } from './pagePersoCommun';
+import { adressePolices, AUCUN_ADDON, bandeauVisible, blocsDuMenu, completerPage, couleurSuivante, policeCSS } from './pagePersoCommun';
 import type { AddonsPage } from './pagePersoCommun';
-import { ContextePage, CSS_SECTIONS, cssMenu, RenduBloc } from './BlocsPagePerso';
+import { ContextePage, CSS_SECTIONS, cssMenu, cssTypo, RenduBloc } from './BlocsPagePerso';
 
 interface Props {
   config?: any;          // sites.config au complet
@@ -26,6 +26,7 @@ export default function TemplatePagePerso({ config: configSite, siteId, vendeurI
   const cacherBadge = useCacherBadge(vid || undefined);
   const [menu, setMenu] = useState(false);
   const police = policeCSS(r.police);
+  const urlPolices = adressePolices(r, page.content);
   const cp = r.couleurPrincipale;
   const cs = r.couleurSecondaire;
   const cf = r.couleurFond;
@@ -47,12 +48,13 @@ export default function TemplatePagePerso({ config: configSite, siteId, vendeurI
 
   return (
     <div ref={racine} className="pp" style={{ fontFamily: police, background: cf, color: ct, minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-      <link rel="stylesheet" href={adressePolice(r.police)} />
+      {!!urlPolices && <link rel="stylesheet" href={urlPolices} />}
       <style>{`
         :where(.pp) *, :where(.pp) *::before, :where(.pp) *::after { margin: 0; padding: 0; box-sizing: border-box; }
         .pp [data-ancre] { scroll-margin-top: 64px; }
         .pp .pp-lien { background: none; border: none; cursor: pointer; font-family: inherit; }
         ${cssMenu(r)}
+        ${cssTypo(r)}
         .pp .pp-btn { display: inline-block; background: ${cp}; color: ${r.couleurTexteBouton}; padding: 12px 28px; border-radius: 6px; font-size: 15px; font-weight: 600; text-decoration: none; }
         .pp .pp-btn:hover { opacity: 0.88; }
         ${CSS_SECTIONS}

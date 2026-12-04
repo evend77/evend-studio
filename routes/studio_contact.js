@@ -23,6 +23,7 @@ const router  = express.Router();
 const pool    = require('../db');
 const { verifierEtIncrementerQuota } = require('./messagerie_contact');
 const { getListeMots } = require('./blacklist_contact');
+const { estVitrine } = require('../services/vitrines_templates');
 
 const FROM_EMAIL = process.env.FROM_EMAIL || 'noreply@e-vend.ca';
 
@@ -471,6 +472,7 @@ router.post('/contact', async (req, res) => {
     try {
       const resVendeur = await pool.query(
         `SELECT v.email, COALESCE(v.nom_boutique, v.nom, v.email) AS nom_affiche,
+                s.template_id,
                 COALESCE(s.config->>'nomSite', s.config->>'nomCoach', s.config->>'nomCommerce', s.config->>'nomBoutique', v.nom_boutique, v.nom) AS nom_site
          FROM gestionnaires v
          LEFT JOIN sites s ON s.gestionnaire_id = v.id
@@ -479,6 +481,11 @@ router.post('/contact', async (req, res) => {
       );
       if (resVendeur.rows.length === 0) {
         console.warn(`[studio/contact] Vendeur introuvable: id=${vendeur_id}`);
+        return res.status(404).json({ message: 'Destinataire introuvable.' });
+      }
+      // Les sites VITRINE n'envoient aucun courriel de la plateforme : leurs messages passent par /api/vitrines-contact
+      if (resVendeur.rows.some(r => estVitrine(r.template_id))) {
+        console.warn(`[studio/contact] Refusé : site vitrine (id=${vendeur_id}) — utiliser /api/vitrines-contact`);
         return res.status(404).json({ message: 'Destinataire introuvable.' });
       }
       proprietaireEmail = resVendeur.rows[0].email;

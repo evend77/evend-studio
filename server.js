@@ -142,6 +142,14 @@ app.use(cors({
   credentials: true,
 }));
 
+// 🔒 Formulaires de contact publics : corps limité à 20 Ko (lu AVANT le parseur général de 50 Mo, qui saute un corps déjà lu)
+const _jsonContact = express.json({ limit: '20kb' });
+app.use(['/api/vitrines-contact', '/api/studio/contact'], (req, res, next) => {
+  if (req.method !== 'POST') return next();
+  _jsonContact(req, res, (err) => err
+    ? res.status(err.status === 413 ? 413 : 400).json({ message: err.status === 413 ? 'Message trop volumineux.' : 'Requête invalide.' })
+    : next());
+});
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 app.use(cookieParser());

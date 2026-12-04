@@ -96,8 +96,29 @@ const survol = (p) => ({ survol: choix(p.survol, SURVOL), survolForce: choix(p.s
 const photo = (p) => ({ coins: choix(p.coins, ['standard', 'aucun', 'arrondi', 'tres']), ombre: choix(p.ombre, ['non', 'oui']), grosseur: choix(p.grosseur, ['grand', 'moyen', 'petit']), ...survol(p) });
 const listePhotos = (v) => (Array.isArray(v) ? v : []).slice(0, MAX_PHOTOS).map((x) => ({ url: image(objet(x).url), legende: texte(objet(x).legende, 150) }));
 
+// Polices : liste fermée. ⚠️ Mêmes clés que POLICES dans src/templates/pagePersoCommun.ts (la première est la police par défaut)
+const POLICES = ['moderne', 'roboto', 'opensans', 'montserrat', 'poppins', 'lato', 'nunito', 'raleway', 'quicksand', 'oswald', 'bebas', 'classique', 'merriweather', 'lora', 'cormorant', 'abril', 'manuscrite', 'caveat', 'pacifico', 'georgia', 'machine'];
+const POLICES_OU_VIDE = ['', ...POLICES];
+const POIDS = ['auto', 'normal', 'gras'];
+const GROSSEURS = ['moyen', 'petit', 'grand', 'tres'];
+
 // Réglages communs à toutes les sections (sauf le séparateur)
 const section = (p) => ({
+  titrePerso: p.titrePerso === true,
+  titrePolice: choix(p.titrePolice, POLICES_OU_VIDE),
+  titreTaille: choix(p.titreTaille, GROSSEURS),
+  titrePoids: choix(p.titrePoids, POIDS),
+  titreItalique: p.titreItalique === true,
+  titreSouligne: p.titreSouligne === true,
+  titreCouleur: couleur(p.titreCouleur, ''),
+  textePerso: p.textePerso === true,
+  textePolice: choix(p.textePolice, POLICES_OU_VIDE),
+  texteTaille: choix(p.texteTaille, GROSSEURS),
+  textePoids: choix(p.textePoids, POIDS),
+  texteItalique: p.texteItalique === true,
+  texteSouligne: p.texteSouligne === true,
+  texteCouleur: couleur(p.texteCouleur, ''),
+  texteInterligne: choix(p.texteInterligne, ['auto', 'serre', 'aere']),
   fond: couleur(p.fond, ''),
   forme: choix(p.forme, FORMES),
   formeHauteur: entier(p.formeHauteur, 20, 200, 60),
@@ -222,6 +243,9 @@ const BLOCS = {
     couleurTexte: couleur(p.couleurTexte, ''),
     tailleTexte: choix(p.tailleTexte, ['moyen', 'petit', 'grand']),
     grosseurLogos: choix(p.grosseurLogos, ['moyen', 'petit', 'grand']),
+    police: choix(p.police, POLICES_OU_VIDE),
+    poids: choix(p.poids, POIDS),
+    italique: p.italique === true,
     bordure: choix(p.bordure, ['non', 'fine', 'moyenne', 'epaisse']),
     couleurBordure: couleur(p.couleurBordure, ''),
     compte: choix(p.compte, ['non', 'oui']),
@@ -254,7 +278,13 @@ function reglages(p) {
   const r = {
     nom: texte(p.nom, 100),
     logoUrl: image(p.logoUrl),
-    police: choix(p.police, ['moderne', 'classique', 'manuscrite']),
+    police: choix(p.police, POLICES),
+    policeTitres: choix(p.policeTitres, POLICES_OU_VIDE),
+    menuPolice: choix(p.menuPolice, POLICES_OU_VIDE),
+    menuTaille: choix(p.menuTaille, GROSSEURS),
+    menuPoids: choix(p.menuPoids, POIDS),
+    boutonsPoids: choix(p.boutonsPoids, POIDS),
+    boutonsMajuscules: p.boutonsMajuscules === true,
     menuGrossir: p.menuGrossir === true,
     menuCouleur: p.menuCouleur !== false,
     menuPastille: p.menuPastille === true,

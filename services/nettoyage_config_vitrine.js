@@ -11,7 +11,7 @@
 const { nettoyerTexte } = require('../utils/sanitize');
 const { nettoyerPagePerso } = require('./nettoyage_page_perso');
 
-const CLES_VITRINES = ['portfolio', 'cv', 'carte', 'evenement', 'vitrineRetro', 'bureau92', 'gameretro', 'proEntrepreneur', 'proTech', 'proBeaute', 'proMariage', 'proSante', 'paysager', 'avocat', 'resto', 'salon', 'bistro', 'foodtruck', 'boulangerie', 'yoga', 'coach', 'ecoleLangues', 'piano', 'ecoleDanse', 'ecolePeinture', 'ecoleCuisine', 'equitation', 'agricole', 'formationWeb', 'spectacle', 'reservationTable', 'priseRdv', 'formulaireVitrine'];
+const CLES_VITRINES = ['portfolio', 'cv', 'carte', 'evenement', 'vitrineRetro', 'bureau92', 'gameretro', 'proEntrepreneur', 'proTech', 'proBeaute', 'proMariage', 'proSante', 'paysager', 'avocat', 'resto', 'salon', 'bistro', 'foodtruck', 'boulangerie', 'yoga', 'coach', 'ecoleLangues', 'piano', 'ecoleDanse', 'ecolePeinture', 'ecoleCuisine', 'equitation', 'agricole', 'formationWeb', 'spectacle', 'reservationTable', 'priseRdv'];
 const CLES_INTERDITES = ['__proto__', 'constructor', 'prototype'];
 const MAX_TEXTE = 20000;
 const MAX_ELEMENTS = 500;
@@ -47,11 +47,63 @@ function nettoyerValeur(v, profondeur = 0) {
   return propre;
 }
 
+// ── Formulaire de contact personnalisé (sites.config.formulaireVitrine) : LISTE FERMÉE ──
+// Même liste que POLICES_FORMULAIRE dans src/addons/contact/formulairePersoVitrine.ts
+const POLICES_FORMULAIRE = ['', "'Inter',sans-serif", "'Poppins',sans-serif", "'Georgia',serif", "'Cormorant Garamond',serif", "'Courier New',monospace"];
+const TYPES_CHAMP = ['text', 'email', 'tel', 'select', 'textarea', 'checkbox', 'date', 'time'];
+const MAX_CHAMPS_FORMULAIRE = 30;
+const MAX_OPTIONS_CHAMP = 30;
+
+const ligneForm = (v, max) => (typeof v === 'string' ? nettoyerTexte(v.replace(/[\r\n\t\u2028\u2029]+/g, ' '), max) : '');
+const couleurForm = (v) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : '');
+
+function nettoyerFormulaireVitrine(brut) {
+  if (!brut || typeof brut !== 'object' || Array.isArray(brut)) return undefined;
+  const champs = [];
+  const ids = new Set();
+  for (const c of (Array.isArray(brut.champs) ? brut.champs : []).slice(0, MAX_CHAMPS_FORMULAIRE)) {
+    if (!c || typeof c !== 'object' || Array.isArray(c)) continue;
+    const id = typeof c.id === 'string' && /^[A-Za-z0-9_]{1,40}$/.test(c.id) && !CLES_INTERDITES.includes(c.id) ? c.id : '';
+    if (!id || ids.has(id)) continue;
+    ids.add(id);
+    const champ = {
+      id,
+      type: TYPES_CHAMP.includes(c.type) ? c.type : 'text',
+      label: ligneForm(c.label, 100),
+      placeholder: ligneForm(c.placeholder, 150),
+      requis: c.requis === true,
+      largeurPleine: c.largeurPleine === true,
+    };
+    if (Array.isArray(c.options)) champ.options = c.options.filter(o => typeof o === 'string').slice(0, MAX_OPTIONS_CHAMP).map(o => ligneForm(o, 100));
+    if (typeof c.min === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.min)) champ.min = c.min;
+    if (typeof c.defaut === 'string') champ.defaut = ligneForm(c.defaut, 100);
+    champs.push(champ);
+  }
+  return {
+    actif: brut.actif !== false,
+    titre: ligneForm(brut.titre, 120),
+    sousTitre: ligneForm(brut.sousTitre, 300),
+    boutonTexte: ligneForm(brut.boutonTexte, 60),
+    messageSuccesTitre: ligneForm(brut.messageSuccesTitre, 120),
+    messageSuccesTexte: ligneForm(brut.messageSuccesTexte, 500),
+    couleurTexte: couleurForm(brut.couleurTexte),
+    couleurAccent: couleurForm(brut.couleurAccent),
+    police: POLICES_FORMULAIRE.includes(brut.police) ? brut.police : '',
+    tailleTexte: ['petit', 'moyen', 'grand'].includes(brut.tailleTexte) ? brut.tailleTexte : '',
+    champs,
+  };
+}
+
 function nettoyerConfigVitrine(config) {
   if (!config || typeof config !== 'object' || Array.isArray(config)) return config;
   const sortie = { ...config };
   for (const cle of CLES_VITRINES) {
     if (Object.prototype.hasOwnProperty.call(sortie, cle)) sortie[cle] = nettoyerValeur(sortie[cle]);
+  }
+  // Formulaire de contact personnalisé : liste fermée (clés, types, longueurs). Si le contenu n'est pas un objet, il est retiré.
+  if (Object.prototype.hasOwnProperty.call(sortie, 'formulaireVitrine')) {
+    const f = nettoyerFormulaireVitrine(sortie.formulaireVitrine);
+    if (f === undefined) delete sortie.formulaireVitrine; else sortie.formulaireVitrine = f;
   }
   // Page personnalisée : règles plus strictes (liste fermée), voir nettoyage_page_perso.js
   if (Object.prototype.hasOwnProperty.call(sortie, 'pagePerso')) sortie.pagePerso = nettoyerPagePerso(sortie.pagePerso);

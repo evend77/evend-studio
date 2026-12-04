@@ -22,6 +22,8 @@ export interface ReglagesPage {
   menuLueur: boolean; menuLueurForce: number; menuCouleurLueur: string;
   menuPastilleDegrade: boolean; menuCouleurPastille2: string; menuPastilleOmbre: boolean;
   menuBordure: boolean; menuBordureEpaisseur: number;
+  // Polices et mise en forme : titres, menu, boutons
+  policeTitres: string; menuPolice: string; menuTaille: string; menuPoids: string; boutonsPoids: string; boutonsMajuscules: boolean;
 }
 
 export interface PropsTitre { surtitre: string; titre: string; sousTitre: string; alignement: string; }
@@ -51,8 +53,15 @@ export const AUCUN_ADDON: AddonsPage = { reservation: false, abonnement: false, 
 export interface PropsSeparateur { forme: string; hauteur: number; retourner: boolean; couleurHaut: string; couleurBas: string; }
 
 // Réglages communs à toutes les sections (sauf le séparateur)
-export interface PropsSection { fond: string; forme: string; formeHauteur: number; formeRetourner: boolean; espacement: string; apparition: string; apparitionVitesse: string; }
-export const SECTION_DEFAUT: PropsSection = { fond: '', forme: 'aucune', formeHauteur: 60, formeRetourner: false, espacement: 'moyen', apparition: 'aucune', apparitionVitesse: 'moyenne' };
+export interface PropsSection {
+  fond: string; forme: string; formeHauteur: number; formeRetourner: boolean; espacement: string; apparition: string; apparitionVitesse: string;
+  // Mise en forme du titre et du texte du bloc (seulement si « personnaliser » est coché)
+  titrePerso: boolean; titrePolice: string; titreTaille: string; titrePoids: string; titreItalique: boolean; titreSouligne: boolean; titreCouleur: string;
+  textePerso: boolean; textePolice: string; texteTaille: string; textePoids: string; texteItalique: boolean; texteSouligne: boolean; texteCouleur: string; texteInterligne: string;
+}
+export const SECTION_DEFAUT: PropsSection = { fond: '', forme: 'aucune', formeHauteur: 60, formeRetourner: false, espacement: 'moyen', apparition: 'aucune', apparitionVitesse: 'moyenne',
+  titrePerso: false, titrePolice: '', titreTaille: 'moyen', titrePoids: 'auto', titreItalique: false, titreSouligne: false, titreCouleur: '',
+  textePerso: false, textePolice: '', texteTaille: 'moyen', textePoids: 'auto', texteItalique: false, texteSouligne: false, texteCouleur: '', texteInterligne: 'auto' };
 
 // Photos : coins et ombre (« standard » = l'arrondi d'origine du bloc)
 export const PHOTO_DEFAUT = { coins: 'standard', ombre: 'non', grosseur: 'grand', survol: 'aucune', survolForce: 'moyenne', survolCouleur: '' };
@@ -110,6 +119,7 @@ export interface PropsBandeau {
   bordure: string; couleurBordure: string;
   compte: string; compteFin: string; compteTexte: string; comptePlace: string; compteStyle: string; compteGrosseur: string; compteCouleur: string; compteFondBoite: string; compteApres: string; compteMessage: string;
   fermable: string; fermeCouleur: string; fixe: string; debut: string; fin: string;
+  police: string; poids: string; italique: boolean;
 }
 
 // Date et heure du visiteur « AAAA-MM-JJTHH:mm » : retourne le moment (ms), ou null si absente ou invalide
@@ -163,6 +173,7 @@ export const REGLAGES_DEFAUT: ReglagesPage = {
   menuLueur: false, menuLueurForce: 5, menuCouleurLueur: '',
   menuPastilleDegrade: false, menuCouleurPastille2: '', menuPastilleOmbre: false,
   menuBordure: false, menuBordureEpaisseur: 2,
+  policeTitres: '', menuPolice: '', menuTaille: 'moyen', menuPoids: 'auto', boutonsPoids: 'auto', boutonsMajuscules: false,
 };
 
 // Champs d'un bloc fraîchement ajouté
@@ -192,6 +203,7 @@ export const BLOCS_DEFAUT: Record<TypeBloc, any> = {
     bordure: 'non', couleurBordure: '',
     compte: 'non', compteFin: '', compteTexte: 'Se termine dans', comptePlace: 'droite', compteStyle: 'boites', compteGrosseur: 'moyen', compteCouleur: '', compteFondBoite: '', compteApres: 'masquer', compteMessage: 'Offre terminée',
     fermable: 'non', fermeCouleur: '', fixe: 'non', debut: '', fin: '',
+    police: '', poids: 'auto', italique: false,
   },
   Separateur: { forme: 'vague', hauteur: 80, retourner: false, couleurHaut: '', couleurBas: '#e6d6b6' },
 };
@@ -251,14 +263,62 @@ export function completerPage(page: any): PagePerso {
   return { root: { props: completer(REGLAGES_DEFAUT, page.root && page.root.props) }, content };
 }
 
+// ─── POLICES ───
+// ⚠️ Mêmes clés dans services/nettoyage_page_perso.js (POLICES). « google » vide = police du système (rien à télécharger).
+export const POLICES: { cle: string; nom: string; css: string; google: string }[] = [
+  { cle: 'moderne', nom: 'Inter (moderne)', css: "'Inter', 'Helvetica Neue', sans-serif", google: 'Inter:wght@300;400;500;600;700' },
+  { cle: 'roboto', nom: 'Roboto', css: "'Roboto', Arial, sans-serif", google: 'Roboto:wght@400;500;700' },
+  { cle: 'opensans', nom: 'Open Sans', css: "'Open Sans', Arial, sans-serif", google: 'Open Sans:wght@400;600;700' },
+  { cle: 'montserrat', nom: 'Montserrat', css: "'Montserrat', Arial, sans-serif", google: 'Montserrat:wght@400;600;700' },
+  { cle: 'poppins', nom: 'Poppins (rond)', css: "'Poppins', Arial, sans-serif", google: 'Poppins:wght@400;600;700' },
+  { cle: 'lato', nom: 'Lato', css: "'Lato', Arial, sans-serif", google: 'Lato:wght@400;700' },
+  { cle: 'nunito', nom: 'Nunito (doux)', css: "'Nunito', Arial, sans-serif", google: 'Nunito:wght@400;600;700' },
+  { cle: 'raleway', nom: 'Raleway (fin)', css: "'Raleway', Arial, sans-serif", google: 'Raleway:wght@400;600;700' },
+  { cle: 'quicksand', nom: 'Quicksand (arrondi)', css: "'Quicksand', Arial, sans-serif", google: 'Quicksand:wght@400;600;700' },
+  { cle: 'oswald', nom: 'Oswald (condensé)', css: "'Oswald', Impact, sans-serif", google: 'Oswald:wght@400;600;700' },
+  { cle: 'bebas', nom: 'Bebas Neue (titres)', css: "'Bebas Neue', Impact, sans-serif", google: 'Bebas Neue' },
+  { cle: 'classique', nom: 'Playfair Display (classique)', css: "'Playfair Display', Georgia, serif", google: 'Playfair Display:wght@400;600;700' },
+  { cle: 'merriweather', nom: 'Merriweather', css: "'Merriweather', Georgia, serif", google: 'Merriweather:wght@400;700' },
+  { cle: 'lora', nom: 'Lora (élégant)', css: "'Lora', Georgia, serif", google: 'Lora:wght@400;600;700' },
+  { cle: 'cormorant', nom: 'Cormorant Garamond (raffiné)', css: "'Cormorant Garamond', Georgia, serif", google: 'Cormorant Garamond:wght@400;600;700' },
+  { cle: 'abril', nom: 'Abril Fatface (affiche)', css: "'Abril Fatface', Georgia, serif", google: 'Abril Fatface' },
+  { cle: 'manuscrite', nom: 'Dancing Script (manuscrite)', css: "'Dancing Script', cursive", google: 'Dancing Script:wght@600;700' },
+  { cle: 'caveat', nom: 'Caveat (écriture à la main)', css: "'Caveat', cursive", google: 'Caveat:wght@400;700' },
+  { cle: 'pacifico', nom: 'Pacifico (rétro)', css: "'Pacifico', cursive", google: 'Pacifico' },
+  { cle: 'georgia', nom: 'Georgia (système)', css: "Georgia, 'Times New Roman', serif", google: '' },
+  { cle: 'machine', nom: 'Machine à écrire (système)', css: "'Courier New', Courier, monospace", google: '' },
+];
+export const policeConnue = (cle: any): boolean => typeof cle === 'string' && POLICES.some(p => p.cle === cle);
+// Choix pour les listes déroulantes. « vide » : le texte du choix par défaut (ex. : « Comme la page »)
+export const choixPolices = (vide?: string): [string, string][] => [...(vide ? [['', vide] as [string, string]] : []), ...POLICES.map(p => [p.cle, p.nom] as [string, string])];
+
 export function policeCSS(police: string): string {
-  if (police === 'classique') return "'Playfair Display', Georgia, serif";
-  if (police === 'manuscrite') return "'Dancing Script', cursive";
-  return "'Inter', 'Helvetica Neue', sans-serif";
+  const p = POLICES.filter(x => x.cle === police)[0];
+  return (p || POLICES[0]).css;
+}
+
+function urlPolices(cles: string[]): string {
+  const familles: string[] = [];
+  cles.forEach(c => {
+    const p = POLICES.filter(x => x.cle === c)[0];
+    if (p && p.google && familles.indexOf(p.google) < 0) familles.push(p.google);
+  });
+  if (!familles.length) return '';
+  return `https://fonts.googleapis.com/css2?${familles.map(f => `family=${f.replace(/ /g, '+')}`).join('&')}&display=swap`;
 }
 
 export function adressePolice(police: string): string {
-  if (police === 'classique') return 'https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&display=swap';
-  if (police === 'manuscrite') return 'https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&display=swap';
-  return 'https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap';
+  return urlPolices([policeConnue(police) ? police : POLICES[0].cle]);
+}
+
+// Une seule adresse pour toutes les polices utilisées dans la page (page, titres, menu, blocs, bandeau)
+export function adressePolices(r: ReglagesPage, content: BlocPage[]): string {
+  const cles: string[] = [r.police, r.policeTitres, r.menuPolice];
+  (content || []).forEach(b => {
+    const p = (b && b.props) || {};
+    if (p.titrePerso === true) cles.push(p.titrePolice);
+    if (p.textePerso === true) cles.push(p.textePolice);
+    if (b && b.type === 'Bandeau') cles.push(p.police);
+  });
+  return urlPolices(cles.filter(policeConnue));
 }

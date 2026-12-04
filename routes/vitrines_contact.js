@@ -26,6 +26,7 @@ const router = express.Router();
 const FENETRE = 24 * 60 * 60 * 1000;
 const MAX_PAR_IP = 30;        // assez haut pour des invités sur le même Wi-Fi
 const MAX_PAR_COURRIEL = 5;   // par adresse d'expéditeur
+const MAX_PAR_GESTIONNAIRE = 100;   // messages reçus par un même site en 24 h (compté dans la base : survit au redémarrage)
 const DELAI_MIN = 3000;
 const DELAI_MAX = 24 * 60 * 60 * 1000;
 
@@ -124,6 +125,11 @@ router.post('/', h(async (req, res) => {
     `SELECT s.template_id FROM sites s JOIN gestionnaires g ON g.id = s.gestionnaire_id
       WHERE g.id = $1 AND g.statut = 'actif'`, [gestionnaireId]);
   if (!site.rows.some(r => estVitrine(r.template_id))) return refus(404, 'Destinataire introuvable.');
+
+  // Plafond par gestionnaire : personne ne peut inonder la boîte d'un site, même avec des IP et des courriels différents
+  const recus = await pool.query(
+    `SELECT COUNT(*)::int AS n FROM messages_contact WHERE gestionnaire_id = $1 AND created_at > NOW() - INTERVAL '24 hours'`, [gestionnaireId]);
+  if (recus.rows[0].n >= MAX_PAR_GESTIONNAIRE) return refus(429, "Ce site ne peut pas recevoir de nouveaux messages pour le moment. Réessayez plus tard.");
 
   await pool.query(
     `INSERT INTO messages_contact (gestionnaire_id, nom, email, telephone, sujet, message, champs_supplementaires)

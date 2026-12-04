@@ -12,9 +12,9 @@ import type { OutilsPhoto } from './CadreEditeurVitrine';
 import OngletFormulaireContact from './OngletFormulaireContact';
 import { FormulairePersoContext, completerFormulaire, lireFormulaire } from '../../addons/contact/formulairePersoVitrine';
 import { lienWeb, useLargeur, voile } from '../../templates/communVitrine';
-import { adressePolice, ANNONCE_VIDE, AUCUN_ADDON, BLOCS_DEFAUT, blocsDuMenu, COLONNE_VIDE, completerPage, couleurSuivante, FORMES, lecteurVideo, MAX_ANNONCES, policeCSS, REGLAGES_DEFAUT } from '../../templates/pagePersoCommun';
+import { adressePolices, ANNONCE_VIDE, AUCUN_ADDON, BLOCS_DEFAUT, blocsDuMenu, choixPolices, COLONNE_VIDE, completerPage, couleurSuivante, FORMES, lecteurVideo, MAX_ANNONCES, policeCSS, REGLAGES_DEFAUT } from '../../templates/pagePersoCommun';
 import type { AddonsPage, AnnonceBandeau, BlocPage, Colonne, PagePerso, PhotoGalerie, ReglagesPage, TypeBloc } from '../../templates/pagePersoCommun';
-import { BlocBandeau, BlocSeparateur, ContextePage, CSS_SECTIONS, cssMenu, FormeSVG, RenduBloc } from '../../templates/BlocsPagePerso';
+import { BlocBandeau, BlocSeparateur, ContextePage, CSS_SECTIONS, cssMenu, cssTypo, FormeSVG, RenduBloc } from '../../templates/BlocsPagePerso';
 
 const API = '/api';
 const MAX_BLOCS = 30;   // mêmes limites que le serveur
@@ -136,7 +136,7 @@ function ChampVideo({ valeur, onChange }: { valeur: string; onChange: (v: string
 }
 
 // Fond : une couleur au choix, ou « comme la page »
-function ChampFond({ label, valeur, vide, onChange }: { label: string; valeur: string; vide: string; onChange: (v: string) => void }) {
+function ChampFond({ label, valeur, vide, depart = '#f3efe6', onChange }: { label: string; valeur: string; vide: string; depart?: string; onChange: (v: string) => void }) {
   if (valeur) {
     return (
       <div>
@@ -149,15 +149,15 @@ function ChampFond({ label, valeur, vide, onChange }: { label: string; valeur: s
     <div>
       <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#333', marginBottom: 5 }}>{label}</span>
       <p style={{ fontSize: 13, color: '#666', margin: '0 0 6px' }}>{vide}</p>
-      <button type="button" style={styleBouton} onClick={() => onChange('#f3efe6')}>Choisir une couleur</button>
+      <button type="button" style={styleBouton} onClick={() => onChange(depart)}>Choisir une couleur</button>
     </div>
   );
 }
 
-const fond = (label: string, vide: string): any => ({
+const fond = (label: string, vide: string, depart?: string): any => ({
   type: 'custom',
   label,
-  render: ({ value, onChange }: any) => <ChampFond label={label} valeur={value || ''} vide={vide} onChange={onChange} />,
+  render: ({ value, onChange }: any) => <ChampFond label={label} valeur={value || ''} vide={vide} depart={depart} onChange={onChange} />,
 });
 
 // Choix d'une forme, avec un petit dessin de chacune
@@ -321,6 +321,30 @@ const CHAMPS_PHOTO: Record<string, any> = {
   grosseur: choix('Grosseur des photos', [['grand', 'Grand'], ['moyen', 'Moyen'], ['petit', 'Petit']]),
 };
 
+// Mise en forme du titre et du texte d'un bloc : les réglages n'apparaissent que si « personnaliser » est coché
+const POIDS: [string, string][] = [['auto', 'Standard'], ['normal', 'Normal'], ['gras', 'Gras']];
+const GROSSEURS: [string, string][] = [['moyen', 'Standard'], ['petit', 'Plus petit'], ['grand', 'Plus grand'], ['tres', 'Très grand']];
+const CHAMPS_TITRE: Record<string, any> = {
+  titrePerso: coche('Personnaliser la mise en forme du titre'),
+  titrePolice: choix('Titre : police', choixPolices('Comme la page')),
+  titreTaille: choix('Titre : grosseur', GROSSEURS),
+  titrePoids: choix('Titre : graisse', POIDS),
+  titreItalique: coche('Titre : italique'),
+  titreSouligne: coche('Titre : souligné'),
+  titreCouleur: fond('Titre : couleur', 'Couleur du texte de la page', '#222222'),
+};
+const CHAMPS_TEXTE: Record<string, any> = {
+  textePerso: coche('Personnaliser la mise en forme du texte'),
+  textePolice: choix('Texte : police', choixPolices('Comme la page')),
+  texteTaille: choix('Texte : grosseur', GROSSEURS),
+  textePoids: choix('Texte : graisse', POIDS),
+  texteItalique: coche('Texte : italique'),
+  texteSouligne: coche('Texte : souligné'),
+  texteCouleur: fond('Texte : couleur', 'Couleur du texte de la page', '#222222'),
+  texteInterligne: choix('Texte : espace entre les lignes', [['auto', 'Standard'], ['serre', 'Serré'], ['aere', 'Aéré']]),
+};
+const CHAMPS_FORMAT = { ...CHAMPS_TITRE, ...CHAMPS_TEXTE };
+
 // Réglages ajoutés à chaque section (sauf le séparateur)
 const CHAMPS_SECTION: Record<string, any> = {
   fond: fond('Fond de la section', 'Comme la page'),
@@ -361,15 +385,17 @@ function ApercuPage({ reglages: r, children }: { reglages: ReglagesPage; childre
   const content = usePuckPage(s => s.appState.data.content) as any[];
   const { addons, formulaire } = useContext(SiteContext);
   const liens = blocsDuMenu(content as BlocPage[], addons);
+  const urlPolices = adressePolices(r, content as BlocPage[]);
   return (
     <div ref={racine} className="pp" style={{ fontFamily: policeCSS(r.police), background: r.couleurFond, color: r.couleurTexte }}>
-      <link rel="stylesheet" href={adressePolice(r.police)} />
+      {!!urlPolices && <link rel="stylesheet" href={urlPolices} />}
       {/* Mêmes styles que le site public (TemplatePagePerso) */}
       <style>{`
         :where(.pp) *, :where(.pp) *::before, :where(.pp) *::after { margin: 0; padding: 0; box-sizing: border-box; }
         .pp .pp-btn { display: inline-block; background: ${r.couleurPrincipale}; color: ${r.couleurTexteBouton}; padding: 12px 28px; border-radius: 6px; font-size: 15px; font-weight: 600; text-decoration: none; }
         body { margin: 0; background: ${r.couleurFond}; }
         ${cssMenu(r)}
+        ${cssTypo(r)}
         ${CSS_SECTIONS}
         ${COULEURS_EDITEUR}
       `}</style>
@@ -408,7 +434,10 @@ const CONFIG: Config<any> = {
     fields: {
       nom: texte('Nom de l’entreprise', 100),
       logoUrl: photo('Logo (facultatif)'),
-      police: choix('Police', [['moderne', 'Moderne'], ['classique', 'Classique'], ['manuscrite', 'Manuscrite']]),
+      police: choix('Police de la page (textes)', choixPolices()),
+      policeTitres: choix('Police des titres', choixPolices('Comme la page')),
+      boutonsPoids: choix('Boutons : graisse du texte', POIDS),
+      boutonsMajuscules: coche('Boutons : texte en majuscules'),
       couleurPrincipale: couleur('Couleur principale (accents, boutons)', 'couleurPrincipale'),
       couleurSecondaire: couleur('Couleur du pied de page', 'couleurSecondaire'),
       couleurFond: couleur('Couleur du fond', 'couleurFond'),
@@ -439,6 +468,9 @@ const CONFIG: Config<any> = {
       menuCouleurLueur: fond('Menu : couleur de la lueur', 'Couleur principale de la page'),
       menuBordure: coche('Menu : une bordure apparaît autour du lien au survol'),
       menuBordureEpaisseur: barre('Menu : épaisseur de la bordure', 1, 4, 2, ' px'),
+      menuPolice: choix('Menu : police', choixPolices('Comme la page')),
+      menuTaille: choix('Menu : grosseur du texte', [['moyen', 'Standard'], ['petit', 'Plus petit'], ['grand', 'Plus grand'], ['tres', 'Très grand']]),
+      menuPoids: choix('Menu : graisse du texte', POIDS),
       menuVitesse: choix('Menu : vitesse de l’effet', [['moyenne', 'Moyenne'], ['lente', 'Lente'], ['rapide', 'Rapide']]),
     },
     // Les réglages d'un effet du menu n'apparaissent que si l'effet est coché
@@ -470,7 +502,7 @@ const CONFIG: Config<any> = {
         titre: texte('Titre', 150),
         sousTitre: texte('Sous-titre', 300, 3),
         alignement: choix('Alignement', [['centre', 'Centré'], ['gauche', 'À gauche'], ['droite', 'À droite']]),
-        ...CHAMPS_SECTION,
+        ...CHAMPS_FORMAT, ...CHAMPS_SECTION,
       },
       defaultProps: BLOCS_DEFAUT.Titre,
       render: (props: any) => <BlocEditeur type="Titre" props={props} />,
@@ -487,7 +519,7 @@ const CONFIG: Config<any> = {
         boutonTexte: texte('Texte du bouton', 40),
         boutonLien: { type: 'custom', label: 'Lien du bouton', render: ({ value, onChange }: any) => <ChampLien valeur={value || ''} onChange={onChange} /> },
         ...CHAMPS_BOUTON,
-        ...CHAMPS_SECTION,
+        ...CHAMPS_FORMAT, ...CHAMPS_SECTION,
       },
       defaultProps: BLOCS_DEFAUT.TexteImage,
       render: (props: any) => <BlocEditeur type="TexteImage" props={props} />,
@@ -498,7 +530,7 @@ const CONFIG: Config<any> = {
         titre: texte('Titre (aussi affiché dans le menu)', 150),
         photos: { type: 'custom', label: 'Photos', render: ({ value, onChange }: any) => <ChampGalerie photos={value || []} onChange={onChange} /> },
         ...CHAMPS_PHOTO,
-        ...CHAMPS_SECTION,
+        ...CHAMPS_TITRE, ...CHAMPS_SECTION,
       },
       defaultProps: BLOCS_DEFAUT.Galerie,
       render: (props: any) => <BlocEditeur type="Galerie" props={props} />,
@@ -519,7 +551,7 @@ const CONFIG: Config<any> = {
         coinsBouton: choix('Coins des boutons', [['standard', 'Standard'], ['droit', 'Droits'], ['pilule', 'Très arrondis']]),
         ...CHAMPS_SURVOL,
         ...CHAMPS_BOUTON,
-        ...CHAMPS_SECTION,
+        ...CHAMPS_FORMAT, ...CHAMPS_SECTION,
       },
       defaultProps: BLOCS_DEFAUT.Colonnes,
       render: (props: any) => <BlocEditeur type="Colonnes" props={props} />,
@@ -537,7 +569,7 @@ const CONFIG: Config<any> = {
         lecture: choix('Défilement automatique', [['non', 'Non'], ['oui', 'Oui']]),
         delai: choix('Temps par photo', [['4', '4 secondes'], ['6', '6 secondes'], ['8', '8 secondes'], ['10', '10 secondes']]),
         ...CHAMPS_PHOTO,
-        ...CHAMPS_SECTION,
+        ...CHAMPS_TITRE, ...CHAMPS_SECTION,
       },
       // Une seule photo : flèches et défilement automatique. Plusieurs : vitesse, direction, espace.
       resolveFields: (data: any, { fields }: any) => {
@@ -556,7 +588,7 @@ const CONFIG: Config<any> = {
         introduction: texte('Introduction (facultative)', 500, 3),
         services: listeChamp('Services', '+ Ajouter un service', 20, { nom: '', description: '', prix: '' },
           [['nom', 'Nom', 100], ['description', 'Description', 300, 2], ['prix', 'Prix (ex. : 25 $)', 40]]),
-        ...CHAMPS_SECTION,
+        ...CHAMPS_FORMAT, ...CHAMPS_SECTION,
       },
       defaultProps: BLOCS_DEFAUT.Services,
       render: (props: any) => <BlocEditeur type="Services" props={props} />,
@@ -568,7 +600,7 @@ const CONFIG: Config<any> = {
         jours: listeChamp('Jours', '+ Ajouter une ligne', 10, { jour: '', heures: '' },
           [['jour', 'Jour', 40], ['heures', 'Heures (ex. : 9 h à 17 h, ou Fermé)', 60]], 'Une ligne sans heures n’est pas affichée.'),
         note: texte('Note (facultative)', 200, 2),
-        ...CHAMPS_SECTION,
+        ...CHAMPS_FORMAT, ...CHAMPS_SECTION,
       },
       defaultProps: BLOCS_DEFAUT.Horaires,
       render: (props: any) => <BlocEditeur type="Horaires" props={props} />,
@@ -579,7 +611,7 @@ const CONFIG: Config<any> = {
         titre: texte('Titre (aussi affiché dans le menu)', 150),
         temoignages: listeChamp('Témoignages', '+ Ajouter un témoignage', 8, { texte: '', nom: '', precision: '' },
           [['texte', 'Commentaire', 600, 4], ['nom', 'Nom du client', 80], ['precision', 'Précision (ville, service...)', 80]], 'Inscrivez de vrais commentaires de vos clients, avec leur accord.'),
-        ...CHAMPS_SECTION,
+        ...CHAMPS_FORMAT, ...CHAMPS_SECTION,
       },
       defaultProps: BLOCS_DEFAUT.Temoignages,
       render: (props: any) => <BlocEditeur type="Temoignages" props={props} />,
@@ -590,7 +622,7 @@ const CONFIG: Config<any> = {
         titre: texte('Titre (aussi affiché dans le menu)', 150),
         questions: listeChamp('Questions', '+ Ajouter une question', 20, { question: '', reponse: '' },
           [['question', 'Question', 200], ['reponse', 'Réponse', 1000, 4]]),
-        ...CHAMPS_SECTION,
+        ...CHAMPS_FORMAT, ...CHAMPS_SECTION,
       },
       defaultProps: BLOCS_DEFAUT.FAQ,
       render: (props: any) => <BlocEditeur type="FAQ" props={props} />,
@@ -601,7 +633,7 @@ const CONFIG: Config<any> = {
         titre: texte('Titre (aussi affiché dans le menu)', 150),
         lien: { type: 'custom', label: 'Lien de la vidéo', render: ({ value, onChange }: any) => <ChampVideo valeur={value || ''} onChange={onChange} /> },
         legende: texte('Légende (facultative)', 200),
-        ...CHAMPS_SECTION,
+        ...CHAMPS_FORMAT, ...CHAMPS_SECTION,
       },
       defaultProps: BLOCS_DEFAUT.Video,
       render: (props: any) => <BlocEditeur type="Video" props={props} />,
@@ -614,20 +646,20 @@ const CONFIG: Config<any> = {
         boutonTexte: texte('Texte du bouton', 40),
         confirmation: texte('Message après l’envoi', 200, 2),
         reglagesFormulaire: { type: 'custom', label: 'Formulaire', render: () => <BoutonFormulaire /> },
-        ...CHAMPS_SECTION,
+        ...CHAMPS_FORMAT, ...CHAMPS_SECTION,
       },
       defaultProps: BLOCS_DEFAUT.Contact,
       render: (props: any) => <BlocEditeur type="Contact" props={props} />,
     },
     Reservation: {
       label: 'Réservation (add-on)',
-      fields: { surtitre: texte('Petit texte au-dessus', 80), titre: texte('Titre (aussi affiché dans le menu)', 150), ...CHAMPS_SECTION },
+      fields: { surtitre: texte('Petit texte au-dessus', 80), titre: texte('Titre (aussi affiché dans le menu)', 150), ...CHAMPS_TITRE, ...CHAMPS_SECTION },
       defaultProps: BLOCS_DEFAUT.Reservation,
       render: (props: any) => <BlocEditeur type="Reservation" props={props} />,
     },
     Abonnement: {
       label: 'Abonnement (add-on)',
-      fields: { surtitre: texte('Petit texte au-dessus', 80), titre: texte('Titre (aussi affiché dans le menu)', 150), ...CHAMPS_SECTION },
+      fields: { surtitre: texte('Petit texte au-dessus', 80), titre: texte('Titre (aussi affiché dans le menu)', 150), ...CHAMPS_TITRE, ...CHAMPS_SECTION },
       defaultProps: BLOCS_DEFAUT.Abonnement,
       render: (props: any) => <BlocEditeur type="Abonnement" props={props} />,
     },
@@ -653,6 +685,9 @@ const CONFIG: Config<any> = {
         sens: choix('Sens du dégradé', [['horizontal', 'De gauche à droite'], ['vertical', 'De haut en bas'], ['diagonal', 'En diagonale']]),
         couleurTexte: fond('Couleur du texte', 'Automatique (lisible sur le fond)'),
         tailleTexte: choix('Grosseur du texte', [['moyen', 'Moyenne'], ['petit', 'Petite'], ['grand', 'Grande']]),
+        police: choix('Police du texte', choixPolices('Comme la page')),
+        poids: choix('Graisse du texte', POIDS),
+        italique: coche('Texte en italique'),
         grosseurLogos: choix('Grosseur des photos et logos (limitée par la hauteur du bandeau)', [['moyen', 'Moyenne'], ['petit', 'Petite'], ['grand', 'Grande']]),
         bordure: choix('Bordure en bas', [['non', 'Aucune'], ['fine', 'Fine'], ['moyenne', 'Moyenne'], ['epaisse', 'Épaisse']]),
         couleurBordure: fond('Couleur de la bordure', 'Couleur principale de la page'),
@@ -717,6 +752,8 @@ Object.keys(CONFIG.components).forEach(nom => {
     const f = ancien ? ancien(data, o) : { ...o.fields };
     const p = data.props || {};
     if (!p.apparition || p.apparition === 'aucune') delete f.apparitionVitesse;
+    if (!p.titrePerso) ['titrePolice', 'titreTaille', 'titrePoids', 'titreItalique', 'titreSouligne', 'titreCouleur'].forEach(k => { delete f[k]; });
+    if (!p.textePerso) ['textePolice', 'texteTaille', 'textePoids', 'texteItalique', 'texteSouligne', 'texteCouleur', 'texteInterligne'].forEach(k => { delete f[k]; });
     const photos = !!f.survol && !!p.survol && p.survol !== 'aucune';
     const bouton = !!f.survolBouton && !!p.survolBouton && p.survolBouton !== 'aucune';
     if (!photos && !bouton) delete f.survolForce;

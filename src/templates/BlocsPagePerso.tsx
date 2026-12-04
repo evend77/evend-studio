@@ -8,7 +8,7 @@ import AddonReservationEcole from '../addons/reservation-ecole/AddonReservationE
 import AddonAbonnementEcole from '../addons/abonnement-ecole/AddonAbonnementEcole';
 import AddonPubSponsor from '../addons/pub-sponsor/AddonPubSponsor';
 import { lienWeb, voile } from './communVitrine';
-import { AUCUN_ADDON, COLONNE_VIDE, contraste, couleurValide, hauteurForme, lecteurVideo, policeCSS, REGLAGES_DEFAUT, textePourFond, bandeauVisible, dateHeure, texteAuto } from './pagePersoCommun';
+import { AUCUN_ADDON, COLONNE_VIDE, contraste, couleurValide, hauteurForme, lecteurVideo, policeCSS, policeConnue, REGLAGES_DEFAUT, textePourFond, bandeauVisible, dateHeure, texteAuto } from './pagePersoCommun';
 import type { AddonsPage, AnnonceBandeau, PropsBandeau, PropsCarrousel, PropsColonnes, PropsSeparateur, PropsContact, PropsSectionAddon, PropsSponsors, PropsFAQ, PropsGalerie, PropsHoraires, PropsServices, PropsTemoignages, PropsTexteImage, PropsTitre, PropsVideo, ReglagesPage, TypeBloc } from './pagePersoCommun';
 
 export interface InfosPage {
@@ -26,6 +26,33 @@ export const ContextePage = createContext<InfosPage>({ reglages: REGLAGES_DEFAUT
 const marge = (mobile: boolean) => (mobile ? '40px 16px' : '64px 24px');
 const coupure: React.CSSProperties = { overflowWrap: 'anywhere' };
 
+// Tailles du titre (T) et du texte (X) : multipliées par un réglage du bloc (--pp-ts / --pp-xs, 1 = taille d'origine)
+const px = (n: number | string) => (typeof n === 'number' ? `${n}px` : n);
+const tT = (n: number | string) => `calc(${px(n)} * var(--pp-ts, 1))`;
+const tX = (n: number | string) => `calc(${px(n)} * var(--pp-xs, 1))`;
+
+// Mise en forme du titre et du texte d'un bloc : seulement des valeurs de listes fermées. ⚠️ Mêmes listes dans services/nettoyage_page_perso.js
+const TAILLES_TITRE: Record<string, number> = { petit: 0.8, grand: 1.25, tres: 1.55 };
+const TAILLES_TEXTE: Record<string, number> = { petit: 0.88, grand: 1.15, tres: 1.35 };
+const INTERLIGNES: Record<string, number> = { serre: 1.4, aere: 2 };
+function formatSection(p: any): { attrs: Record<string, string>; vars: Record<string, string | number> } {
+  const attrs: Record<string, string> = {};
+  const vars: Record<string, string | number> = {};
+  const groupe = (l: string, perso: any, police: any, poids: any, italique: any, souligne: any, coul: any, tailles: Record<string, number>, taille: any) => {
+    if (perso !== true) return;
+    if (policeConnue(police)) { attrs[`data-${l}f`] = '1'; vars[`--pp-${l}f`] = policeCSS(police); }
+    if (poids === 'normal' || poids === 'gras') { attrs[`data-${l}p`] = '1'; vars[`--pp-${l}p`] = poids === 'gras' ? 700 : 400; }
+    if (italique === true) attrs[`data-${l}i`] = '1';
+    if (souligne === true) attrs[`data-${l}d`] = '1';
+    if (couleurValide(coul)) { attrs[`data-${l}c`] = '1'; vars[`--pp-${l}c`] = coul; }
+    if (Object.prototype.hasOwnProperty.call(tailles, taille)) vars[`--pp-${l}s`] = tailles[taille];
+  };
+  groupe('t', p.titrePerso, p.titrePolice, p.titrePoids, p.titreItalique, p.titreSouligne, p.titreCouleur, TAILLES_TITRE, p.titreTaille);
+  groupe('x', p.textePerso, p.textePolice, p.textePoids, p.texteItalique, p.texteSouligne, p.texteCouleur, TAILLES_TEXTE, p.texteTaille);
+  if (p.textePerso === true && Object.prototype.hasOwnProperty.call(INTERLIGNES, p.texteInterligne)) { attrs['data-xl'] = '1'; vars['--pp-xl'] = INTERLIGNES[p.texteInterligne]; }
+  return { attrs, vars };
+}
+
 function Repere({ texte }: { texte: string }) {
   const { reglages: r, edition } = useContext(ContextePage);
   if (!edition) return null;
@@ -34,7 +61,7 @@ function Repere({ texte }: { texte: string }) {
 
 function TitreSection({ children }: { children: string }) {
   const { reglages: r } = useContext(ContextePage);
-  return <h2 style={{ fontSize: 'clamp(22px, 3.5vw, 34px)', fontWeight: 700, color: r.couleurTexte, lineHeight: 1.2, ...coupure }}>{children}</h2>;
+  return <h2 className="pp-t" style={{ fontSize: tT('clamp(22px, 3.5vw, 34px)'), fontWeight: 700, color: r.couleurTexte, lineHeight: 1.2, ...coupure }}>{children}</h2>;
 }
 
 export function BlocTitre({ surtitre, titre, sousTitre, alignement }: PropsTitre) {
@@ -45,8 +72,8 @@ export function BlocTitre({ surtitre, titre, sousTitre, alignement }: PropsTitre
     <section style={{ padding: marge(mobile) }}>
       <div style={{ maxWidth: 900, margin: '0 auto', textAlign: aligne }}>
         {surtitre && <p style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.16em', textTransform: 'uppercase', color: r.couleurPrincipale, marginBottom: 12, ...coupure }}>{surtitre}</p>}
-        {titre && <h2 style={{ fontSize: 'clamp(30px, 6vw, 56px)', fontWeight: 700, color: r.couleurTexte, lineHeight: 1.1, ...coupure }}>{titre}</h2>}
-        {sousTitre && <p style={{ fontSize: 'clamp(15px, 2.4vw, 19px)', color: voile(r.couleurTexte, 'bb'), lineHeight: 1.6, marginTop: 16, whiteSpace: 'pre-line', ...coupure }}>{sousTitre}</p>}
+        {titre && <h2 className="pp-t" style={{ fontSize: tT('clamp(30px, 6vw, 56px)'), fontWeight: 700, color: r.couleurTexte, lineHeight: 1.1, ...coupure }}>{titre}</h2>}
+        {sousTitre && <p className="pp-x" style={{ fontSize: tX('clamp(15px, 2.4vw, 19px)'), color: voile(r.couleurTexte, 'bb'), lineHeight: 1.6, marginTop: 16, whiteSpace: 'pre-line', ...coupure }}>{sousTitre}</p>}
       </div>
     </section>
   );
@@ -68,7 +95,7 @@ export function BlocTexteImage({ titre, texte, photoUrl, photoAlt, position, bou
         )}
         <div style={{ minWidth: 0, order: 1 }}>
           {titre && <TitreSection>{titre}</TitreSection>}
-          {texte && <p style={{ fontSize: 16, color: voile(r.couleurTexte, 'cc'), lineHeight: 1.75, marginTop: titre ? 16 : 0, whiteSpace: 'pre-line', ...coupure }}>{texte}</p>}
+          {texte && <p className="pp-x" style={{ fontSize: tX(16), color: voile(r.couleurTexte, 'cc'), lineHeight: 1.75, marginTop: titre ? 16 : 0, whiteSpace: 'pre-line', ...coupure }}>{texte}</p>}
           {bouton && <a className="pp-btn pp-bouton" href={lien} target="_blank" rel="noopener noreferrer" style={{ marginTop: 24 }}>{boutonTexte}</a>}
         </div>
       </div>
@@ -118,12 +145,12 @@ export function BlocServices({ titre, introduction, services }: PropsServices) {
   if (!liste.length) return <Repere texte="Services et prix : ajoutez un service" />;
   return (
     <Section titre={titre} largeur={800}>
-      {introduction && <p style={{ textAlign: 'center', color: voile(r.couleurTexte, 'bb'), lineHeight: 1.7, marginBottom: 24, whiteSpace: 'pre-line', ...coupure }}>{introduction}</p>}
+      {introduction && <p className="pp-x" style={{ fontSize: tX(16), textAlign: 'center', color: voile(r.couleurTexte, 'bb'), lineHeight: 1.7, marginBottom: 24, whiteSpace: 'pre-line', ...coupure }}>{introduction}</p>}
       {liste.map((s, i) => (
         <div key={i} className="pp-item" style={{ ['--pp-i' as any]: i, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, padding: '16px 0', borderBottom: `1px solid ${voile(r.couleurTexte, '1f')}` }}>
           <div style={{ minWidth: 0 }}>
-            <p style={{ fontSize: 17, fontWeight: 600, ...coupure }}>{s.nom}</p>
-            {s.description && <p style={{ fontSize: 14, color: voile(r.couleurTexte, '99'), lineHeight: 1.6, marginTop: 4, whiteSpace: 'pre-line', ...coupure }}>{s.description}</p>}
+            <p className="pp-x" style={{ fontSize: tX(17), fontWeight: 600, ...coupure }}>{s.nom}</p>
+            {s.description && <p className="pp-x" style={{ fontSize: tX(14), color: voile(r.couleurTexte, '99'), lineHeight: 1.6, marginTop: 4, whiteSpace: 'pre-line', ...coupure }}>{s.description}</p>}
           </div>
           {s.prix && <span style={{ fontSize: 17, fontWeight: 700, color: r.couleurPrincipale, textAlign: 'right', flexShrink: 0, maxWidth: '45%', ...coupure }}>{s.prix}</span>}
         </div>
@@ -140,11 +167,11 @@ export function BlocHoraires({ titre, jours, note }: PropsHoraires) {
     <Section titre={titre} largeur={500}>
       {liste.map((j, i) => (
         <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 16, padding: '11px 0', borderBottom: `1px solid ${voile(r.couleurTexte, '1f')}` }}>
-          <span style={{ fontWeight: 600, minWidth: 0, ...coupure }}>{j.jour}</span>
-          <span style={{ color: voile(r.couleurTexte, 'bb'), textAlign: 'right', minWidth: 0, ...coupure }}>{j.heures}</span>
+          <span className="pp-x" style={{ fontSize: tX(16), fontWeight: 600, minWidth: 0, ...coupure }}>{j.jour}</span>
+          <span className="pp-x" style={{ fontSize: tX(16), color: voile(r.couleurTexte, 'bb'), textAlign: 'right', minWidth: 0, ...coupure }}>{j.heures}</span>
         </div>
       ))}
-      {note && <p style={{ fontSize: 13, color: voile(r.couleurTexte, '99'), textAlign: 'center', marginTop: 16, whiteSpace: 'pre-line', ...coupure }}>{note}</p>}
+      {note && <p className="pp-x" style={{ fontSize: tX(13), color: voile(r.couleurTexte, '99'), textAlign: 'center', marginTop: 16, whiteSpace: 'pre-line', ...coupure }}>{note}</p>}
     </Section>
   );
 }
@@ -158,7 +185,7 @@ export function BlocTemoignages({ titre, temoignages }: PropsTemoignages) {
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 16 }}>
         {liste.map((t, i) => (
           <figure key={i} className="pp-item" style={{ ['--pp-i' as any]: i, flex: mobile ? '1 1 100%' : '0 1 310px', minWidth: 0, padding: 24, borderRadius: 10, border: `1px solid ${voile(r.couleurPrincipale, '55')}` }}>
-            <blockquote style={{ fontSize: 15, lineHeight: 1.7, color: voile(r.couleurTexte, 'dd'), whiteSpace: 'pre-line', ...coupure }}>{t.texte}</blockquote>
+            <blockquote className="pp-x" style={{ fontSize: tX(15), lineHeight: 1.7, color: voile(r.couleurTexte, 'dd'), whiteSpace: 'pre-line', ...coupure }}>{t.texte}</blockquote>
             {(t.nom || t.precision) && (
               <figcaption style={{ marginTop: 14, fontSize: 14, ...coupure }}>
                 <strong style={{ color: r.couleurPrincipale }}>{t.nom}</strong>
@@ -180,8 +207,8 @@ export function BlocFAQ({ titre, questions }: PropsFAQ) {
     <Section titre={titre} largeur={800}>
       {liste.map((q, i) => (
         <details key={i} style={{ borderBottom: `1px solid ${voile(r.couleurTexte, '1f')}` }}>
-          <summary style={{ cursor: 'pointer', padding: '15px 0', fontWeight: 600, ...coupure }}>{q.question}</summary>
-          {q.reponse && <p style={{ paddingBottom: 16, fontSize: 15, lineHeight: 1.7, color: voile(r.couleurTexte, 'bb'), whiteSpace: 'pre-line', ...coupure }}>{q.reponse}</p>}
+          <summary className="pp-x" style={{ cursor: 'pointer', padding: '15px 0', fontSize: tX(16), fontWeight: 600, ...coupure }}>{q.question}</summary>
+          {q.reponse && <p className="pp-x" style={{ paddingBottom: 16, fontSize: tX(15), lineHeight: 1.7, color: voile(r.couleurTexte, 'bb'), whiteSpace: 'pre-line', ...coupure }}>{q.reponse}</p>}
         </details>
       ))}
     </Section>
@@ -200,7 +227,7 @@ export function BlocVideo({ titre, lien, legende }: PropsVideo) {
           ? <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 15 }}>▶ Vidéo (visible sur votre site)</div>
           : <iframe src={lecteur} title={titre || 'Vidéo'} loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 'none' }} />}
       </div>
-      {legende && <p style={{ fontSize: 13, color: voile(r.couleurTexte, '99'), textAlign: 'center', marginTop: 10, ...coupure }}>{legende}</p>}
+      {legende && <p className="pp-x" style={{ fontSize: tX(13), color: voile(r.couleurTexte, '99'), textAlign: 'center', marginTop: 10, ...coupure }}>{legende}</p>}
     </Section>
   );
 }
@@ -224,7 +251,7 @@ export function BlocContact({ titre, introduction, boutonTexte, confirmation }: 
   const theme = themeAddon(r, fond);
   return (
     <Section titre={titre} largeur={700}>
-      {introduction && <p style={{ textAlign: 'center', color: theme.textDim, lineHeight: 1.7, marginBottom: 24, whiteSpace: 'pre-line', ...coupure }}>{introduction}</p>}
+      {introduction && <p className="pp-x" style={{ fontSize: tX(16), textAlign: 'center', color: theme.textDim, lineHeight: 1.7, marginBottom: 24, whiteSpace: 'pre-line', ...coupure }}>{introduction}</p>}
       {/* Dans l'éditeur, le formulaire est montré sans être utilisable : le clic sélectionne le bloc */}
       <div style={{ textAlign: 'left', pointerEvents: edition ? 'none' : undefined }}>
         <AddonContactVitrine isMobile={mobile}
@@ -443,8 +470,8 @@ export function BlocColonnes(p: PropsColonnes) {
               {c.photoUrl && <img src={c.photoUrl} alt={c.photoAlt} loading="lazy" style={{ display: 'block', width: '100%', aspectRatio: RATIOS[p.ratio] || RATIOS['4-3'], objectFit: 'cover', order: c.ordre === 'photoBas' ? 2 : 0, flex: contenu ? undefined : 1 }} />}
               {contenu && (
                 <div style={{ order: 1, flex: 1, display: 'flex', flexDirection: 'column', alignItems: centre ? 'center' : 'flex-start', padding: 24, minWidth: 0 }}>
-                  {c.titre && <h3 style={{ fontSize: 20, fontWeight: 700, lineHeight: 1.3, color: texte, ...coupure }}>{c.titre}</h3>}
-                  {c.texte && <p style={{ fontSize: 15, lineHeight: 1.7, color: voile(texte, 'dd'), marginTop: c.titre ? 12 : 0, whiteSpace: 'pre-line', ...coupure }}>{c.texte}</p>}
+                  {c.titre && <h3 className="pp-t" style={{ fontSize: tT(20), fontWeight: 700, lineHeight: 1.3, color: texte, ...coupure }}>{c.titre}</h3>}
+                  {c.texte && <p className="pp-x" style={{ fontSize: tX(15), lineHeight: 1.7, color: voile(texte, 'dd'), marginTop: c.titre ? 12 : 0, whiteSpace: 'pre-line', ...coupure }}>{c.texte}</p>}
                   {bouton && (
                     <div style={{ marginTop: 'auto', paddingTop: 20 }}>
                       <a href={lien} target="_blank" rel="noopener noreferrer" className="pp-bouton"
@@ -524,6 +551,18 @@ export function FormeSVG({ forme, hauteur, retourner, couleur }: { forme: string
 // Styles communs au site et à l'aperçu : espacement des sections, et section sans contenu masquée
 export const CSS_SECTIONS = `
   .pp .pp-sec:has(> .pp-corps:empty) { display: none; }
+  /* Mise en forme du titre (.pp-t) et du texte (.pp-x) d'un bloc : seulement quand elle est personnalisée */
+  .pp .pp-sec[data-tf] .pp-t { font-family: var(--pp-tf) !important; }
+  .pp .pp-sec[data-tp] .pp-t { font-weight: var(--pp-tp) !important; }
+  .pp .pp-sec[data-ti] .pp-t { font-style: italic !important; }
+  .pp .pp-sec[data-td] .pp-t { text-decoration: underline !important; }
+  .pp .pp-sec[data-tc] .pp-t { color: var(--pp-tc) !important; }
+  .pp .pp-sec[data-xf] .pp-x { font-family: var(--pp-xf) !important; }
+  .pp .pp-sec[data-xp] .pp-x { font-weight: var(--pp-xp) !important; }
+  .pp .pp-sec[data-xi] .pp-x { font-style: italic !important; }
+  .pp .pp-sec[data-xd] .pp-x { text-decoration: underline !important; }
+  .pp .pp-sec[data-xc] .pp-x { color: var(--pp-xc) !important; }
+  .pp .pp-sec[data-xl] .pp-x { line-height: var(--pp-xl) !important; }
   @keyframes pp-defile-g { from { transform: translateX(0); } to { transform: translateX(var(--pp-decal)); } }
   @keyframes pp-defile-d { from { transform: translateX(var(--pp-decal)); } to { transform: translateX(0); } }
   .pp .pp-defile:hover { animation-play-state: paused !important; }
@@ -631,9 +670,10 @@ export function Habillage({ props: p, suivantFond, children }: { props: any; sui
   const texte = fond ? textePourFond(fond, r.couleurTexte) : r.couleurTexte;
   const forme = typeof p.forme === 'string' && p.forme !== 'aucune' && Object.prototype.hasOwnProperty.call(FORMES_DESSIN, p.forme) ? p.forme : '';
   const esp = p.espacement === 'petit' || p.espacement === 'grand' ? p.espacement : 'moyen';
+  const fmt = formatSection(p);
   return (
     <ContextePage.Provider value={{ ...ctx, fond, reglages: texte === r.couleurTexte ? r : { ...r, couleurTexte: texte } }}>
-      <div className={`pp-sec pp-esp-${esp}`} style={fond ? { background: fond } : undefined}>
+      <div className={`pp-sec pp-esp-${esp}`} style={{ ...(fond ? { background: fond } : {}), ...(fmt.vars as React.CSSProperties) }} {...fmt.attrs}>
         <div ref={refCorps} className={classesCorps} style={styleCorps} onMouseMove={sv === '3d' ? penche : undefined} onMouseOut={sv === '3d' ? redresse : undefined}>{children}</div>
         {forme && <FormeSVG forme={forme} hauteur={hauteurForme(p.formeHauteur)} retourner={p.formeRetourner === true} couleur={couleurValide(suivantFond) ? (suivantFond as string) : r.couleurFond} />}
       </div>
@@ -667,6 +707,15 @@ function noterFerme(id: string | undefined) {
   try { if (id) window.sessionStorage.setItem(`pp-bandeau-${id}`, '1'); } catch (e) { /* stockage indisponible : le bandeau reviendra au prochain chargement */ }
 }
 
+// Police, graisse et italique du texte des annonces (listes fermées)
+function varsBandeau(p: any): React.CSSProperties {
+  const v: any = {};
+  if (policeConnue(p.police)) v['--pp-bf'] = policeCSS(p.police);
+  if (p.poids === 'normal') v['--pp-bp'] = 400; else if (p.poids === 'gras') v['--pp-bp'] = 700;
+  if (p.italique === true) v['--pp-bi'] = 'italic';
+  return v;
+}
+
 function AnnonceVue({ a, couleur, taille, hLogo, enLigne, copie, auChargement }: { a: AnnonceBandeau; couleur: string; taille: number; hLogo: number; enLigne: boolean; copie?: boolean; auChargement?: () => void }) {
   const lien = lienWeb(a.lien);
   const img = a.photoUrl
@@ -675,7 +724,7 @@ function AnnonceVue({ a, couleur, taille, hLogo, enLigne, copie, auChargement }:
   const contenu = (
     <>
       {a.place !== 'droite' && img}
-      {a.texte && <span style={{ fontSize: taille, fontWeight: 600, lineHeight: 1.3, whiteSpace: enLigne ? 'nowrap' : 'normal', ...coupure }}>{a.texte}</span>}
+      {a.texte && <span style={{ fontSize: taille, fontFamily: 'var(--pp-bf, inherit)', fontWeight: 'var(--pp-bp, 600)', fontStyle: 'var(--pp-bi, normal)', lineHeight: 1.3, whiteSpace: enLigne ? 'nowrap' : 'normal', ...coupure }}>{a.texte}</span>}
       {a.place === 'droite' && img}
     </>
   );
@@ -734,7 +783,7 @@ export function BlocBandeau(p: PropsBandeau) {
   const refJeu = useRef<HTMLDivElement>(null);
   const auto = mode === 'change' && n > 1 && !edition && !pause;
   const delai = Math.max(2, Number(p.delai) || 5);
-  const cleAffichage = JSON.stringify([annonces, p.tailleTexte, p.grosseurLogos, p.hauteur, mobile, rev]);
+  const cleAffichage = JSON.stringify([annonces, p.tailleTexte, p.grosseurLogos, p.hauteur, mobile, rev, p.police, p.poids, p.italique]);
 
   // Heure du visiteur : seulement si un compte à rebours ou des dates sont réglés
   useEffect(() => {
@@ -837,7 +886,7 @@ export function BlocBandeau(p: PropsBandeau) {
 
   return (
     <div role="region" aria-label="Annonce" onMouseEnter={() => setPause(true)} onMouseLeave={() => setPause(false)}
-      style={{ position: 'relative', width: '100%', boxSizing: 'border-box', background: fondCss, color: couleur, minHeight: hMin, display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: mobile ? 'wrap' : 'nowrap', gap: mobile ? 6 : 24, padding: `${mobile ? 6 : 0}px ${fermable ? 44 : marge}px ${mobile ? 6 : 0}px ${marge}px`, borderBottom: bPx ? `${bPx}px solid ${bCouleur}` : undefined }}>
+      style={{ ...varsBandeau(p), position: 'relative', width: '100%', boxSizing: 'border-box', background: fondCss, color: couleur, minHeight: hMin, display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: mobile ? 'wrap' : 'nowrap', gap: mobile ? 6 : 24, padding: `${mobile ? 6 : 0}px ${fermable ? 44 : marge}px ${mobile ? 6 : 0}px ${marge}px`, borderBottom: bPx ? `${bPx}px solid ${bCouleur}` : undefined }}>
       {p.comptePlace === 'gauche' && compte}
       {zone && <div ref={refZone} style={{ flex: mobile && compteVisible ? '1 1 100%' : '1 1 0', minWidth: 0, overflow: 'hidden' }}>{zone}</div>}
       {p.comptePlace !== 'gauche' && compte}
@@ -848,6 +897,23 @@ export function BlocBandeau(p: PropsBandeau) {
       {edition && !dansPeriode && <span style={{ position: 'absolute', left: 6, top: 2, fontSize: 11, background: '#fff', color: '#b45309', padding: '1px 6px', borderRadius: 4 }}>Caché sur le site (hors des dates)</span>}
     </div>
   );
+}
+
+// Polices des titres, du menu et des boutons (réglées dans « Page et couleurs »)
+export function cssTypo(r: ReglagesPage): string {
+  const out: string[] = [];
+  if (policeConnue(r.policeTitres)) out.push(`.pp h1, .pp h2, .pp h3 { font-family: ${policeCSS(r.policeTitres)}; }`);
+  const lien: string[] = [];
+  if (policeConnue(r.menuPolice)) lien.push(`font-family: ${policeCSS(r.menuPolice)} !important;`);
+  if (r.menuPoids === 'normal' || r.menuPoids === 'gras') lien.push(`font-weight: ${r.menuPoids === 'gras' ? 700 : 400} !important;`);
+  const tm = ({ petit: 13, grand: 16, tres: 18 } as Record<string, number>)[r.menuTaille];
+  if (tm) lien.push(`font-size: ${tm}px !important;`);
+  if (lien.length) out.push(`.pp .pp-lien { ${lien.join(' ')} }`);
+  const bou: string[] = [];
+  if (r.boutonsPoids === 'normal' || r.boutonsPoids === 'gras') bou.push(`font-weight: ${r.boutonsPoids === 'gras' ? 700 : 400} !important;`);
+  if (r.boutonsMajuscules === true) bou.push('text-transform: uppercase !important; letter-spacing: 0.06em;');
+  if (bou.length) out.push(`.pp .pp-btn, .pp .pp-bouton { ${bou.join(' ')} }`);
+  return out.join('\n');
 }
 
 // Effets au survol des liens du menu (réglés dans « Page et couleurs »)
