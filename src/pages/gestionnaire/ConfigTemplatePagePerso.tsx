@@ -20,36 +20,36 @@ const API = '/api';
 const MAX_BLOCS = 30;   // mêmes limites que le serveur
 const MAX_PHOTOS = 12;
 
-const usePuckPage = createUsePuck();
+export const usePuckPage = createUsePuck();
 
-const OutilsContext = createContext<OutilsPhoto>({ envoyer: async () => null, mesPhotos: () => {} });
+export const OutilsContext = createContext<OutilsPhoto>({ envoyer: async () => null, mesPhotos: () => {} });
 
 // ─── CHAMPS ───────────────────────────────────────────────────────────────────
 
-const texte = (label: string, max: number, lignes?: number, aide?: string): any => ({
+export const texte = (label: string, max: number, lignes?: number, aide?: string): any => ({
   type: 'custom',
   label,
   render: ({ value, onChange }: any) => <Champ label={label} valeur={value || ''} max={max} lignes={lignes} aide={aide} onChange={onChange} />,
 });
 
-const choix = (label: string, options: [string, string][]): any => ({
+export const choix = (label: string, options: [string, string][]): any => ({
   type: 'select',
   label,
   options: options.map(([value, nom]) => ({ value, label: nom })),
 });
 
-function ChampImage({ label, valeur, onChange }: { label: string; valeur: string; onChange: (v: string) => void }) {
+export function ChampImage({ label, valeur, onChange }: { label: string; valeur: string; onChange: (v: string) => void }) {
   const outils = useContext(OutilsContext);
   return <ChampPhoto label={label} valeur={valeur} onChange={onChange} outils={outils} />;
 }
 
-const photo = (label: string): any => ({
+export const photo = (label: string): any => ({
   type: 'custom',
   label,
   render: ({ value, onChange }: any) => <ChampImage label={label} valeur={value || ''} onChange={onChange} />,
 });
 
-function ChampLien({ valeur, onChange, label = 'Lien du bouton', aide = 'Adresse web seulement. Le bouton apparaît avec un texte et un lien.' }: { valeur: string; onChange: (v: string) => void; label?: string; aide?: string }) {
+export function ChampLien({ valeur, onChange, label = 'Lien du bouton', aide = 'Adresse web seulement. Le bouton apparaît avec un texte et un lien.' }: { valeur: string; onChange: (v: string) => void; label?: string; aide?: string }) {
   const invalide = !!valeur.trim() && (!lienWeb(valeur) || /[\s"'<>\\`]/.test(valeur.trim()));
   return (
     <div>
@@ -61,7 +61,7 @@ function ChampLien({ valeur, onChange, label = 'Lien du bouton', aide = 'Adresse
   );
 }
 
-function ChampCouleur({ label, valeur, defaut, onChange }: { label: string; valeur: string; defaut: string; onChange: (v: string) => void }) {
+export function ChampCouleur({ label, valeur, defaut, onChange }: { label: string; valeur: string; defaut: string; onChange: (v: string) => void }) {
   const [saisie, setSaisie] = useState(valeur);
   useEffect(() => { setSaisie(valeur); }, [valeur]);
   const valide = /^#[0-9a-fA-F]{6}$/.test(valeur);
@@ -101,7 +101,7 @@ function ChampGalerie({ photos, onChange }: { photos: PhotoGalerie[]; onChange: 
 }
 
 // Liste répétable (services, jours, témoignages, questions) : ajouter, retirer, monter, descendre
-function listeChamp(label: string, ajouter: string, max: number, vide: Record<string, string>, colonnes: [string, string, number, number?][], aide?: string): any {
+export function listeChamp(label: string, ajouter: string, max: number, vide: Record<string, string>, colonnes: [string, string, number, number?][], aide?: string): any {
   return {
     type: 'custom',
     label,
@@ -154,7 +154,7 @@ function ChampFond({ label, valeur, vide, depart = '#f3efe6', onChange }: { labe
   );
 }
 
-const fond = (label: string, vide: string, depart?: string): any => ({
+export const fond = (label: string, vide: string, depart?: string): any => ({
   type: 'custom',
   label,
   render: ({ value, onChange }: any) => <ChampFond label={label} valeur={value || ''} vide={vide} depart={depart} onChange={onChange} />,
@@ -181,7 +181,7 @@ function ChampForme({ valeur, avecAucune, onChange }: { valeur: string; avecAucu
 }
 
 // Couleur toujours choisie (avec une valeur de départ)
-const couleurObl = (label: string, defaut: string): any => ({
+export const couleurObl = (label: string, defaut: string): any => ({
   type: 'custom',
   label,
   render: ({ value, onChange }: any) => <ChampCouleur label={label} valeur={value || defaut} defaut={defaut} onChange={onChange} />,
@@ -228,7 +228,7 @@ function ChampAnnonces({ annonces, onChange }: { annonces: AnnonceBandeau[]; onC
   );
 }
 
-const curseur = (label: string, min: number, max: number, defaut: number): any => ({
+export const curseur = (label: string, min: number, max: number, defaut: number): any => ({
   type: 'custom',
   label,
   render: ({ value, onChange }: any) => {
@@ -243,7 +243,7 @@ const curseur = (label: string, min: number, max: number, defaut: number): any =
 });
 
 // Barre à glisser (réglage d'intensité)
-const barre = (label: string, min: number, max: number, defaut: number, unite: string): any => ({
+export const barre = (label: string, min: number, max: number, defaut: number, unite: string): any => ({
   type: 'custom',
   label,
   render: ({ value, onChange }: any) => {
@@ -257,7 +257,7 @@ const barre = (label: string, min: number, max: number, defaut: number, unite: s
   },
 });
 
-const coche = (label: string): any => ({
+export const coche = (label: string): any => ({
   type: 'custom',
   label,
   render: ({ value, onChange }: any) => (
@@ -322,8 +322,8 @@ const CHAMPS_PHOTO: Record<string, any> = {
 };
 
 // Mise en forme du titre et du texte d'un bloc : les réglages n'apparaissent que si « personnaliser » est coché
-const POIDS: [string, string][] = [['auto', 'Standard'], ['normal', 'Normal'], ['gras', 'Gras']];
-const GROSSEURS: [string, string][] = [['moyen', 'Standard'], ['petit', 'Plus petit'], ['grand', 'Plus grand'], ['tres', 'Très grand']];
+export const POIDS: [string, string][] = [['auto', 'Standard'], ['normal', 'Normal'], ['gras', 'Gras']];
+export const GROSSEURS: [string, string][] = [['moyen', 'Standard'], ['petit', 'Plus petit'], ['grand', 'Plus grand'], ['tres', 'Très grand']];
 const CHAMPS_TITRE: Record<string, any> = {
   titrePerso: coche('Personnaliser la mise en forme du titre'),
   titrePolice: choix('Titre : police', choixPolices('Comme la page')),
@@ -343,10 +343,10 @@ const CHAMPS_TEXTE: Record<string, any> = {
   texteCouleur: fond('Texte : couleur', 'Couleur du texte de la page', '#222222'),
   texteInterligne: choix('Texte : espace entre les lignes', [['auto', 'Standard'], ['serre', 'Serré'], ['aere', 'Aéré']]),
 };
-const CHAMPS_FORMAT = { ...CHAMPS_TITRE, ...CHAMPS_TEXTE };
+export const CHAMPS_FORMAT = { ...CHAMPS_TITRE, ...CHAMPS_TEXTE };
 
 // Réglages ajoutés à chaque section (sauf le séparateur)
-const CHAMPS_SECTION: Record<string, any> = {
+export const CHAMPS_SECTION: Record<string, any> = {
   fond: fond('Fond de la section', 'Comme la page'),
   espacement: choix('Espacement en haut et en bas', [['moyen', 'Moyen'], ['petit', 'Petit'], ['grand', 'Grand']]),
   apparition: choix('Animation à l’apparition (sur le site)', [['aucune', 'Aucune'], ['fondu', 'Apparition en fondu'], ['bas', 'Monte du bas'], ['gauche', 'Arrive de la gauche'], ['droite', 'Arrive de la droite'], ['zoom', 'Zoom doux'], ['cascade', 'En cascade (élément par élément)']]),
@@ -357,7 +357,7 @@ const CHAMPS_SECTION: Record<string, any> = {
 };
 
 // Une section dans l'éditeur : elle a besoin de la couleur du bloc qui la suit
-function BlocEditeur({ type, props }: { type: TypeBloc; props: any }) {
+export function BlocEditeur({ type, props }: { type: TypeBloc; props: any }) {
   const content = usePuckPage(s => s.appState.data.content) as any[];
   const { reglages } = useContext(ContextePage);
   const i = content.findIndex(c => c && c.props && c.props.id === props.id);
@@ -429,7 +429,7 @@ function ApercuPage({ reglages: r, children }: { reglages: ReglagesPage; childre
 
 // ─── CONFIGURATION DE PUCK : les blocs permis ─────────────────────────────────
 
-const CONFIG: Config<any> = {
+export const CONFIG: Config<any> = {
   root: {
     fields: {
       nom: texte('Nom de l’entreprise', 100),
@@ -764,7 +764,7 @@ Object.keys(CONFIG.components).forEach(nom => {
 
 // ─── FRANÇAIS ET COULEURS e-Vend ──────────────────────────────────────────────
 
-const FRANCAIS = {
+export const FRANCAIS = {
   'header-publish': 'Publier',
   'header-undo': 'Annuler la modification',
   'header-redo': 'Rétablir',
@@ -805,13 +805,13 @@ const FRANCAIS = {
 };
 
 // Remplace le bleu de Puck par l'or d'e-Vend
-const COULEURS_EDITEUR = `:root {
+export const COULEURS_EDITEUR = `:root {
   --puck-color-azure-01: #2b2210; --puck-color-azure-02: #45371a; --puck-color-azure-03: #5f4c24; --puck-color-azure-04: #7d6430;
   --puck-color-azure-05: #a8873f; --puck-color-azure-06: #c9a96e; --puck-color-azure-07: #d8c093; --puck-color-azure-08: #e6d6b6;
   --puck-color-azure-09: #f1e8d5; --puck-color-azure-10: #f6f0e3; --puck-color-azure-11: #faf6ee; --puck-color-azure-12: #fdfbf7;
 }`;
 
-const ECRANS = [
+export const ECRANS = [
   { width: 375, height: 'auto' as const, label: 'cellulaire', icon: 'Smartphone' as const },
   { width: 1200, height: 'auto' as const, label: 'ordinateur', icon: 'Monitor' as const },
 ];
