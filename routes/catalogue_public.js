@@ -23,11 +23,21 @@ const avisMV = require('../services/studio_avis');
 const addonsMV = require('../services/studio_addons');
 const OFFRES = require('../services/studio_offres');
 const PALIERS = require('../services/studio_paliers');
+const { peutVoirSite } = require('../services/acces_site');
 const router = express.Router();
 
 function entier(v) {
   const n = Number(v);
   return Number.isInteger(n) && n > 0 && n < 2147483647 ? n : null;
+}
+
+// Site suspendu par l'admin ou abonnement impayé : le catalogue disparaît pour le public (l'admin et le propriétaire non payé gardent leur aperçu)
+async function gardeSite(req, res, next) {
+  const gid = entier(req.params.gestionnaireId);
+  if (!gid) return next();
+  try { if (!(await peutVoirSite(req, gid))) return res.status(404).json({ error: 'Boutique introuvable' }); }
+  catch (e) { console.error('[catalogue_public] acces_site', e.message); }
+  return next();
 }
 
 // Gérer l'inventaire désactivé (Config produits) : le stock n'est plus suivi, tout est « en stock »
@@ -122,6 +132,7 @@ router.get('/produit/:produitId', async (req, res, next) => {
     const r = await pool.query(`SELECT ${COLS}, p.gestionnaire_id ${FROM} WHERE p.id = $1 AND p.statut = 'actif' AND p.collaborateur_id IS NOT NULL`, [id]);
     if (!r.rows.length) return res.status(404).json({ error: 'Produit introuvable' });
     const p = r.rows[0];
+    if (!(await peutVoirSite(req, p.gestionnaire_id))) return res.status(404).json({ error: 'Produit introuvable' });
     const sim = await pool.query(
       `SELECT ${COLS} ${FROM} WHERE ${FILTRE} AND p.id <> $2
         ORDER BY (p.categorie_id IS NOT NULL AND p.categorie_id = $3) DESC, p.created_at DESC LIMIT 4`, [p.gestionnaire_id, id, p.categorie_id || 0]);
@@ -148,7 +159,7 @@ router.get('/produit/:produitId', async (req, res, next) => {
   }
 });
 
-router.get('/:gestionnaireId', async (req, res, next) => {
+router.get('/:gestionnaireId', gardeSite, async (req, res, next) => {
   try {
     const gid = entier(req.params.gestionnaireId);
     if (!gid) return next(); // chemin non numérique : on laisse l'ancien routeur répondre
@@ -201,7 +212,7 @@ const TRIS = {
   confiance: 'points_confiance DESC, nom_boutique ASC', recent: 'created_at DESC',
 };
 
-boutiques.get('/:gestionnaireId/boutiques', async (req, res) => {
+boutiques.get('/:gestionnaireId/boutiques', gardeSite, async (req, res) => {
   try {
     const gid = entier(req.params.gestionnaireId);
     if (!gid) return res.json({ boutiques: [] });
@@ -245,7 +256,7 @@ async function boutiqueActive(gid, cid) {
   return r.rows[0] || null;
 }
 
-boutiques.get('/:gestionnaireId/boutiques/:collaborateurId', async (req, res) => {
+boutiques.get('/:gestionnaireId/boutiques/:collaborateurId', gardeSite, async (req, res) => {
   try {
     const gid = entier(req.params.gestionnaireId), cid = entier(req.params.collaborateurId);
     if (!gid || !cid) return res.status(404).json({ error: 'Boutique introuvable' });
@@ -289,7 +300,7 @@ boutiques.get('/:gestionnaireId/boutiques/:collaborateurId', async (req, res) =>
 // Avis approuvés (laissés par des acheteurs ayant commandé) — le nom est abrégé (« Marie T. »).
 // Paginé : 25 par page (?page=). La moyenne, le total et la répartition portent sur TOUS les avis publiés, pas sur la page.
 const AVIS_PAR_PAGE = 25;
-boutiques.get('/:gestionnaireId/boutiques/:collaborateurId/avis', async (req, res) => {
+boutiques.get('/:gestionnaireId/boutiques/:collaborateurId/avis', gardeSite, async (req, res) => {
   const vide = { avis: [], moyenne: 0, total: 0, page: 1, pages: 1, par_page: AVIS_PAR_PAGE, repartition: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } };
   try {
     const gid = entier(req.params.gestionnaireId), cid = entier(req.params.collaborateurId);
@@ -328,7 +339,7 @@ boutiques.get('/:gestionnaireId/boutiques/:collaborateurId/avis', async (req, re
 });
 
 // Modules affichés sur la page boutique : l'onglet apparaît seulement s'il y a du contenu à montrer.
-boutiques.get('/:gestionnaireId/boutiques/:collaborateurId/addons-statut', async (req, res) => {
+boutiques.get('/:gestionnaireId/boutiques/:collaborateurId/addons-statut', gardeSite, async (req, res) => {
   try {
     const gid = entier(req.params.gestionnaireId), cid = entier(req.params.collaborateurId);
     if (!gid || !cid) return res.json({ blog_actif: false, faq_actif: false, avis_actif: false });
@@ -346,7 +357,7 @@ boutiques.get('/:gestionnaireId/boutiques/:collaborateurId/addons-statut', async
   }
 });
 
-boutiques.get('/:gestionnaireId/boutiques/:collaborateurId/blog', async (req, res) => {
+boutiques.get('/:gestionnaireId/boutiques/:collaborateurId/blog', gardeSite, async (req, res) => {
   try {
     const gid = entier(req.params.gestionnaireId), cid = entier(req.params.collaborateurId);
     if (!gid || !cid) return res.json({ articles: [] });
@@ -365,7 +376,7 @@ boutiques.get('/:gestionnaireId/boutiques/:collaborateurId/blog', async (req, re
 
 // Compteur de vues : au plus 1 vue par visiteur (adresse IP) et par article, par heure.
 const vuesVues = new Map();
-boutiques.post('/:gestionnaireId/boutiques/:collaborateurId/blog/:articleId/vue', async (req, res) => {
+boutiques.post('/:gestionnaireId/boutiques/:collaborateurId/blog/:articleId/vue', gardeSite, async (req, res) => {
   try {
     const gid = entier(req.params.gestionnaireId), cid = entier(req.params.collaborateurId), aid = entier(req.params.articleId);
     if (!gid || !cid || !aid) return res.json({ success: false });
@@ -379,7 +390,7 @@ boutiques.post('/:gestionnaireId/boutiques/:collaborateurId/blog/:articleId/vue'
   } catch (e) { res.json({ success: false }); }
 });
 
-boutiques.get('/:gestionnaireId/boutiques/:collaborateurId/faq', async (req, res) => {
+boutiques.get('/:gestionnaireId/boutiques/:collaborateurId/faq', gardeSite, async (req, res) => {
   try {
     const gid = entier(req.params.gestionnaireId), cid = entier(req.params.collaborateurId);
     if (!gid || !cid) return res.json({ items: [] });
@@ -415,7 +426,7 @@ function dansLimite(cle, max, fenetreMs, noter) { // noter=false : on vérifie s
   return true;
 }
 
-boutiques.post('/:gestionnaireId/boutiques/:collaborateurId/signaler', async (req, res) => {
+boutiques.post('/:gestionnaireId/boutiques/:collaborateurId/signaler', gardeSite, async (req, res) => {
   try {
     const gid = entier(req.params.gestionnaireId), cid = entier(req.params.collaborateurId);
     if (!gid || !cid) return res.status(404).json({ error: 'Boutique introuvable' });
@@ -444,7 +455,7 @@ boutiques.post('/:gestionnaireId/boutiques/:collaborateurId/signaler', async (re
 });
 
 // ── Catégories et groupes du gestionnaire (actifs seulement) — pour la barre latérale et l'accueil ──────────
-boutiques.get('/:gestionnaireId/categories', async (req, res) => {
+boutiques.get('/:gestionnaireId/categories', gardeSite, async (req, res) => {
   try {
     const gid = entier(req.params.gestionnaireId);
     if (!gid) return res.json({ categories: [] });
@@ -465,7 +476,7 @@ boutiques.get('/:gestionnaireId/categories', async (req, res) => {
   }
 });
 
-boutiques.get('/:gestionnaireId/categories-groupes', async (req, res) => {
+boutiques.get('/:gestionnaireId/categories-groupes', gardeSite, async (req, res) => {
   try {
     const gid = entier(req.params.gestionnaireId);
     if (!gid) return res.json({ groupes: [] });

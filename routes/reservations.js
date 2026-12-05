@@ -1,4 +1,4 @@
-// routes/reservations.js
+// CHEMIN : routes/reservations.js
 // e-Vend Studio — Gestion des réservations et disponibilités
 
 const express = require('express');
@@ -7,6 +7,14 @@ const pool    = require('../db');
 const crypto  = require('crypto');
 const { authenticateToken } = require('../middleware/auth');
 const { paypalDuSite } = require('../utils/paypal');
+const { siteVisible } = require('../services/acces_site');   // site suspendu (admin) ou abonnement impayé : plus d'achat
+
+// Site suspendu par l'admin ou abonnement impayé : aucun paiement, aucune réservation (identifiant de site)
+async function siteOuvert(siteId) {
+  if (!/^\d{1,9}$/.test(String(siteId))) return true;   // identifiant illisible : les contrôles existants répondent
+  const r = await pool.query('SELECT gestionnaire_id FROM sites WHERE id = $1', [siteId]);
+  return r.rows[0] ? siteVisible(r.rows[0].gestionnaire_id) : true;
+}
 
 const BACKEND_URL = process.env.BACKEND_URL || 'https://www.e-vendstudio.ca';
 // ⚠️ À vérifier : je n'ai pas trouvé de variable d'environnement existante pour
@@ -256,6 +264,7 @@ router.get('/disponibilites/:siteId', async (req, res) => {
   try {
     const { siteId } = req.params;
     const { debut, fin } = req.query;
+    if (!(await siteOuvert(siteId))) return res.status(404).json({ message: 'Site introuvable.' });
 
     const [dispos, reservations] = await Promise.all([
       pool.query(
@@ -310,13 +319,13 @@ router.post('/', async (req, res) => {
 
   try {
     const optionsResult = await pool.query(
-      `SELECT s.template_id, o.reservation_ecole, o.reservation_ecole_paiement, o.stripe_account_id, o.stripe_verifie
+      `SELECT s.template_id, s.gestionnaire_id, o.reservation_ecole, o.reservation_ecole_paiement, o.stripe_account_id, o.stripe_verifie
        FROM sites s LEFT JOIN options_gestionnaire o ON o.gestionnaire_id = s.gestionnaire_id
        WHERE s.id = $1`,
       [site_id]
     );
     const options = optionsResult.rows[0];
-    if (!options) return res.status(404).json({ message: 'Site introuvable.' });
+    if (!options || !(await siteVisible(options.gestionnaire_id))) return res.status(404).json({ message: 'Site introuvable.' });
     // Table et rendez-vous : disponibilités vérifiées par /api/tables et /api/rendez-vous seulement
     if (options.template_id === 'reservation-restaurant' || options.template_id === 'reservation-service') return res.status(409).json({ message: 'Veuillez actualiser la page puis réserver de nouveau.' });
     if (TEMPLATES_ADDON_RESERVATION.has(options.template_id) && !options.reservation_ecole) {

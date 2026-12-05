@@ -1,4 +1,4 @@
-// routes/paiements.js
+// CHEMIN : routes/paiements.js
 // e-Vend Studio — Point d'entrée central pour le paiement des réservations et
 // abonnements. Utilise Stripe Checkout (hébergé par Stripe, comme l'onboarding
 // Connect déjà en place) plutôt que des champs de carte custom — Stripe gère
@@ -17,6 +17,14 @@ const pool    = require('../db');
 const { dechiffrer } = require('../src/utils/chiffrement');
 const { calculerTaxesParSite } = require('../src/utils/taxes');
 const { appelPaypal, paypalDuSite } = require('../utils/paypal');
+const { siteVisible } = require('../services/acces_site');   // site suspendu (admin) ou abonnement impayé : plus d'achat
+
+// Site suspendu par l'admin ou abonnement impayé : aucun paiement, aucune réservation (identifiant de site)
+async function siteOuvert(siteId) {
+  if (!/^\d{1,9}$/.test(String(siteId))) return true;   // identifiant illisible : les contrôles existants répondent
+  const r = await pool.query('SELECT gestionnaire_id FROM sites WHERE id = $1', [siteId]);
+  return r.rows[0] ? siteVisible(r.rows[0].gestionnaire_id) : true;
+}
 
 function getStripePlateforme(config) {
   const { Stripe } = require('stripe');
@@ -69,6 +77,7 @@ async function creerTauxTaxeStripe(stripe, stripeAccountId, taxInfo) {
 // GET /api/paiements/moyens/:siteId — quels moyens de paiement afficher (public)
 router.get('/moyens/:siteId', async (req, res) => {
   try {
+    if (!(await siteOuvert(req.params.siteId))) return res.status(404).json({ message: 'Site non trouvé.' });
     const opts = await chargerOptionsGestionnaire(req.params.siteId);
     const configAdmin = await chargerConfigAdmin();
 
@@ -101,6 +110,7 @@ router.post('/reservation/:id/stripe-checkout', async (req, res) => {
     const reservation = result.rows[0];
     // Billets de spectacle : payés par routes/sieges.js seulement
     if (reservation.type_reservation === 'spectacle') return res.status(404).json({ message: 'Réservation introuvable.' });
+    if (!(await siteVisible(reservation.gestionnaire_id))) return res.status(404).json({ message: 'Réservation introuvable.' });
 
     if (reservation.statut === 'annulee' || reservation.statut_paiement === 'recu') return res.status(400).json({ message: "Cette réservation n'est plus à payer." });
     if (!(Number(reservation.montant) > 0)) return res.status(400).json({ message: 'Aucun montant à payer pour cette réservation.' });
@@ -151,6 +161,7 @@ async function preparerPaypal(id) {
   const reservation = r.rows[0];
   if (!reservation || reservation.type_reservation === 'spectacle') return { code: 404, message: 'Réservation introuvable.' };
   if (reservation.statut_paiement === 'recu') return { dejaPaye: true };
+  if (!(await siteOuvert(reservation.site_id))) return { code: 404, message: 'Réservation introuvable.' };
   if (reservation.statut === 'annulee' || !(Number(reservation.montant) > 0)) return { code: 400, message: "Cette réservation n'est plus à payer." };
   const opts = await chargerOptionsGestionnaire(reservation.site_id);
   const paypal = opts.reservation_ecole_paiement ? await paypalDuSite(reservation.site_id) : null;
@@ -254,6 +265,7 @@ router.post('/abonnement/:id/stripe-checkout', async (req, res) => {
     const abonnement = result.rows[0];
 
     if (abonnement.statut === 'actif') return res.status(400).json({ message: 'Cet abonnement est déjà actif.' });
+    if (!(await siteOuvert(abonnement.site_id))) return res.status(404).json({ message: 'Abonnement introuvable.' });
 
     const opts = await chargerOptionsGestionnaire(abonnement.site_id);
     if (!opts.stripe_account_id || !opts.stripe_verifie) return res.status(400).json({ message: 'Stripe non disponible pour ce site.' });
@@ -334,6 +346,7 @@ router.get('/reservation/:id', async (req, res) => {
     );
     if (!r.rows.length) return res.status(404).json({ message: 'Réservation introuvable.' });
     const reservation = r.rows[0];
+    if (!(await siteOuvert(reservation.site_id))) return res.status(404).json({ message: 'Réservation introuvable.' });
     const opts = await chargerOptionsGestionnaire(reservation.site_id);
     const configAdmin = await chargerConfigAdmin();
     const stripeDisponible = !!(opts.reservation_ecole_paiement && opts.stripe_account_id && opts.stripe_verifie);
@@ -361,6 +374,7 @@ router.get('/abonnement/:id', async (req, res) => {
     );
     if (!r.rows.length) return res.status(404).json({ message: 'Abonnement introuvable.' });
     const abonnement = r.rows[0];
+    if (!(await siteOuvert(abonnement.site_id))) return res.status(404).json({ message: 'Abonnement introuvable.' });
     const opts = await chargerOptionsGestionnaire(abonnement.site_id);
     const stripeDisponible = !!(opts.stripe_account_id && opts.stripe_verifie); // abonnement = Stripe seulement
     const taxInfo = await calculerTaxesParSite(pool, abonnement.montant, abonnement.site_id);

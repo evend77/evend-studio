@@ -18,6 +18,7 @@ const ADR = require('../services/boutique_adresses');
 const PERSO = require('../services/boutique_perso');   // add-on « Produits personnalisés »
 const MONO = require('../services/boutique_mono');   // template Mono-produit : un seul produit vendu
 const bcrypt = require('bcrypt');
+const { siteVisible } = require('../services/acces_site');   // site suspendu (admin) ou abonnement impayé : plus de panier ni d'achat
 
 const router = express.Router({ mergeParams: true });
 
@@ -25,6 +26,7 @@ const router = express.Router({ mergeParams: true });
 async function authAcheteur(req, res, next) {
   const gid = parseInt(req.params.gid, 10);
   if (!Number.isInteger(gid) || gid <= 0) return res.status(404).json({ message: 'Boutique introuvable' });
+  try { if (!(await siteVisible(gid))) return res.status(404).json({ message: 'Boutique introuvable' }); } catch (e) { console.error('[boutique-acheteur] acces_site', e.message); }
   const cookie = req.cookies && req.cookies[`mv_token_${gid}`];
   const auth = req.headers.authorization;
   const token = cookie || (auth && auth.startsWith('Bearer ') ? auth.slice(7) : null);

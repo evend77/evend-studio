@@ -17,6 +17,7 @@ const pool = require('../db');
 const { authenticateToken } = require('../middleware/auth');
 const { nettoyerTexte } = require('../utils/sanitize');
 const courriels = require('../services/studio_courriels');
+const { siteVisible } = require('../services/acces_site');   // site suspendu (admin) ou abonnement impayé : plus de rendez-vous
 const envoyerCourriel = (...args) => require('./reservations').envoyerCourrielReservation(...args);
 
 const TEMPLATE = 'reservation-service';
@@ -178,7 +179,7 @@ async function siteRdv(siteId) {
   const id = entier(siteId);
   if (!id) throw new Refus('Site introuvable.', 404);
   const r = (await pool.query('SELECT id, gestionnaire_id, template_id, config FROM sites WHERE id = $1', [id])).rows[0];
-  if (!r || r.template_id !== TEMPLATE) throw new Refus('Site introuvable.', 404);
+  if (!r || r.template_id !== TEMPLATE || !(await siteVisible(r.gestionnaire_id))) throw new Refus('Site introuvable.', 404);
   return r;
 }
 async function monSite(gestionnaireId) {

@@ -19,6 +19,7 @@ const { authenticateToken } = require('../middleware/auth');
 const { nettoyerTexte } = require('../utils/sanitize');
 const { getListeMots } = require('./blacklist_contact');
 const { estVitrine } = require('../services/vitrines_templates');
+const { siteVisible } = require('../services/acces_site');   // site suspendu (admin) ou abonnement impayé : plus de messages
 
 const router = express.Router();
 
@@ -124,7 +125,7 @@ router.post('/', h(async (req, res) => {
   const site = await pool.query(
     `SELECT s.template_id FROM sites s JOIN gestionnaires g ON g.id = s.gestionnaire_id
       WHERE g.id = $1 AND g.statut = 'actif'`, [gestionnaireId]);
-  if (!site.rows.some(r => estVitrine(r.template_id))) return refus(404, 'Destinataire introuvable.');
+  if (!site.rows.some(r => estVitrine(r.template_id)) || !(await siteVisible(gestionnaireId))) return refus(404, 'Destinataire introuvable.');
 
   // Plafond par gestionnaire : personne ne peut inonder la boîte d'un site, même avec des IP et des courriels différents
   const recus = await pool.query(
