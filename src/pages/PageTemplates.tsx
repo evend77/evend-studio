@@ -1022,7 +1022,7 @@ function ouvrirApercu(templateId: string) {
 
 // ─── COMPOSANT CARTE TEMPLATE ─────────────────────────────────────────────────
 
-function CarteTemplate({ t, onCommencer, prixAffiche }: { t: Template; onCommencer: (id: string) => void; prixAffiche?: string }) {
+export function CarteTemplate({ t, onCommencer, prixAffiche }: { t: Template; onCommencer: (id: string) => void; prixAffiche?: string }) {
   const [survol, setSurvol] = useState(false);
   const navigate = useNavigate();
   const prixFinal = prixAffiche || t.prix || 'Gratuit';

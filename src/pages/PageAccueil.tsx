@@ -1,13 +1,13 @@
-// src/pages/PageAccueil.tsx
+// CHEMIN : src/pages/PageAccueil.tsx
 // e-Vend Studio — Refonte visuelle futuriste
 // IMPORTANT : les composants de navigation, les destinations et les données dynamiques
 // de PageTemplates sont conservés. Les textes et fonctionnalités existants sont maintenus.
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   TEMPLATES as TOUS_LES_TEMPLATES,
-  PHOTOS as PHOTOS_TEMPLATES,
-  GROUPES as GROUPES_TEMPLATES,
+  CarteTemplate,
 } from './PageTemplates';
 import MenuPublic from '../components/MenuPublic';
 import BasDePage from '../components/BasDePage';
@@ -24,12 +24,16 @@ const PHOTOS = {
   seller: 'https://images.pexels.com/photos/5647688/pexels-photo-5647688.jpeg?auto=compress&cs=tinysrgb&w=800',
 };
 
-interface Template {
-  id: string;
-  nom: string;
-  image: string;
-  categorie: string;
-}
+// Les 4 templates en vedette (2 vitrines, 2 boutiques) : mêmes cartes que sur la page /templates.
+const IDS_VEDETTE = [
+  'vitrine-pro-beaute',
+  'cours-equitation',
+  'boutique-jouets',
+  'boutique-soleil',
+];
+const TEMPLATES_VEDETTE = IDS_VEDETTE
+  .map((id) => TOUS_LES_TEMPLATES.find((t) => t.id === id))
+  .filter((t): t is NonNullable<typeof t> => !!t);
 
 export default function PageAccueil() {
   const heroRef = useRef<HTMLElement>(null);
@@ -39,23 +43,40 @@ export default function PageAccueil() {
     window.open('/login', '_blank', 'noopener,noreferrer');
   };
 
-  // Sélection des quatre templates vedettes : logique d'origine conservée.
-  const IDS_VEDETTE = [
-    'boutique-simplisse',
-    'salon-coiffure',
-    'multi-vendeur-premium',
-    'vitrine-resto',
-  ];
+  const navigate = useNavigate();
 
-  const templates: Template[] = IDS_VEDETTE
-    .map((id) => TOUS_LES_TEMPLATES.find((t) => t.id === id))
-    .filter((t): t is NonNullable<typeof t> => !!t)
-    .map((t) => ({
-      id: t.id,
-      nom: t.nom,
-      image: PHOTOS_TEMPLATES[t.id] || PHOTOS_TEMPLATES.hero,
-      categorie: GROUPES_TEMPLATES.find((g) => g.id === t.groupe)?.label || '',
-    }));
+  // « Commencer » : mène à l'inscription avec le template présélectionné (comme sur la page /templates).
+  const commencer = (templateId: string) => {
+    navigate(`/inscription?template=${encodeURIComponent(templateId)}`);
+  };
+
+  // Prix des 4 cartes : mêmes sources et même ordre que la page /templates (réglages de l'admin).
+  // null = pas encore chargé ; la carte affiche alors « … » plutôt qu'un faux prix.
+  const [prixCartes, setPrixCartes] = useState<Record<string, string | undefined> | null>(null);
+  useEffect(() => {
+    let actif = true;
+    const lire = (url: string): Promise<any> =>
+      fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    Promise.all([lire('/api/templates/prix'), lire('/api/vitrines/prix'), lire('/api/boutiques/prix')])
+      .then(([tp, vp, bp]) => {
+        if (!actif) return;
+        const m: Record<string, string | undefined> = {};
+        for (const t of TEMPLATES_VEDETTE) {
+          let p: string | undefined;
+          const vitrine = vp && vp.success && vp.actif && vp.groupes && vp.groupes[t.groupe];
+          if (vitrine && vitrine.prix_texte) p = String(vitrine.prix_texte).slice(0, 60);
+          else if ((t.groupe === 'boutique-generique' || t.groupe === 'boutique-industrie') && bp && bp.success && bp.actif && bp.a_partir_de) p = String(bp.a_partir_de).slice(0, 60);
+          else if (tp && tp.success) {
+            const surcharge = tp.templates && tp.templates[t.id] && tp.templates[t.id].prix_texte;
+            const defaut = tp.groupes && tp.groupes[t.groupe] && tp.groupes[t.groupe].prix_texte;
+            p = String(surcharge || defaut || 'Gratuit').slice(0, 60);
+          }
+          m[t.id] = p;
+        }
+        setPrixCartes(m);
+      });
+    return () => { actif = false; };
+  }, []);
 
   useEffect(() => {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -259,6 +280,10 @@ export default function PageAccueil() {
         .studio-template-name { margin: 0; color: #f1f7ff; font-size: 14px; font-weight: 700; }
         .studio-template-btn { flex: 0 0 auto; padding: 8px 11px; color: #4de7ff; border: 1px solid rgba(0, 198, 255, .27); background: rgba(0, 174, 230, .09); border-radius: 9px; font-size: 11px; font-weight: 700; }
         .studio-template-btn:hover { background: rgba(0, 174, 230, .2); }
+        /* Cartes de la page /templates réutilisées ici : on rétablit leur remise à zéro des marges */
+        .studio-card-wrap { display: flex; min-width: 0; }
+        .studio-card-wrap > div { flex: 1; min-width: 0; }
+        .studio-card-wrap p, .studio-card-wrap h3, .studio-card-wrap button { margin: 0; }
         .studio-templates-cta { text-align: center; margin-top: 37px; }
         .studio-btn-templates { min-height: 49px; padding: 0 22px; color: #dff8ff; border: 1px solid rgba(68, 182, 255, .45); background: rgba(7, 28, 53, .65); font-size: 13px; font-weight: 700; }
         .studio-btn-templates:hover { border-color: #00d7ff; color: #fff; transform: translateY(-2px); box-shadow: 0 0 25px rgba(0, 190, 255, .13); }
@@ -310,6 +335,15 @@ export default function PageAccueil() {
         .studio-final-cta p { color: #b3c8df; font-size: 16px; line-height: 1.7; margin: 0 auto 28px; }
         .studio-final-cta .studio-btn-primary { min-height: 60px; padding: 0 30px; }
         .studio-cta-note { color: #91abc6 !important; font-size: 12px !important; margin: 18px 0 0 !important; }
+
+        /* Encadré marketplace e-Vend */
+        .studio-market { display: flex; align-items: center; gap: 22px; max-width: 620px; margin: 38px auto 0; padding: 20px 24px; text-align: left; border: 1px solid rgba(251, 191, 36, .38); border-radius: 18px; background: linear-gradient(125deg, rgba(251, 191, 36, .09), rgba(6, 19, 37, .7)); box-shadow: 0 14px 38px rgba(0,0,0,.22); }
+        .studio-market-logo { flex: 0 0 auto; display: block; width: 72px; height: 72px; border-radius: 16px; object-fit: cover; border: 1px solid rgba(251, 191, 36, .35); }
+        .studio-market-text { flex: 1; min-width: 0; }
+        .studio-final-cta .studio-market-title { margin: 0 0 6px; color: #fff; font-size: 16px; font-weight: 800; line-height: 1.3; }
+        .studio-final-cta .studio-market-desc { margin: 0 0 14px; color: #b3c8df; font-size: 13px; line-height: 1.6; }
+        .studio-market-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 18px; border-radius: 11px; color: #1a1200; background: linear-gradient(135deg, #fbbf24, #f59e0b); font-size: 13px; font-weight: 800; text-decoration: none; transition: transform .22s ease, box-shadow .22s ease; }
+        .studio-market-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(251, 191, 36, .35); }
 
         /* Notes */
         .studio-notes { padding: 28px; background: #040a14; border-top: 1px solid rgba(67, 160, 226, .12); }
@@ -389,6 +423,8 @@ export default function PageAccueil() {
           .studio-testimonial-img { width: 78px; height: 78px; }
           .studio-testimonial-quote { font-size: 15px; }
           .studio-notes { padding: 23px 17px; }
+          .studio-market { flex-direction: column; text-align: center; padding: 22px 18px; }
+          .studio-market-logo { width: 68px; height: 68px; }
         }
         @media (prefers-reduced-motion: reduce) {
           .studio-home *, .studio-home *::before, .studio-home *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
@@ -445,9 +481,10 @@ export default function PageAccueil() {
               </button>
               <button
                 className="studio-btn-secondary"
-                onClick={() => document.getElementById('templates')?.scrollIntoView({ behavior: 'smooth' })}
+                onClick={() => window.open('/templates', '_blank', 'noopener,noreferrer')}
+                title="Ouvrir dans un nouvel onglet"
               >
-                Voir les templates <span aria-hidden="true">↓</span>
+                Voir les templates <span aria-hidden="true">↗</span>
               </button>
             </div>
             <div className="studio-hero-proof reveal reveal-delay-3">
@@ -491,18 +528,13 @@ export default function PageAccueil() {
           </div>
 
           <div className="studio-templates-grid">
-            {templates.map((t) => (
-              <div key={t.id} className="studio-template-card" onClick={ouvrirLogin}>
-                <div className="studio-template-image-wrap">
-                  <img src={t.image} alt={t.nom} className="studio-template-image" loading="lazy" />
-                  <span className="studio-template-badge">{t.categorie}</span>
-                </div>
-                <div className="studio-template-info">
-                  <h3 className="studio-template-name">{t.nom}</h3>
-                  <button className="studio-template-btn" onClick={(e) => { e.stopPropagation(); ouvrirLogin(); }}>
-                    Personnaliser →
-                  </button>
-                </div>
+            {TEMPLATES_VEDETTE.map((t) => (
+              <div key={t.id} className="studio-card-wrap">
+                <CarteTemplate
+                  t={t}
+                  onCommencer={commencer}
+                  prixAffiche={prixCartes ? prixCartes[t.id] : '…'}
+                />
               </div>
             ))}
           </div>
@@ -643,6 +675,31 @@ export default function PageAccueil() {
               >2</a>
             </sup>
           </p>
+
+          {/* MARKETPLACE E-VEND — ouvre le site e-Vend dans un nouvel onglet */}
+          <div className="studio-market">
+            <img
+              className="studio-market-logo"
+              src="https://admin-media.e-vend.ca/logos/1780670829297-Adobe_Express_-_file.jpg"
+              alt="Logo e-Vend"
+              loading="lazy"
+              decoding="async"
+            />
+            <div className="studio-market-text">
+              <p className="studio-market-title">🍁 Découvrez aussi e-Vend, notre marketplace canadienne</p>
+              <p className="studio-market-desc">
+                Des milliers de produits de vendeurs canadiens, neufs ou d'occasion, avec paiements sécurisés et enchères en ligne.
+              </p>
+              <a
+                className="studio-market-btn"
+                href="https://www.e-vend.ca"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Visiter e-vend.ca <span aria-hidden="true">↗</span>
+              </a>
+            </div>
+          </div>
         </div>
       </section>
 
