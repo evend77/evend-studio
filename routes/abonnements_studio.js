@@ -672,6 +672,13 @@ router.get('/factures/:id/document', authenticateToken, async (req, res) => {
     if (!f || !f.numero_facture) return res.status(404).send('Facture introuvable.');
     const html = await rendreFactureHtml(f, { imprimer: req.query.imprimer === '1' });
     res.set('Content-Type', 'text/html; charset=utf-8');
+    if (!html) {
+      console.error('⚠️  Facture d\'abonnement demandée mais le modèle « abonnement_gestionnaire » n\'est pas sauvegardé (Admin → Modèles de documents).');
+      const msg = req.user.role === 'admin'
+        ? 'Modèle non configuré. Allez dans Admin → Modèles de documents → « Facture abonnement » et cliquez sur Sauvegarder.'
+        : 'Cette facture n\'est pas disponible pour le moment. Réessayez plus tard ou contactez le support.';
+      return res.status(503).send(`<div style="padding:40px;font-family:sans-serif;text-align:center"><h2>⚠️ Facture indisponible</h2><p>${msg}</p></div>`);
+    }
     res.set('Cache-Control', 'no-store');
     res.send(html);
   } catch (err) {

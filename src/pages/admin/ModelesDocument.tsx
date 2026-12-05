@@ -1,3 +1,4 @@
+// CHEMIN : src/pages/admin/ModelesDocument.tsx
 import React, { useState, useCallback, useEffect } from 'react';
 
 const API = ''; // e-Vend Studio : appels relatifs (même origine), plus l'ancienne API e-Vend marketplace
@@ -73,7 +74,7 @@ const VARIABLES: Record<DocType, { cle: string; description: string; exemple: st
     { cle: '{$date_facture}', description: 'Date de la facture', exemple: '16/03/2026' },
     { cle: '{$date_debut}', description: 'Début de la période facturée', exemple: '01/03/2026' },
     { cle: '{$date_fin}', description: 'Fin de la période facturée', exemple: '31/03/2026' },
-    { cle: '{$lignes_detail}', description: 'Tableau HTML des lignes de détail (forfait + options)', exemple: '<tr><td>Forfait Vitrine</td><td>15,00 $</td></tr>' },
+    { cle: '{$lignes_detail}', description: 'Lignes du tableau (forfait, options, rabais) : 3 colonnes Service / Type / Montant HT — à placer dans le <tbody>', exemple: '<tr><td>Forfait Vitrine</td><td>Forfait</td><td style="text-align:right">15,00 $</td></tr>' },
     { cle: '{$sous_total}', description: 'Sous-total avant taxes', exemple: '17,00 $' },
     { cle: '{$tps}', description: 'Montant TPS (5%)', exemple: '0,85 $' },
     { cle: '{$tvq}', description: 'Montant TVQ (9.975%)', exemple: '1,70 $' },
@@ -1240,6 +1241,8 @@ export default function ModelesDocument({ naviguerVers }: { naviguerVers: (p: st
   const [modifie, setModifie] = useState(false);
   const [sauvegardeEnCours, setSauvegardeEnCours] = useState(false);
   const [chargement, setChargement] = useState(true);
+  // Modèles réellement enregistrés en base : tant qu'un modèle n'y est pas, le serveur ne peut PAS générer ce document
+  const [enBase, setEnBase] = useState<Record<string, boolean>>({});
   const token = localStorage.getItem('token');
 
   const doc = docs.find(d => d.id === docActif)!;
@@ -1255,6 +1258,9 @@ export default function ModelesDocument({ naviguerVers }: { naviguerVers: (p: st
         
         if (response.ok) {
           const data = await response.json();
+          const presents: Record<string, boolean> = {};
+          Object.keys(data || {}).forEach(k => { if (data[k] && String(data[k]).trim().length > 0) presents[k] = true; });
+          setEnBase(presents);
           // Mettre à jour les docs avec les templates de la BD
           setDocs(prev => prev.map(doc => ({
             ...doc,
@@ -1297,6 +1303,7 @@ export default function ModelesDocument({ naviguerVers }: { naviguerVers: (p: st
 
       if (response.ok) {
         setModifie(false);
+        setEnBase(prev => ({ ...prev, [docActif]: true }));
         showToast(`✅ Modèle "${doc.nom}" sauvegardé avec succès !`, 'success');
       } else {
         throw new Error('Erreur sauvegarde');
@@ -1310,7 +1317,7 @@ export default function ModelesDocument({ naviguerVers }: { naviguerVers: (p: st
 
   const reinitialiser = () => {
     setDocs(prev => prev.map(d => d.id === docActif ? { ...d, html: HTML_DEFAUT[docActif] } : d));
-    setModifie(false);
+    setModifie(true);   // le contenu affiché diffère de ce qui est en base : il faut sauvegarder
     showToast('🔄 Modèle réinitialisé au contenu original.', 'info');
   };
 
@@ -1419,6 +1426,17 @@ export default function ModelesDocument({ naviguerVers }: { naviguerVers: (p: st
                   ● Non sauvegardé
                 </span>
               )}
+              {!modifie && !enBase[docActif] && (
+                <span title="Ce modèle affiche le contenu par défaut de la page : il n'existe pas encore en base de données. Cliquez sur Sauvegarder pour que le document puisse être généré."
+                  style={{ backgroundColor: '#fee2e2', color: '#dc2626', padding: '3px 10px', borderRadius: '20px', fontSize: '11px', fontWeight: '700' }}>
+                  ⚠️ Jamais sauvegardé — document non généré
+                </span>
+              )}
+              {!modifie && enBase[docActif] && (
+                <span style={{ backgroundColor: '#dcfce7', color: '#16a34a', padding: '3px 10px', borderRadius: '20px', fontSize: '11px', fontWeight: '700' }}>
+                  ✅ Enregistré
+                </span>
+              )}
             </div>
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
               {/* Onglets */}
@@ -1438,8 +1456,8 @@ export default function ModelesDocument({ naviguerVers }: { naviguerVers: (p: st
                 style={{ backgroundColor: 'white', color: T.textLight, border: `1px solid ${T.border}`, borderRadius: '8px', padding: '7px 14px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}>
                 🔄 Réinitialiser
               </button>
-              <button onClick={sauvegarder} disabled={sauvegardeEnCours || !modifie}
-                style={{ backgroundColor: T.success, color: 'white', border: 'none', borderRadius: '8px', padding: '8px 18px', fontSize: '12px', fontWeight: '800', cursor: (sauvegardeEnCours || !modifie) ? 'not-allowed' : 'pointer', opacity: (sauvegardeEnCours || !modifie) ? 0.5 : 1 }}>
+              <button onClick={sauvegarder} disabled={sauvegardeEnCours || (!modifie && !!enBase[docActif])}
+                style={{ backgroundColor: T.success, color: 'white', border: 'none', borderRadius: '8px', padding: '8px 18px', fontSize: '12px', fontWeight: '800', cursor: (sauvegardeEnCours || (!modifie && !!enBase[docActif])) ? 'not-allowed' : 'pointer', opacity: (sauvegardeEnCours || (!modifie && !!enBase[docActif])) ? 0.5 : 1 }}>
                 {sauvegardeEnCours ? '⏳ Sauvegarde...' : '💾 Sauvegarder'}
               </button>
             </div>
