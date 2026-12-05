@@ -1,3 +1,4 @@
+// CHEMIN : src/pages/admin/ListeGestionnaires.tsx
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -684,6 +685,7 @@ function ListeGestionnaires({ onImpersonate, onNaviguerVers }: ListeGestionnaire
   const [chargement, setChargement] = useState(true);
   const [gestionnaireNotes, setGestionnaireNotes] = useState<Gestionnaire | null>(null);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const [modaleAbonnement, setModaleAbonnement] = useState<Gestionnaire | null>(null);
   const [modaleChangerStatut, setModaleChangerStatut] = useState<{ isOpen: boolean; gestionnaire: Gestionnaire | null }>({ isOpen: false, gestionnaire: null });
   const [modaleChangementMdp, setModaleChangementMdp] = useState<{ isOpen: boolean; gestionnaire: Gestionnaire | null }>({ isOpen: false, gestionnaire: null });
   const [modaleMessage, setModaleMessage] = useState<{ isOpen: boolean; gestionnaire: Gestionnaire | null }>({ isOpen: false, gestionnaire: null });
@@ -1138,6 +1140,8 @@ function ListeGestionnaires({ onImpersonate, onNaviguerVers }: ListeGestionnaire
                                   {g.twoFactorEnabled ? '🔓 Désactiver la F2A' : '🔐 Activer la F2A'}
                                 </MenuItem>
 
+                                <MenuItem onClick={() => { setMenuOuvert(null); setModaleAbonnement(g); }} style={{ color: THEME.accent }}>💳 Abonnement (rabais, gratuité)</MenuItem>
+
                                 <div style={{ height: '1px', backgroundColor: THEME.border, margin: '4px 0' }} />
 
                                 <div style={{ padding: '4px 14px 6px' }}>
@@ -1215,12 +1219,226 @@ function ListeGestionnaires({ onImpersonate, onNaviguerVers }: ListeGestionnaire
         />
       )}
 
+      {modaleAbonnement && (
+        <ModaleAbonnement
+          gestionnaire={modaleAbonnement}
+          onFermer={() => setModaleAbonnement(null)}
+          onMessage={showToast}
+        />
+      )}
+
       {toast && (
         <div style={{ position: 'fixed', bottom: '28px', right: '28px', zIndex: 9999, backgroundColor: toast.type === 'success' ? '#16a34a' : '#dc2626', color: 'white', padding: '14px 20px', borderRadius: '10px', fontSize: '13px', fontWeight: '700', boxShadow: '0 8px 24px rgba(0,0,0,0.2)' }}>
           {toast.message}
         </div>
       )}
     </>
+  );
+}
+
+// ── Modale Abonnement : montant calculé, rabais et période gratuite d'un gestionnaire ──────────────
+interface AboLigne { type: string; code: string; libelle: string; prix_ht: number; }
+interface AboCalcul {
+  famille: string | null; template_id: string; sans_abonnement: boolean; lignes: AboLigne[]; sous_total_ht: number;
+  rabais: { id: number; montant_ht: number; description: string } | null;
+  gratuite: { id: number; type: string; date_fin: string | null } | null;
+  total_ht: number; taxes: { tps: number; tvq: number }; total_ttc: number; avertissements: string[];
+}
+interface AboRabais { id: number; type_rabais: string; valeur: number | string; application: string; date_debut: string | null; date_fin: string | null; actif: boolean; source: string; note_admin: string | null; created_at: string; }
+interface AboGratuite { id: number; type_gratuite: string; date_fin: string | null; actif: boolean; note_admin: string | null; created_at: string; }
+
+const argent = (n: number) => (Number(n) || 0).toFixed(2).replace('.', ',') + ' $';
+const jourCourt = (d: string | null) => (d ? String(d).slice(0, 10) : '');
+
+function ModaleAbonnement({ gestionnaire, onFermer, onMessage }: {
+  gestionnaire: Gestionnaire;
+  onFermer: () => void;
+  onMessage: (message: string, type: 'success' | 'error') => void;
+}) {
+  const [calcul, setCalcul] = useState<AboCalcul | null>(null);
+  const [rabais, setRabais] = useState<AboRabais[]>([]);
+  const [gratuites, setGratuites] = useState<AboGratuite[]>([]);
+  const [chargement, setChargement] = useState(true);
+  const [erreur, setErreur] = useState('');
+  const [envoi, setEnvoi] = useState(false);
+
+  const [typeR, setTypeR] = useState('pourcentage');
+  const [valeurR, setValeurR] = useState('');
+  const [applicationR, setApplicationR] = useState('permanent');
+  const [debutR, setDebutR] = useState('');
+  const [finR, setFinR] = useState('');
+  const [noteR, setNoteR] = useState('');
+
+  const [typeG, setTypeG] = useState('temporaire');
+  const [finG, setFinG] = useState('');
+  const [noteG, setNoteG] = useState('');
+
+  const base = `${API}/api/admin/gestionnaires/${gestionnaire.id}/abonnement`;
+  const entetes = () => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` });
+
+  const charger = async () => {
+    try {
+      const res = await fetch(base, { headers: entetes() });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Erreur de chargement.');
+      setCalcul(data.calcul); setRabais(data.rabais || []); setGratuites(data.gratuites || []); setErreur('');
+    } catch (e: any) { setErreur(e && e.message ? e.message : 'Erreur de chargement.'); }
+    setChargement(false);
+  };
+  useEffect(() => { charger(); }, [gestionnaire.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  const appeler = async (url: string, methode: string, corps: any, succes: string) => {
+    setEnvoi(true);
+    try {
+      const res = await fetch(url, { method: methode, headers: entetes(), body: corps ? JSON.stringify(corps) : undefined });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || 'Action refusée.');
+      onMessage(succes, 'success');
+      await charger();
+      return true;
+    } catch (e: any) { onMessage(e && e.message ? e.message : 'Action refusée.', 'error'); return false; }
+    finally { setEnvoi(false); }
+  };
+
+  const creerRabais = async () => {
+    const ok = await appeler(`${base}/rabais`, 'POST', {
+      type_rabais: typeR, valeur: valeurR, application: applicationR,
+      date_debut: applicationR === 'plage' ? debutR : undefined, date_fin: applicationR === 'plage' ? finR : undefined, note_admin: noteR,
+    }, 'Rabais enregistré.');
+    if (ok) { setValeurR(''); setNoteR(''); setDebutR(''); setFinR(''); }
+  };
+  const accorderGratuite = async () => {
+    const ok = await appeler(`${base}/gratuite`, 'POST', { type_gratuite: typeG, date_fin: typeG === 'temporaire' ? finG : undefined, note_admin: noteG }, 'Période gratuite accordée.');
+    if (ok) { setFinG(''); setNoteG(''); }
+  };
+
+  const rabaisActif = rabais.filter(r => r.actif)[0] || null;
+  const gratuiteActive = gratuites.filter(g => g.actif)[0] || null;
+  const champ: React.CSSProperties = { width: '100%', boxSizing: 'border-box', padding: '9px 10px', border: '1px solid #e1e4e8', borderRadius: '8px', fontSize: '13px', backgroundColor: 'white' };
+  const etiquette: React.CSSProperties = { display: 'block', fontSize: '11px', fontWeight: 700, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '4px' };
+  const carte: React.CSSProperties = { border: '1px solid #e1e4e8', borderRadius: '12px', padding: '14px 16px', marginBottom: '14px', backgroundColor: 'white' };
+  const grille: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px', marginBottom: '10px' };
+  const boutonPlein: React.CSSProperties = { padding: '10px 18px', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 700, cursor: envoi ? 'not-allowed' : 'pointer', backgroundColor: envoi ? '#cccccc' : '#2d6a9f', color: 'white' };
+  const boutonRetirer: React.CSSProperties = { padding: '7px 12px', border: '1px solid #dc2626', borderRadius: '8px', fontSize: '12px', fontWeight: 700, cursor: envoi ? 'not-allowed' : 'pointer', backgroundColor: 'white', color: '#dc2626' };
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '12px' }}
+      onClick={e => e.target === e.currentTarget && onFermer()}>
+      <div style={{ backgroundColor: '#f9fafb', borderRadius: '16px', width: '100%', maxWidth: '660px', maxHeight: '92vh', display: 'flex', flexDirection: 'column', boxShadow: '0 24px 64px rgba(0,0,0,0.3)', overflow: 'hidden' }}>
+        <div style={{ padding: '18px 22px', background: 'linear-gradient(135deg, #1a2436 0%, #2d6a9f 100%)', color: 'white', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+          <div style={{ minWidth: 0 }}>
+            <p style={{ fontSize: '16px', fontWeight: 900, margin: 0 }}>💳 Abonnement</p>
+            <p style={{ fontSize: '12px', opacity: 0.75, margin: '2px 0 0 0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{gestionnaire.nom} · {gestionnaire.nom_boutique}</p>
+          </div>
+          <button onClick={onFermer} style={{ background: 'rgba(255,255,255,0.15)', border: 'none', color: 'white', borderRadius: '8px', padding: '6px 10px', cursor: 'pointer', fontSize: '16px' }}>✕</button>
+        </div>
+
+        <div style={{ padding: '18px 22px', overflowY: 'auto' }}>
+          {chargement && <p style={{ color: '#6b7280', fontSize: '13px' }}>Chargement…</p>}
+          {erreur && <p style={{ color: '#dc2626', fontSize: '13px', fontWeight: 700 }}>{erreur}</p>}
+
+          {calcul && (
+            <div style={carte}>
+              <p style={{ margin: '0 0 8px', fontWeight: 800, fontSize: '14px' }}>Montant mensuel calculé</p>
+              {calcul.sans_abonnement && <p style={{ fontSize: '12px', color: '#6b7280', margin: 0 }}>Ce template (cagnotte) n'a pas d'abonnement mensuel : paiement unique par campagne.</p>}
+              {calcul.lignes.map((l, i) => (
+                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', fontSize: '13px', padding: '3px 0' }}>
+                  <span style={{ color: l.type === 'addon' ? '#6b7280' : '#1a2332' }}>{l.type === 'addon' ? '＋ ' : ''}{l.libelle}</span>
+                  <span style={{ fontWeight: 600 }}>{argent(l.prix_ht)}</span>
+                </div>
+              ))}
+              {calcul.rabais && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', fontSize: '13px', padding: '3px 0', color: '#16a34a' }}>
+                  <span>🏷️ {calcul.rabais.description}</span><span style={{ fontWeight: 600 }}>− {argent(calcul.rabais.montant_ht)}</span>
+                </div>
+              )}
+              {calcul.gratuite && (
+                <div style={{ fontSize: '13px', padding: '3px 0', color: '#16a34a', fontWeight: 600 }}>
+                  🎁 Période gratuite {calcul.gratuite.type === 'permanente' ? 'permanente' : `jusqu'au ${jourCourt(calcul.gratuite.date_fin)}`} : aucun paiement, aucune carte requise
+                </div>
+              )}
+              <div style={{ borderTop: '1px solid #e1e4e8', marginTop: '8px', paddingTop: '8px', display: 'flex', justifyContent: 'space-between', fontSize: '14px', fontWeight: 800 }}>
+                <span>Total par mois (avant taxes)</span><span>{argent(calcul.total_ht)}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#6b7280', marginTop: '2px' }}>
+                <span>Avec taxes</span><span>{argent(calcul.total_ttc)}</span>
+              </div>
+              {calcul.avertissements.map((a, i) => (
+                <p key={i} style={{ margin: '8px 0 0', fontSize: '12px', color: '#b45309', backgroundColor: '#fef3c7', borderRadius: '8px', padding: '6px 10px' }}>⚠️ {a}</p>
+              ))}
+            </div>
+          )}
+
+          <div style={carte}>
+            <p style={{ margin: '0 0 8px', fontWeight: 800, fontSize: '14px' }}>🏷️ Rabais</p>
+            {rabaisActif ? (
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', backgroundColor: '#dcfce7', borderRadius: '8px', padding: '10px 12px', marginBottom: '10px' }}>
+                <div style={{ fontSize: '13px' }}>
+                  <strong>{rabaisActif.type_rabais === 'pourcentage' ? `${Number(rabaisActif.valeur)} %` : argent(Number(rabaisActif.valeur))}</strong>
+                  {' · '}{rabaisActif.application === 'unique' ? 'prochaine facture seulement' : rabaisActif.application === 'plage' ? `du ${jourCourt(rabaisActif.date_debut)} au ${jourCourt(rabaisActif.date_fin)}` : 'permanent'}
+                  {rabaisActif.source === 'evend' ? ' · lié à e-Vend' : ''}
+                  {calcul && !calcul.rabais ? ' · (hors période : pas appliqué pour le moment)' : ''}
+                  {rabaisActif.note_admin ? <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '2px' }}>Note : {rabaisActif.note_admin}</div> : null}
+                </div>
+                <button disabled={envoi} onClick={() => appeler(`${base}/rabais/${rabaisActif.id}`, 'DELETE', null, 'Rabais retiré.')} style={boutonRetirer}>Retirer</button>
+              </div>
+            ) : <p style={{ fontSize: '12px', color: '#6b7280', margin: '0 0 10px' }}>Aucun rabais actif.</p>}
+            <p style={{ fontSize: '12px', color: '#6b7280', margin: '0 0 8px' }}>{rabaisActif ? 'Un nouveau rabais remplace le rabais actif (un seul à la fois).' : 'Un seul rabais actif à la fois.'}</p>
+            <div style={grille}>
+              <div><label style={etiquette}>Type</label>
+                <select value={typeR} onChange={e => setTypeR(e.target.value)} style={champ}>
+                  <option value="pourcentage">Pourcentage (%)</option><option value="montant_fixe">Montant fixe ($)</option>
+                </select></div>
+              <div><label style={etiquette}>Valeur</label>
+                <input value={valeurR} onChange={e => setValeurR(e.target.value.slice(0, 10))} inputMode="decimal" placeholder={typeR === 'pourcentage' ? 'ex. 20' : 'ex. 5'} style={champ} /></div>
+              <div><label style={etiquette}>Application</label>
+                <select value={applicationR} onChange={e => setApplicationR(e.target.value)} style={champ}>
+                  <option value="permanent">Permanent</option><option value="unique">Une seule facture</option><option value="plage">Plage de dates</option>
+                </select></div>
+            </div>
+            {applicationR === 'plage' && (
+              <div style={grille}>
+                <div><label style={etiquette}>Début</label><input type="date" value={debutR} onChange={e => setDebutR(e.target.value)} style={champ} /></div>
+                <div><label style={etiquette}>Fin</label><input type="date" value={finR} onChange={e => setFinR(e.target.value)} style={champ} /></div>
+              </div>
+            )}
+            <label style={etiquette}>Note interne (facultatif, invisible pour le gestionnaire)</label>
+            <input value={noteR} onChange={e => setNoteR(e.target.value.slice(0, 300))} style={{ ...champ, marginBottom: '10px' }} />
+            <button disabled={envoi || !valeurR.trim()} onClick={creerRabais} style={{ ...boutonPlein, opacity: valeurR.trim() ? 1 : 0.6 }}>Enregistrer le rabais</button>
+          </div>
+
+          <div style={carte}>
+            <p style={{ margin: '0 0 8px', fontWeight: 800, fontSize: '14px' }}>🎁 Période gratuite</p>
+            {gratuiteActive ? (
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', backgroundColor: '#dcfce7', borderRadius: '8px', padding: '10px 12px', marginBottom: '10px' }}>
+                <div style={{ fontSize: '13px' }}>
+                  <strong>{gratuiteActive.type_gratuite === 'permanente' ? 'Gratuit en permanence' : `Gratuit jusqu'au ${jourCourt(gratuiteActive.date_fin)}`}</strong>
+                  {gratuiteActive.note_admin ? <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '2px' }}>Note : {gratuiteActive.note_admin}</div> : null}
+                </div>
+                <button disabled={envoi} onClick={() => appeler(`${base}/gratuite`, 'DELETE', null, 'Gratuité retirée.')} style={boutonRetirer}>Retirer</button>
+              </div>
+            ) : <p style={{ fontSize: '12px', color: '#6b7280', margin: '0 0 10px' }}>Aucune période gratuite.</p>}
+            <p style={{ fontSize: '12px', color: '#6b7280', margin: '0 0 8px' }}>Pendant la gratuité, le site reste actif et aucune carte n'est demandée. À la fin d'une période temporaire, le gestionnaire a 7 jours de grâce pour ajouter sa carte.</p>
+            <div style={grille}>
+              <div><label style={etiquette}>Durée</label>
+                <select value={typeG} onChange={e => setTypeG(e.target.value)} style={champ}>
+                  <option value="temporaire">Temporaire (jusqu'à une date)</option><option value="permanente">Permanente</option>
+                </select></div>
+              {typeG === 'temporaire' && (
+                <div><label style={etiquette}>Date de fin</label><input type="date" value={finG} onChange={e => setFinG(e.target.value)} style={champ} /></div>
+              )}
+            </div>
+            <label style={etiquette}>Note interne (facultatif)</label>
+            <input value={noteG} onChange={e => setNoteG(e.target.value.slice(0, 300))} style={{ ...champ, marginBottom: '10px' }} />
+            <button disabled={envoi || (typeG === 'temporaire' && !finG)} onClick={accorderGratuite} style={{ ...boutonPlein, opacity: typeG === 'temporaire' && !finG ? 0.6 : 1 }}>Accorder la gratuité</button>
+          </div>
+        </div>
+
+        <div style={{ padding: '12px 22px', borderTop: '1px solid #e1e4e8', backgroundColor: '#fafafa', display: 'flex', justifyContent: 'flex-end' }}>
+          <button onClick={onFermer} style={{ padding: '10px 20px', border: '1px solid #e1e4e8', borderRadius: '8px', backgroundColor: 'white', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>Fermer</button>
+        </div>
+      </div>
+    </div>
   );
 }
 

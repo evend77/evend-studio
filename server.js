@@ -831,6 +831,7 @@ app.get('/api/gestionnaires/moi', authenticateToken, async (req, res) => {
 // mot de passe, F2A, impersonation) — voir routes/admin_gestionnaires.js
 // =====================================================================
 app.use('/api/admin/gestionnaires', require('./routes/admin_gestionnaires'));
+app.use('/api/admin/gestionnaires', require('./routes/admin_abonnement_gestionnaire'));   // Admin — abonnement d'un gestionnaire : rabais et période gratuite (/:id/abonnement…)
 
 // =====================================================================
 // 👤 GESTIONNAIRES — GET /:id, options, plan, branding, vérificateur

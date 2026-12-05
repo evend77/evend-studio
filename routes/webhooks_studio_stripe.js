@@ -1,3 +1,4 @@
+// CHEMIN : routes/webhooks_studio_stripe.js
 // routes/webhooks_studio_stripe.js
 // ============================================================
 // Webhooks Stripe — Abonnements e-Vend Studio
@@ -15,7 +16,8 @@ const router  = express.Router();
 const pool    = require('../db');
 const stripe  = require('stripe')(process.env.STRIPE_SECRET_KEY);
 const { verifierEtPayerGestionnaire } = require('../src/utils/versementsGestionnaires');
-const { calculerTaxes } = require('../src/utils/monetisationPub');
+const { getTauxTaxes } = require('../src/utils/monetisationPub');
+const { calculerAbonnement, consommerRabaisUnique } = require('../services/abonnement_calcul');
 // ⚠️ TAUX_TPS/TAUX_TVQ codés en dur retirés — les taux viennent maintenant de
 // configuration_monetisation_pub (configurable dans l'admin, page Monétisation).
 
@@ -101,6 +103,10 @@ async function handleCheckoutCompleted(session) {
          stripe_subscription_id = $1,
          periode_debut           = $2,
          periode_fin             = $3,
+         grace_fin               = NULL,
+         suspendu_le             = NULL,
+         rappel_grace_envoye     = FALSE,
+         rappel_suppression_90j_envoye = FALSE,
          updated_at              = NOW()
      WHERE id = $4`,
     [subscriptionId, periodeDebut, periodeFin, abonnementId]
@@ -123,56 +129,85 @@ async function handleCheckoutCompleted(session) {
 // générer un numéro de facture et enregistrer le paiement
 // ─────────────────────────────────────────────────────────────
 async function handlePaiementReussi(invoice) {
-  if (invoice.billing_reason === 'subscription_create') {
-    // Premier paiement déjà géré par checkout.session.completed
-    return;
-  }
-
   const subscriptionId = invoice.subscription;
   if (!subscriptionId) return;
+  const premier = invoice.billing_reason === 'subscription_create';
 
-  const aboRes = await pool.query(
+  let aboRes = await pool.query(
     `SELECT * FROM abonnements_studio WHERE stripe_subscription_id = $1 LIMIT 1`,
     [subscriptionId]
   );
+  // Premier paiement : l'événement peut arriver AVANT checkout.session.completed (l'id d'abonnement n'est pas encore enregistré) → on retrouve par le client Stripe
+  if (!aboRes.rows.length && premier && invoice.customer) {
+    aboRes = await pool.query(
+      `SELECT * FROM abonnements_studio WHERE stripe_customer_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1`,
+      [invoice.customer]
+    );
+  }
   if (!aboRes.rows.length) {
     console.log(`   ⚠️  Abonnement introuvable pour subscription ${subscriptionId}`);
     return;
   }
   const abo = aboRes.rows[0];
 
-  // Récupérer les nouvelles dates de période depuis Stripe
+  // Dates de période (Stripe)
   const sub          = await stripe.subscriptions.retrieve(subscriptionId);
   const periodeDebut = new Date(sub.current_period_start * 1000);
   const periodeFin   = new Date(sub.current_period_end   * 1000);
 
-  await pool.query(
-    `UPDATE abonnements_studio
-     SET statut = 'actif', periode_debut = $1, periode_fin = $2, updated_at = NOW()
-     WHERE id = $3`,
-    [periodeDebut, periodeFin, abo.id]
-  );
+  // Le premier paiement : le statut est géré par checkout.session.completed ; on n'enregistre que la facture
+  if (!premier) {
+    await pool.query(
+      `UPDATE abonnements_studio
+       SET statut = 'actif', periode_debut = $1, periode_fin = $2, grace_fin = NULL, suspendu_le = NULL, updated_at = NOW()
+       WHERE id = $3`,
+      [periodeDebut, periodeFin, abo.id]
+    );
+    await pool.query(`UPDATE gestionnaires SET statut_abo = 'actif' WHERE id = $1`, [abo.gestionnaire_id]);
+  }
 
-  // Enregistrer le paiement dans l'historique, avec numéro de facture
-  const montantTotal   = (invoice.amount_paid || 0) / 100;
-  const montantHT      = Math.round(montantTotal / (1 + 0.05 + 0.09975) * 100) / 100;
-  const taxes          = await calculerTaxes(montantHT);
-  const numeroFacture  = await genererNumeroFactureAbonnement();
+  const montantTotal = (invoice.amount_paid || 0) / 100;
+  if (montantTotal <= 0) {
+    // Période gratuite (prix à 0 $) : rien n'a été débité → pas de facture numérotée
+    console.log(`   🎁 Renouvellement à 0 $ (gratuité) — gestionnaire ${abo.gestionnaire_id}`);
+    return;
+  }
 
-  await pool.query(
+  // HT et taxes à partir du total payé, avec les VRAIS taux de l'admin (jamais de taux écrits dans le code)
+  const taux = await getTauxTaxes();
+  const montantHT = Math.round(montantTotal / (1 + taux.tps + taux.tvq) * 100) / 100;
+  const tps = Math.round(montantHT * taux.tps * 100) / 100;
+  const tvq = Math.round((montantTotal - montantHT - tps) * 100) / 100;
+
+  // Détail (lignes, rabais) : seulement s'il correspond au montant réellement payé
+  let detail = null, sousTotal = null, rabaisHT = null, rabaisDesc = null, rabaisUnique = null;
+  try {
+    const calc = await calculerAbonnement(abo.gestionnaire_id);
+    if (Math.abs(calc.total_ht - montantHT) <= 0.02) {
+      detail = JSON.stringify(calc.lignes);
+      sousTotal = calc.sous_total_ht;
+      rabaisHT = calc.rabais ? calc.rabais.montant_ht : 0;
+      rabaisDesc = calc.rabais ? calc.rabais.description : null;
+      if (calc.rabais && calc.rabais.application === 'unique') rabaisUnique = calc.rabais.id;
+    }
+  } catch (e) { console.error('   ⚠️  Détail de facture non calculé :', e.message); }
+
+  const numeroFacture = await genererNumeroFactureAbonnement();
+  const ins = await pool.query(
     `INSERT INTO abonnements_paiements
        (abonnement_id, gestionnaire_id, stripe_invoice_id, stripe_payment_intent,
-        numero_facture, montant_ht, tps, tvq, montant_total, statut, periode_debut, periode_fin)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'paye',$10,$11)
-     ON CONFLICT (stripe_invoice_id) DO NOTHING`,
+        numero_facture, montant_ht, tps, tvq, montant_total, statut, periode_debut, periode_fin,
+        detail_lignes, sous_total_ht, rabais_ht, rabais_description)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'paye',$10,$11,$12::jsonb,$13,$14,$15)
+     ON CONFLICT (stripe_invoice_id) DO NOTHING
+     RETURNING id`,
     [abo.id, abo.gestionnaire_id, invoice.id, invoice.payment_intent,
-     numeroFacture, montantHT, taxes.tps, taxes.tvq, montantTotal, periodeDebut, periodeFin]
+     numeroFacture, montantHT, tps, tvq, montantTotal, periodeDebut, periodeFin,
+     detail, sousTotal, rabaisHT, rabaisDesc]
   );
 
-  await pool.query(
-    `UPDATE gestionnaires SET statut_abo = 'actif' WHERE id = $1`,
-    [abo.gestionnaire_id]
-  );
+  // Un rabais « une seule facture » est consommé UNE fois (si Stripe renvoie l'événement, la facture existe déjà : rien n'est refait)
+  if (ins.rows.length && rabaisUnique) await consommerRabaisUnique(rabaisUnique);
 
   console.log(`   ✅ Paiement enregistré (${numeroFacture}) — gestionnaire ${abo.gestionnaire_id} | ${montantTotal}$ CAD`);
 
@@ -230,7 +265,7 @@ async function handleAbonnementSupprime(subscription) {
 
   await pool.query(
     `UPDATE abonnements_studio
-     SET statut = 'expire', updated_at = NOW()
+     SET statut = 'expire', suspendu_le = COALESCE(suspendu_le, NOW()), updated_at = NOW()
      WHERE id = $1`,
     [abo.id]
   );
