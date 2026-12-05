@@ -8,6 +8,7 @@ import MesServices         from './pages/gestionnaire/MesServices';
 import ImportEvend          from './pages/gestionnaire/ImportEvend';
 import ModalUnsplash from './components/ModalUnsplash';
 import BandeauEssai  from './components/BandeauEssai';
+import FacturesGestionnaire from './pages/gestionnaire/FacturesGestionnaire';
 import ConfigStoreEffects from './pages/gestionnaire/ConfigStoreEffects';
 
 // ── Imports composants vendeur présents dans e-Vend Studio ──
@@ -242,9 +243,6 @@ const MesBlogs            = () =>
 
 const MaFaq               = () =>
   <PageEnConstruction titre="Ma FAQ" icone="❓" description="Répondez aux questions fréquentes de vos clients." />;
-
-const FacturesVendeur     = ({ naviguerVers }: any) =>
-  <PageEnConstruction titre="Factures" icone="🧾" description="Vos factures d'abonnement e-Vend Studio." />;
 
 const MesEncheres         = () =>
   <PageEnConstruction titre="Mes enchères" icone="🔨" description="Gérez vos ventes aux enchères." />;
@@ -1976,7 +1974,7 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
     if (pageActive === 'profil-blogs') return <MesBlogs />;
     if (pageActive === 'profil-faq') return <MaFaq />;
     if (pageActive === 'profil-badges') return <MesBadges />;
-    if (pageActive === 'profil-factures') return <FacturesVendeur naviguerVers={setPageActive} />;
+    if (pageActive === 'profil-factures') return <FacturesGestionnaire naviguerVers={setPageActive} />;
     if (pageActive === 'connecter-boutique') return <ConnecterBoutique onRetour={() => setPageActive('dashboard')} vendorId={gestionnaire.id.toString()} />;
 
     // ── Routes e-Vend Studio ──

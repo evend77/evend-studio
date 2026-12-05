@@ -634,79 +634,71 @@ router.post('/portail', authenticateToken, async (req, res) => {
 
 // ─────────────────────────────────────────────────────────────
 // GET /api/abonnements-studio/mes-factures
-// Liste l'historique des factures d'abonnement du gestionnaire connecté
-// (une ligne par paiement réussi dans abonnements_paiements)
+// Historique des factures d'abonnement PAYÉES du gestionnaire connecté
+// (les paiements refusés n'ont pas de numéro de facture : ils n'apparaissent pas)
 // ─────────────────────────────────────────────────────────────
 router.get('/mes-factures', authenticateToken, async (req, res) => {
   try {
-    const gestionnaireId = req.user.id;
-
     const result = await pool.query(
       `SELECT id, numero_facture, statut, montant_ht, tps, tvq, montant_total,
-              periode_debut, periode_fin, created_at
+              periode_debut, periode_fin, created_at,
+              to_char(created_at AT TIME ZONE 'America/Toronto', 'YYYY-MM-DD') AS date_emission,
+              to_char(periode_debut AT TIME ZONE 'America/Toronto', 'YYYY-MM-DD') AS debut,
+              to_char(periode_fin AT TIME ZONE 'America/Toronto', 'YYYY-MM-DD') AS fin,
+              COALESCE(rabais_ht, 0) AS rabais_ht, rabais_description
        FROM abonnements_paiements
-       WHERE gestionnaire_id = $1
-       ORDER BY created_at DESC`,
-      [gestionnaireId]
+       WHERE gestionnaire_id = $1 AND numero_facture IS NOT NULL
+       ORDER BY created_at DESC, id DESC`,
+      [req.user.id]
     );
-
     res.json({ factures: result.rows });
   } catch (err) {
     console.error('❌ GET /mes-factures:', err.message);
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Impossible de charger vos factures.' });
   }
 });
 
 // ─────────────────────────────────────────────────────────────
-// GET /api/abonnements-studio/factures/:id
-// Détail complet d'une facture d'abonnement, pour affichage/impression
+// GET /api/abonnements-studio/factures/:id/document[?imprimer=1]
+// La facture, prête à afficher (page HTML) avec le modèle de l'admin.
+// Un gestionnaire ne voit que SES factures.
+// ─────────────────────────────────────────────────────────────
+router.get('/factures/:id/document', authenticateToken, async (req, res) => {
+  try {
+    const { rendreFactureHtml, chargerFacture } = require('../services/facture_abonnement');
+    const id = parseInt(req.params.id, 10);
+    if (!Number.isInteger(id)) return res.status(400).send('Facture invalide.');
+    const f = await chargerFacture(id, req.user.id, req.user.role === 'admin');
+    if (!f || !f.numero_facture) return res.status(404).send('Facture introuvable.');
+    const html = await rendreFactureHtml(f, { imprimer: req.query.imprimer === '1' });
+    res.set('Content-Type', 'text/html; charset=utf-8');
+    res.set('Cache-Control', 'no-store');
+    res.send(html);
+  } catch (err) {
+    console.error('❌ GET /factures/:id/document:', err.message);
+    res.status(500).send('Impossible d\'afficher la facture.');
+  }
+});
+
+// ─────────────────────────────────────────────────────────────
+// GET /api/abonnements-studio/factures/:id  — détail en JSON
 // ─────────────────────────────────────────────────────────────
 router.get('/factures/:id', authenticateToken, async (req, res) => {
   try {
-    const factureId = parseInt(req.params.id);
-    const gestionnaireId = req.user.id;
-
-    const result = await pool.query(
-      `SELECT p.*, g.nom AS gestionnaire_nom, g.nom_boutique AS gestionnaire_boutique,
-              g.email AS gestionnaire_email,
-              CONCAT(
-                COALESCE(g.num_civique || ' ', ''),
-                COALESCE(g.rue || ', ', ''),
-                COALESCE(g.ville || ', ', ''),
-                COALESCE(g.province || ' ', ''),
-                COALESCE(g.code_postal, '')
-              ) AS gestionnaire_adresse,
-              g.no_tps AS gestionnaire_no_tps, g.no_taxe_provinciale AS gestionnaire_no_tvq,
-              to_char(p.created_at,    'DD/MM/YYYY') AS date_emission_fr,
-              to_char(p.periode_debut, 'DD/MM/YYYY') AS periode_debut_fr,
-              to_char(p.periode_fin,   'DD/MM/YYYY') AS periode_fin_fr
-       FROM abonnements_paiements p
-       JOIN gestionnaires g ON g.id = p.gestionnaire_id
-       WHERE p.id = $1`,
-      [factureId]
-    );
-
-    if (!result.rows.length) return res.status(404).json({ error: 'Facture non trouvée.' });
-
-    const facture = result.rows[0];
-
-    // Un gestionnaire ne peut voir que ses propres factures
-    if (facture.gestionnaire_id !== gestionnaireId && req.user.role !== 'admin') {
-      return res.status(403).json({ error: 'Accès refusé.' });
-    }
-
-    // Récupérer aussi le détail des lignes actives au moment de la facture
-    // (best-effort : on prend les lignes actuelles, faute d'historique ligne par ligne)
-    const lignesRes = await pool.query(
-      `SELECT nom, code, prix_ht FROM abonnements_lignes
-       WHERE abonnement_id = $1 AND actif = TRUE ORDER BY type, id`,
-      [facture.abonnement_id]
-    );
-
-    res.json({ ...facture, lignes: lignesRes.rows });
+    const { chargerFacture } = require('../services/facture_abonnement');
+    const id = parseInt(req.params.id, 10);
+    if (!Number.isInteger(id)) return res.status(400).json({ error: 'Facture invalide.' });
+    const f = await chargerFacture(id, req.user.id, req.user.role === 'admin');
+    if (!f) return res.status(404).json({ error: 'Facture non trouvée.' });
+    res.json({
+      id: f.id, numero_facture: f.numero_facture, statut: f.statut, date_emission: f.date_emission_fr,
+      periode_debut: f.periode_debut_fr, periode_fin: f.periode_fin_fr,
+      lignes: f.detail_lignes || [], sous_total_ht: f.sous_total_ht, rabais_ht: f.rabais_ht, rabais_description: f.rabais_description,
+      montant_ht: f.montant_ht, tps: f.tps, tvq: f.tvq, montant_total: f.montant_total,
+    });
   } catch (err) {
     console.error('❌ GET /factures/:id:', err.message);
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Impossible de charger la facture.' });
   }
 });
 

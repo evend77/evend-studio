@@ -1259,7 +1259,7 @@ export default function ModelesCourriel({ naviguerVers }: { naviguerVers: (p: st
   };
 
   const tplsFiltres = useMemo(() =>
-    recherche.trim() ? templates.filter(t => t.nom.toLowerCase().includes(recherche.toLowerCase()))
+    recherche.trim() ? templates.filter(t => t.nom.toLowerCase().includes(recherche.trim().toLowerCase()) || String(t.id) === recherche.trim().replace(/^#/, ''))
     : templates
   , [templates, recherche]);
 
@@ -1459,7 +1459,7 @@ export default function ModelesCourriel({ naviguerVers }: { naviguerVers: (p: st
                   {/* Rows des templates */}
                   {items.map((t, idx) => {
                     const isSelected = actifId === t.id;
-                    const globalNum = templates.findIndex(x => x.id === t.id) + 1;
+                    const globalNum = t.id; // vrai numéro du modèle (celui de la base et du code)
                     return (
                       <div key={t.id} onClick={() => { setActifId(t.id); setOnglet('apercu'); }}
                         style={{ display:'flex', alignItems:'center', padding:'8px 12px 8px 10px', cursor:'pointer', borderLeft:`3px solid ${isSelected ? themeCfg.couleur : 'transparent'}`,
