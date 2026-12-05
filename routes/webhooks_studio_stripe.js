@@ -189,7 +189,7 @@ async function handlePaiementReussi(invoice) {
   const tvq = Math.round((montantTotal - montantHT - tps) * 100) / 100;
 
   // Détail (lignes, rabais) : seulement s'il correspond au montant réellement payé
-  let detail = null, sousTotal = null, rabaisHT = null, rabaisDesc = null, rabaisUnique = null;
+  let detail = null, sousTotal = null, rabaisHT = null, rabaisDesc = null, rabaisUniques = [];
   try {
     const calc = await calculerAbonnement(abo.gestionnaire_id);
     if (Math.abs(calc.total_ht - montantHT) <= 0.02) {
@@ -197,7 +197,7 @@ async function handlePaiementReussi(invoice) {
       sousTotal = calc.sous_total_ht;
       rabaisHT = calc.rabais ? calc.rabais.montant_ht : 0;
       rabaisDesc = calc.rabais ? calc.rabais.description : null;
-      if (calc.rabais && calc.rabais.application === 'unique') rabaisUnique = calc.rabais.id;
+      rabaisUniques = (calc.rabais_liste || []).filter((x) => x.application === 'unique').map((x) => x.id);
     }
   } catch (e) { console.error('   ⚠️  Détail de facture non calculé :', e.message); }
 
@@ -216,7 +216,7 @@ async function handlePaiementReussi(invoice) {
   );
 
   // Un rabais « une seule facture » est consommé UNE fois (si Stripe renvoie l'événement, la facture existe déjà : rien n'est refait)
-  if (ins.rows.length && rabaisUnique) await consommerRabaisUnique(rabaisUnique);
+  if (ins.rows.length) for (const id of rabaisUniques) await consommerRabaisUnique(id);
 
   console.log(`   ✅ Paiement enregistré (${numeroFacture}) — gestionnaire ${abo.gestionnaire_id} | ${montantTotal}$ CAD`);
 

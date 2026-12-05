@@ -837,6 +837,8 @@ app.get('/api/gestionnaires/moi', authenticateToken, async (req, res) => {
 // =====================================================================
 app.use('/api/admin/gestionnaires', require('./routes/admin_gestionnaires'));
 app.use('/api/admin/gestionnaires', require('./routes/admin_abonnement_gestionnaire'));   // Admin — abonnement d'un gestionnaire : rabais et période gratuite (/:id/abonnement…)
+app.use('/api/liens-evend', require('./routes/liens_evend'));   // Gestionnaire — lier son compte e-Vend (rabais e-Vend)
+app.use('/api/admin/rabais-evend', require('./routes/admin_rabais_evend'));   // Admin — réglages du rabais e-Vend
 
 // =====================================================================
 // 👤 GESTIONNAIRES — GET /:id, options, plan, branding, vérificateur

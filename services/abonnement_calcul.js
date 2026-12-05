@@ -98,7 +98,9 @@ async function calculPalier(libelleFamille, etat, prixDuPalier) {
 
 // ── Rabais et gratuité ────────────────────────────────────────────────────────────────────────────────────
 
-async function rabaisActif(gid, jour, db) {
+// Tous les rabais actifs du gestionnaire (plusieurs peuvent s'additionner : ex. rabais e-Vend + rabais accordé par l'admin).
+// Le rabais e-Vend (source 'evend') est toujours calculé avec le pourcentage ACTUEL des réglages admin, et ignoré si le programme est désactivé.
+async function rabaisActifs(gid, jour, db) {
   const r = await db.query(
     `SELECT id, type_rabais, valeur, application, date_debut, date_fin, nb_fois_restant, source, note_admin
        FROM abonnements_rabais
@@ -106,8 +108,12 @@ async function rabaisActif(gid, jour, db) {
         AND ( application = 'permanent'
            OR (application = 'unique' AND COALESCE(nb_fois_restant, 1) > 0)
            OR (application = 'plage' AND (date_debut IS NULL OR date_debut <= $2::date) AND (date_fin IS NULL OR date_fin >= $2::date)) )
-      ORDER BY created_at DESC, id DESC LIMIT 1`, [gid, jour]);
-  return r.rows[0] || null;
+      ORDER BY created_at ASC, id ASC`, [gid, jour]);
+  if (!r.rows.some((x) => x.source === 'evend')) return r.rows;
+  const cfg = await require('./rabais_evend_config').lire(db);
+  return r.rows
+    .filter((x) => x.source !== 'evend' || cfg.actif)
+    .map((x) => (x.source === 'evend' ? { ...x, type_rabais: 'pourcentage', valeur: cfg.pourcentage } : x));
 }
 
 async function gratuiteActive(gid, jour, db) {
@@ -127,6 +133,7 @@ function montantRabais(rb, sousTotal) {
 
 function descriptionRabais(rb) {
   const v = nombre(rb.valeur);
+  if (rb.source === 'evend') return `Rabais e-Vend ${v} %`;
   const quoi = rb.type_rabais === 'pourcentage' ? `${v} %` : `${v.toFixed(2).replace('.', ',')} $`;
   const quand = rb.application === 'unique' ? 'prochaine facture' : rb.application === 'plage' ? 'période' : 'en tout temps';
   return `Rabais ${quoi} (${quand})`;
@@ -172,9 +179,19 @@ async function calculerAbonnement(gestionnaireId, options) {
   const lignes = corps.lignes;
   const sousTotal = arrondi(lignes.reduce((t, l) => t + l.prix_ht, 0));
 
-  let rabais = null; let rabaisHT = 0;
-  const rb = sansAbonnement ? null : await rabaisActif(gid, jour, db);
-  if (rb) { rabaisHT = montantRabais(rb, sousTotal); rabais = { id: rb.id, type: rb.type_rabais, valeur: nombre(rb.valeur), application: rb.application, source: rb.source, montant_ht: rabaisHT, description: descriptionRabais(rb) }; }
+  // Rabais : chacun est calculé sur le sous-total, puis additionné ; le total des rabais ne dépasse jamais le sous-total.
+  const liste = []; let restant = sousTotal;
+  const rbs = sansAbonnement ? [] : await rabaisActifs(gid, jour, db);
+  for (const rb of rbs) {
+    const m = Math.min(montantRabais(rb, sousTotal), restant);
+    if (!(m > 0)) continue;
+    restant = arrondi(restant - m);
+    liste.push({ id: rb.id, type: rb.type_rabais, valeur: nombre(rb.valeur), application: rb.application, source: rb.source, montant_ht: m, description: descriptionRabais(rb) });
+  }
+  const rabaisHT = arrondi(liste.reduce((t, x) => t + x.montant_ht, 0));
+  // « rabais » = résumé (identique à l'ancien format quand il n'y en a qu'un) ; « rabais_liste » = le détail de chacun
+  const rabais = liste.length === 0 ? null : liste.length === 1 ? liste[0]
+    : { id: null, type: 'cumul', valeur: null, application: 'cumul', source: 'cumul', montant_ht: rabaisHT, description: liste.map((x) => x.description).join(' + ') };
 
   const gr = sansAbonnement ? null : await gratuiteActive(gid, jour, db);
   const gratuite = gr ? { id: gr.id, type: gr.type_gratuite, date_fin: gr.date_fin } : null;
@@ -186,7 +203,7 @@ async function calculerAbonnement(gestionnaireId, options) {
     gestionnaire_id: gid, template_id: templateId, famille: fam.famille, groupe: fam.groupe,
     sans_abonnement: sansAbonnement,
     lignes, sous_total_ht: sousTotal,
-    rabais, gratuite,
+    rabais, rabais_liste: liste, gratuite,
     total_ht: totalHT, taxes: { tps: t.tps, tvq: t.tvq }, total_ttc: arrondi(totalHT + t.tps + t.tvq),
     avertissements: corps.avertissements,
   };

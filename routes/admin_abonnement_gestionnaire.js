@@ -2,7 +2,7 @@
 // e-Vend Studio — ADMIN : abonnement d'UN gestionnaire (menu ⋮ de la liste des gestionnaires → « Abonnement »).
 // Monté sur : /api/admin/gestionnaires   (routes en /:id/abonnement…)
 //   GET    /:id/abonnement                 → montant calculé (calculerAbonnement) + rabais + gratuité + historique
-//   POST   /:id/abonnement/rabais          → crée un rabais (remplace le rabais actif : un seul à la fois)
+//   POST   /:id/abonnement/rabais          → crée un rabais (remplace le rabais ADMIN actif ; le rabais e-Vend est indépendant et se CUMULE avec lui)
 //   DELETE /:id/abonnement/rabais/:rid     → retire un rabais
 //   POST   /:id/abonnement/gratuite        → accorde une période gratuite (permanente ou temporaire ; remplace la gratuité active)
 //   DELETE /:id/abonnement/gratuite        → retire la gratuité
@@ -97,7 +97,8 @@ router.post('/:id/abonnement/rabais', ...garde, async (req, res) => {
     await verifierGestionnaire(gid);
 
     await client.query('BEGIN');
-    await client.query('UPDATE abonnements_rabais SET actif = false WHERE gestionnaire_id = $1 AND actif = true', [gid]);
+    // Le nouveau rabais remplace l'ancien rabais de l'admin, mais JAMAIS le rabais e-Vend (géré par le lien e-Vend)
+    await client.query("UPDATE abonnements_rabais SET actif = false WHERE gestionnaire_id = $1 AND actif = true AND source <> 'evend'", [gid]);
     const r = await client.query(
       `INSERT INTO abonnements_rabais (gestionnaire_id, type_rabais, valeur, application, date_debut, date_fin, nb_fois_restant, actif, source, note_admin, created_by)
        VALUES ($1,$2,$3,$4,$5,$6,$7,true,'admin',$8,$9) RETURNING id`,
@@ -116,8 +117,8 @@ router.delete('/:id/abonnement/rabais/:rid', ...garde, async (req, res) => {
   try {
     const gid = idValide(req.params.id); const rid = idValide(req.params.rid);
     if (!gid || !rid) throw new Refus('Identifiant invalide.');
-    const r = await pool.query('UPDATE abonnements_rabais SET actif = false WHERE id = $1 AND gestionnaire_id = $2 AND actif = true RETURNING id', [rid, gid]);
-    if (!r.rows.length) throw new Refus('Rabais actif introuvable.', 404);
+    const r = await pool.query("UPDATE abonnements_rabais SET actif = false WHERE id = $1 AND gestionnaire_id = $2 AND actif = true AND source <> 'evend' RETURNING id", [rid, gid]);
+    if (!r.rows.length) throw new Refus('Rabais actif introuvable (le rabais e-Vend se retire en déliant le compte e-Vend, pas ici).', 404);
     await journal(req, 'ABONNEMENT_RABAIS_RETIRE', gid, { rabais_id: rid });
     await appliquerMaintenant(gid);
     res.json({ success: true });

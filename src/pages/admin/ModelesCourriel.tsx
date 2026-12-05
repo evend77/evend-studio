@@ -174,6 +174,10 @@ const SUJETS: Record<number, string> = {
   76: "🎁 Votre période gratuite se termine dans {$delai}",
   77: "Votre abonnement e-Vend Studio est annulé — site actif jusqu'au {$date_fin_acces}",
   78: "✅ Votre abonnement e-Vend Studio est réactivé",
+  81: "🔗 Votre compte e-Vend est lié — rabais de {$pourcentage} % appliqué",
+  82: "ℹ️ Votre compte e-Vend ne donne pas droit au rabais",
+  83: "⚠️ Votre rabais e-Vend est en danger — action requise avant le {$date_limite}",
+  84: "Votre rabais e-Vend a été retiré",
   71: '🏖️ Mode vacances activé pour votre boutique',
   72: '📅 Votre mode vacances se termine dans 2 jours',
   73: '🎉 Bienvenue de retour ! Votre boutique est réactivée',
@@ -1103,6 +1107,59 @@ const TEMPLATES_INIT: Template[] = [
     ],
   },
   {
+    id: 81, nom: "Rabais e-Vend — lien accepté", theme: 'abonnements' as Theme,
+    destinataire: 'gestionnaire', canal: 'les_deux', actif: true,
+    sujet: SUJETS[81],
+    html: baseHTML(SUJETS[81], `<p class='greeting'>Bonjour {$nom_gestionnaire},</p><div class='content'><p>🔗 Votre compte e-Vend est lié à e-Vend Studio. Votre <strong>rabais e-Vend de {$pourcentage} %</strong> est appliqué à votre abonnement.</p><p>Il est vérifié chaque mois : gardez votre compte e-Vend actif avec au moins une annonce pour le conserver.</p><a href='{$lien_dashboard}' class='btn'>Voir mon abonnement →</a></div>`, '#16a34a'),
+    variables: [
+    ...VC,
+    { cle: "{$nom_gestionnaire}", desc: "Nom du gestionnaire" },
+    { cle: "{$pourcentage}", desc: "Pourcentage du rabais e-Vend (réglé dans la configuration générale)" },
+    { cle: "{$lien_dashboard}", desc: "Lien vers le tableau de bord" },
+    ],
+  },
+  {
+    id: 82, nom: "Rabais e-Vend — lien refusé (raison)", theme: 'abonnements' as Theme,
+    destinataire: 'gestionnaire', canal: 'les_deux', actif: true,
+    sujet: SUJETS[82],
+    html: baseHTML(SUJETS[82], `<p class='greeting'>Bonjour {$nom_gestionnaire},</p><div class='content'><p>Nous avons vérifié votre compte e-Vend, mais il ne donne pas droit au rabais de {$pourcentage} % pour le moment.</p><div class='box'><div class='row'><span class='lbl'>Raison</span><span class='val'>{$motif}</span></div></div><p>Une fois la situation corrigée, vous pouvez revérifier votre compte en tout temps depuis votre abonnement.</p><a href='{$lien_dashboard}' class='btn'>Voir mon abonnement →</a></div>`, '#d97706'),
+    variables: [
+    ...VC,
+    { cle: "{$nom_gestionnaire}", desc: "Nom du gestionnaire" },
+    { cle: "{$pourcentage}", desc: "Pourcentage du rabais e-Vend" },
+    { cle: "{$motif}", desc: "Raison du refus (texte prêt à afficher)" },
+    { cle: "{$lien_dashboard}", desc: "Lien vers le tableau de bord" },
+    ],
+  },
+  {
+    id: 83, nom: "Rabais e-Vend — en danger (délai de grâce)", theme: 'abonnements' as Theme,
+    destinataire: 'gestionnaire', canal: 'les_deux', actif: true,
+    sujet: SUJETS[83],
+    html: baseHTML(SUJETS[83], `<p class='greeting'>Bonjour {$nom_gestionnaire},</p><div class='content'><p>⚠️ Votre <strong>rabais e-Vend de {$pourcentage} %</strong> sera retiré le <strong>{$date_limite}</strong> si la situation n'est pas corrigée.</p><div class='box'><div class='row'><span class='lbl'>Raison</span><span class='val'>{$motif}</span></div><div class='row'><span class='lbl'>Délai</span><span class='val'><span class='badge-warn'>{$jours_grace} jours</span></span></div></div><p>Corrigez la situation sur e-Vend, puis revérifiez votre compte depuis votre abonnement.</p><a href='{$lien_dashboard}' class='btn' style='background:#ea580c;'>Voir mon abonnement →</a></div>`, '#ea580c'),
+    variables: [
+    ...VC,
+    { cle: "{$nom_gestionnaire}", desc: "Nom du gestionnaire" },
+    { cle: "{$pourcentage}", desc: "Pourcentage du rabais e-Vend" },
+    { cle: "{$motif}", desc: "Raison (texte prêt à afficher)" },
+    { cle: "{$date_limite}", desc: "Date de fin du délai de grâce" },
+    { cle: "{$jours_grace}", desc: "Durée du délai de grâce (jours, réglé dans la configuration générale)" },
+    { cle: "{$lien_dashboard}", desc: "Lien vers le tableau de bord" },
+    ],
+  },
+  {
+    id: 84, nom: "Rabais e-Vend — retiré", theme: 'abonnements' as Theme,
+    destinataire: 'gestionnaire', canal: 'les_deux', actif: true,
+    sujet: SUJETS[84],
+    html: baseHTML(SUJETS[84], `<p class='greeting'>Bonjour {$nom_gestionnaire},</p><div class='content'><p>Votre <strong>rabais e-Vend de {$pourcentage} %</strong> a été retiré.</p><div class='box'><div class='row'><span class='lbl'>Raison</span><span class='val'>{$motif}</span></div></div><p>Votre prochaine facture sera au prix régulier. Vous pourrez lier à nouveau votre compte e-Vend dès que la situation est corrigée.</p><a href='{$lien_dashboard}' class='btn'>Voir mon abonnement →</a></div>`, '#dc2626'),
+    variables: [
+    ...VC,
+    { cle: "{$nom_gestionnaire}", desc: "Nom du gestionnaire" },
+    { cle: "{$pourcentage}", desc: "Pourcentage du rabais e-Vend" },
+    { cle: "{$motif}", desc: "Raison du retrait (texte prêt à afficher)" },
+    { cle: "{$lien_dashboard}", desc: "Lien vers le tableau de bord" },
+    ],
+  },
+  {
     id: 71, nom: 'Mode vacances activé', theme: 'vacances' as Theme,
     destinataire: 'gestionnaire', canal: 'interne', actif: true,
     sujet: SUJETS[71],
@@ -1213,6 +1270,8 @@ export default function ModelesCourriel({ naviguerVers }: { naviguerVers: (p: st
   const [emailTest, setEmailTest]     = useState('');
   const [envoiEnCours, setEnvoiEnCours] = useState(false);
   const [sauvegarde, setSauvegarde]     = useState(false);
+  const [enBase, setEnBase]             = useState<Set<number>>(new Set());   // ids réellement enregistrés dans la base
+  const [envoiLot, setEnvoiLot]         = useState(false);
 
   const API = '/api'; // e-Vend Studio : appels relatifs (même origine)
 
@@ -1223,6 +1282,7 @@ export default function ModelesCourriel({ naviguerVers }: { naviguerVers: (p: st
       .then(r => r.json())
       .then((rows: any[]) => {
         if (!Array.isArray(rows) || rows.length === 0) return;
+        setEnBase(new Set(rows.map((r: any) => Number(r.id))));
         setTemplates(prev => prev.map(t => {
           const saved = rows.find((r: any) => r.id === t.id);
           if (!saved) return t;
@@ -1440,7 +1500,7 @@ export default function ModelesCourriel({ naviguerVers }: { naviguerVers: (p: st
             {Object.entries(THEMES).map(([themeId, themeCfg], groupIdx) => {
               const bgColors = ['#f0f4ff','#f0fdf4','#fefce8','#fff7ed','#fef2f2','#faf5ff','#f4f4f5','#f9fafb'];
               const borderColors = ['#c7d7ff','#a7f3d0','#fde68a','#fed7aa','#fecaca','#e9d5ff','#d4d4d8','#e5e7eb'];
-              const items = recherche.trim() ? templates.filter(t => t.theme === themeId && t.nom.toLowerCase().includes(recherche.toLowerCase())) : templates.filter(t => t.theme === themeId);
+              const items = recherche.trim() ? templates.filter(t => t.theme === themeId && (t.nom.toLowerCase().includes(recherche.trim().toLowerCase()) || String(t.id) === recherche.trim().replace(/^#/, ''))) : templates.filter(t => t.theme === themeId);
               if (!items.length) return null;
               const actifCount = items.filter(t => t.actif).length;
               return (
@@ -1481,6 +1541,9 @@ export default function ModelesCourriel({ naviguerVers }: { naviguerVers: (p: st
                             <span style={{ fontSize:'9px', color:T.textLight, fontWeight:'700', padding:'1px 4px', backgroundColor:'#f3f4f6', borderRadius:'4px' }}>
                               {CANAL_ICO[t.canal]}
                             </span>
+                            {!enBase.has(t.id) && (
+                              <span title="Ce modèle n'est pas enregistré dans la base : tant qu'il n'est pas sauvegardé, le système ne l'envoie pas." style={{ fontSize:'9px', fontWeight:'800', padding:'1px 4px', backgroundColor:'#fff7ed', color:'#c2410c', borderRadius:'4px', border:'1px solid #fed7aa' }}>⚠️ non enregistré</span>
+                            )}
                           </div>
                         </div>
                         <div onClick={e => toggleActif(t.id, e)}
@@ -1568,7 +1631,7 @@ export default function ModelesCourriel({ naviguerVers }: { naviguerVers: (p: st
                     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
                     body: JSON.stringify(tpl)
                   });
-                  if (r.ok) showToast(`✅ "${tpl.nom}" sauvegardé en BD !`, 'success');
+                  if (r.ok) { setEnBase(prev => new Set(prev).add(tpl.id)); showToast(`✅ "${tpl.nom}" sauvegardé en BD !`, 'success'); }
                   else showToast('❌ Erreur sauvegarde', 'danger');
                 } catch { showToast('❌ Erreur connexion', 'danger'); }
                 finally { setSauvegarde(false); }
@@ -1578,6 +1641,33 @@ export default function ModelesCourriel({ naviguerVers }: { naviguerVers: (p: st
               </button>
             </div>
           </div>
+
+          {!enBase.has(tpl.id) && (
+            <div style={{ backgroundColor:'#fff7ed', borderBottom:'1px solid #fed7aa', padding:'8px 16px', display:'flex', alignItems:'center', gap:'10px', flexShrink:0, flexWrap:'wrap' as const }}>
+              <span style={{ fontSize:'11px', fontWeight:'700', color:'#9a3412', flex:1 }}>
+                ⚠️ Ce modèle n'est pas encore enregistré dans la base : le texte affiché ici est un point de départ et aucun courriel n'est envoyé tant que vous n'avez pas cliqué « Sauvegarder ».
+              </span>
+              {templates.filter(t => t.theme === 'abonnements' && !enBase.has(t.id)).length > 1 && (
+                <button disabled={envoiLot} onClick={async () => {
+                  const manquants = templates.filter(t => t.theme === 'abonnements' && !enBase.has(t.id));
+                  if (!window.confirm(`Enregistrer tels quels les ${manquants.length} modèles « Abonnements » non enregistrés ?`)) return;
+                  setEnvoiLot(true);
+                  let ok = 0;
+                  const token = localStorage.getItem('token');
+                  for (const t of manquants) {
+                    try {
+                      const r = await fetch(`${API}/modeles-email`, { method:'POST', headers:{ 'Content-Type':'application/json', Authorization:`Bearer ${token}` }, body: JSON.stringify(t) });
+                      if (r.ok) { ok++; setEnBase(prev => new Set(prev).add(t.id)); }
+                    } catch { /* on continue avec les suivants */ }
+                  }
+                  setEnvoiLot(false);
+                  showToast(ok === manquants.length ? `✅ ${ok} modèles enregistrés` : `⚠️ ${ok}/${manquants.length} modèles enregistrés`, ok === manquants.length ? 'success' : 'danger');
+                }} style={{ backgroundColor: envoiLot ? '#9ca3af' : '#c2410c', color:'white', border:'none', borderRadius:'6px', padding:'5px 10px', fontSize:'11px', fontWeight:'800', cursor: envoiLot ? 'not-allowed' : 'pointer' }}>
+                  {envoiLot ? '⏳...' : '💾 Enregistrer tous les modèles « Abonnements » manquants'}
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Champ sujet */}
           <div style={{ backgroundColor:'#fffbeb', borderBottom:`1px solid #fde68a`, padding:'7px 16px', display:'flex', alignItems:'center', gap:'8px', flexShrink:0 }}>

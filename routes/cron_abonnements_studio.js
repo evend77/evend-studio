@@ -297,6 +297,11 @@ async function executerQuotidien() {
     }
     const rappels = await rappelsGratuite();
     console.log(`   ✅ Passe terminée : ${total} compte(s), ${actions} action(s), ${rappels} rappel(s) de gratuité, ${erreurs} erreur(s)`);
+    // Rabais e-Vend : revérifie les comptes liés (1 fois par mois ; chaque jour pour ceux dont le rabais est en danger)
+    try {
+      const b = await require('../services/liens_evend').verifierEcheances();
+      if (b.verifies) console.log(`   🔗 Liens e-Vend : ${b.verifies} vérifié(s) — ${b.confirmes} confirmé(s), ${b.retablis} rétabli(s), ${b.en_danger} en danger, ${b.retires} retiré(s), ${b.injoignables} injoignable(s)`);
+    } catch (err) { console.error('   ❌ Vérification des liens e-Vend :', err.message); }
   } catch (err) {
     console.error('❌ Erreur passe quotidienne:', err.message);
   }
