@@ -18,6 +18,15 @@ const stripe  = require('stripe')(process.env.STRIPE_SECRET_KEY);
 const { verifierEtPayerGestionnaire } = require('../src/utils/versementsGestionnaires');
 const { getTauxTaxes } = require('../src/utils/monetisationPub');
 const { calculerAbonnement, consommerRabaisUnique } = require('../services/abonnement_calcul');
+const { envoyerCourrielAbonnement, FRONTEND_URL } = require('../services/courriels_abonnement');   // modèles de l'admin, sinon texte par défaut
+
+const argent = (n) => Number(n || 0).toLocaleString('fr-CA', { style: 'currency', currency: 'CAD' });
+const dateCourte = (d) => new Date(d).toLocaleDateString('fr-CA', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'America/Toronto' });
+async function destinataireDe(gestionnaireId) {
+  const r = await pool.query('SELECT email, nom, nom_boutique FROM gestionnaires WHERE id = $1', [gestionnaireId]);
+  const g = r.rows[0];
+  return g ? { email: g.email, nom: g.nom || g.nom_boutique || g.email } : null;
+}
 // ⚠️ TAUX_TPS/TAUX_TVQ codés en dur retirés — les taux viennent maintenant de
 // configuration_monetisation_pub (configurable dans l'admin, page Monétisation).
 
@@ -211,6 +220,21 @@ async function handlePaiementReussi(invoice) {
 
   console.log(`   ✅ Paiement enregistré (${numeroFacture}) — gestionnaire ${abo.gestionnaire_id} | ${montantTotal}$ CAD`);
 
+  // Courriel de facture (courriel #25) : une seule fois par facture (si Stripe renvoie l'événement, la facture existait déjà)
+  if (ins.rows.length) {
+    try {
+      const g = await destinataireDe(abo.gestionnaire_id);
+      if (g) {
+        await envoyerCourrielAbonnement(25, g.email, {
+          nom_gestionnaire: g.nom, numero_facture: numeroFacture, date_facture: dateCourte(new Date()),
+          periode_debut: dateCourte(periodeDebut), periode_fin: dateCourte(periodeFin),
+          montant_ht: argent(montantHT), tps: argent(tps), tvq: argent(tvq), total_ttc: argent(montantTotal),
+          lien_facture: `${FRONTEND_URL}/dashboard`,
+        });
+      }
+    } catch (e) { console.error('   ⚠️  Courriel de facture non envoyé :', e.message); }
+  }
+
   // Vérifie si le solde de revenus pub de ce gestionnaire atteint le seuil de versement
   await verifierEtPayerGestionnaire(abo.gestionnaire_id);
 }
@@ -240,13 +264,22 @@ async function handlePaiementEchoue(invoice) {
   );
 
   // Enregistrer l'échec dans l'historique (pas de numéro de facture pour un échec)
-  await pool.query(
+  const echec = await pool.query(
     `INSERT INTO abonnements_paiements
        (abonnement_id, gestionnaire_id, stripe_invoice_id, montant_total, statut)
      VALUES ($1,$2,$3,$4,'echoue')
-     ON CONFLICT (stripe_invoice_id) DO NOTHING`,
+     ON CONFLICT (stripe_invoice_id) DO NOTHING
+     RETURNING id`,
     [abo.id, abo.gestionnaire_id, invoice.id, (invoice.amount_due || 0) / 100]
   );
+
+  // Courriel « paiement refusé » (courriel #64) : une seule fois par facture
+  if (echec.rows.length) {
+    try {
+      const g = await destinataireDe(abo.gestionnaire_id);
+      if (g) await envoyerCourrielAbonnement(64, g.email, { nom_gestionnaire: g.nom, montant_du: argent((invoice.amount_due || 0) / 100), lien_paiement: `${FRONTEND_URL}/dashboard` });
+    } catch (e) { console.error('   ⚠️  Courriel de paiement refusé non envoyé :', e.message); }
+  }
 
   console.log(`   ❌ Paiement échoué — gestionnaire ${abo.gestionnaire_id}`);
 }

@@ -17,10 +17,10 @@
 const express = require('express');
 const router  = express.Router();
 const pool    = require('../db');
-const { SESClient, SendEmailCommand } = require('@aws-sdk/client-ses');
 const { authenticateToken, isAdmin } = require('../middleware/auth');
 const { calculerAbonnement } = require('../services/abonnement_calcul');
 const { synchroniserPrixStripe } = require('../services/abonnement_stripe');
+const { envoyerCourrielAbonnement } = require('../services/courriels_abonnement');   // modèles de l'admin, sinon texte par défaut (#66 à #78)
 
 const FRONTEND_URL = process.env.FRONTEND_URL || 'https://e-vendstudio.ca';
 const FROM_EMAIL   = process.env.FROM_EMAIL   || 'contact@e-vendstudio.ca';
@@ -32,58 +32,8 @@ const JOURS_SYNC_STRIPE  = 3;    // on recalcule le prix Stripe quand la périod
 const JOUR_MS = 24 * 60 * 60 * 1000;
 
 // ─────────────────────────────────────────────────────────────
-// Courriels (SES)
+// Courriels : services/courriels_abonnement.js (modèles « Modèles de courriel » de l'admin, sinon texte par défaut)
 // ─────────────────────────────────────────────────────────────
-async function sendEmail(destinataire, sujet, html) {
-  try {
-    const ses = new SESClient({
-      region: process.env.AWS_REGION || 'us-east-2',
-      credentials: { accessKeyId: process.env.AWS_ACCESS_KEY_ID, secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY },
-    });
-    await ses.send(new SendEmailCommand({
-      Destination: { ToAddresses: [destinataire] },
-      Message: { Subject: { Data: sujet, Charset: 'UTF-8' }, Body: { Html: { Data: html, Charset: 'UTF-8' } } },
-      Source: FROM_EMAIL,
-    }));
-    return true;
-  } catch (err) {
-    console.error(`   ❌ Erreur email SES → ${destinataire}:`, err.message);
-    return false;
-  }
-}
-
-async function sendEmailSiActif(templateId, destinataire, variables = {}) {
-  try {
-    const r = await pool.query('SELECT actif, sujet, html FROM email_templates WHERE id = $1 LIMIT 1', [templateId]);
-    if (!r.rows.length) { console.log(`   ⚠️  Template #${templateId} non trouvé`); return false; }
-    const tpl = r.rows[0];
-    if (!tpl.actif) { console.log(`   ⏭️  Template #${templateId} désactivé`); return false; }
-    const dateStr = new Date().toLocaleDateString('fr-CA', { year: 'numeric', month: 'long', day: 'numeric' });
-    let html = tpl.html, sujet = tpl.sujet;
-    const vars = { date: dateStr, nom_boutique: 'e-Vend Studio', lien_dashboard: `${FRONTEND_URL}/dashboard`, ...variables };
-    for (const [k, v] of Object.entries(vars)) {
-      html  = html.split(`{$${k}}`).join(String(v ?? ''));
-      sujet = sujet.split(`{$${k}}`).join(String(v ?? ''));
-    }
-    const ok = await sendEmail(destinataire, sujet, html);
-    if (ok) console.log(`   📧 Template #${templateId} → ${destinataire}`);
-    return ok;
-  } catch (err) {
-    console.error(`   ❌ Erreur template #${templateId}:`, err.message);
-    return false;
-  }
-}
-
-const echapper = (s) => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
-// Courriel simple pour les messages qui n'ont pas encore leur modèle dans « Modèles de courriel » (étape « modèles » à venir)
-async function courrielSimple(destinataire, sujet, nom, paragraphes, boutonTexte, boutonLien) {
-  const corps = paragraphes.map((p) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#1f2937">${echapper(p)}</p>`).join('');
-  const bouton = boutonTexte && boutonLien
-    ? `<p style="margin:22px 0"><a href="${echapper(boutonLien)}" style="background:#2d6a9f;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:700">${echapper(boutonTexte)}</a></p>` : '';
-  const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;padding:24px"><h2 style="color:#1a2436;margin:0 0 16px">${echapper(sujet)}</h2><p style="margin:0 0 14px;font-size:15px;color:#1f2937">Bonjour ${echapper(nom)},</p>${corps}${bouton}<p style="margin:24px 0 0;font-size:12px;color:#6b7280">e-Vend Studio</p></div>`;
-  return sendEmail(destinataire, sujet, html);
-}
 
 function formaterDate(date) {
   return new Date(date).toLocaleDateString('fr-CA', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'America/Toronto' });
@@ -191,8 +141,9 @@ async function executer(action, a, calcul) {
   switch (action.type) {
     case 'mail_j1':
       console.log(`   📢 J-1 essai → ${label}`);
-      await sendEmailSiActif(66, a.email, { nom_gestionnaire: nom, date_fin_essai: formaterDate(a.essai_fin), lien_paiement: lienPaiement });
-      await pool.query('UPDATE abonnements_studio SET rappel_j1_envoye = TRUE WHERE id = $1', [a.id]);
+      if (await envoyerCourrielAbonnement(66, a.email, { nom_gestionnaire: nom, date_fin_essai: formaterDate(a.essai_fin), lien_paiement: lienPaiement })) {
+        await pool.query('UPDATE abonnements_studio SET rappel_j1_envoye = TRUE WHERE id = $1', [a.id]);   // pas de courriel parti = on réessaie à la prochaine passe
+      }
       break;
 
     case 'grace_debut': {
@@ -201,20 +152,19 @@ async function executer(action, a, calcul) {
       await pool.query(`UPDATE abonnements_studio SET grace_fin = $2, rappel_grace_envoye = FALSE,
                            rappel_fin_essai_envoye = CASE WHEN statut = 'essai' THEN TRUE ELSE rappel_fin_essai_envoye END, updated_at = NOW() WHERE id = $1`, [a.id, fin]);
       if (a.statut === 'essai') {
-        await sendEmailSiActif(67, a.email, { nom_gestionnaire: nom, date_fin_essai: formaterDate(a.essai_fin), date_grace_fin: formaterDate(fin),
+        await envoyerCourrielAbonnement(67, a.email, { nom_gestionnaire: nom, date_fin_essai: formaterDate(a.essai_fin), date_grace_fin: formaterDate(fin),
           date_suppression: formaterDate(new Date(fin.getTime() + JOURS_AVANT_SUPPR * JOUR_MS)), lien_paiement: lienPaiement });
       } else {
-        await courrielSimple(a.email, 'Votre période gratuite est terminée', nom, [
-          `Votre période gratuite sur e-Vend Studio est terminée. Votre site reste actif jusqu'au ${formaterDate(fin)} pour vous laisser le temps d'ajouter votre carte.`,
-          'Sans carte à cette date, votre site sera suspendu (vos données sont conservées).'], 'Ajouter ma carte', lienPaiement);
+        await envoyerCourrielAbonnement(69, a.email, { nom_gestionnaire: nom, date_grace_fin: formaterDate(fin), lien_paiement: lienPaiement });
       }
       break;
     }
 
     case 'mail_grace_veille':
       console.log(`   🚨 Dernière chance avant suspension → ${label}`);
-      await sendEmailSiActif(68, a.email, { nom_gestionnaire: nom, date_grace_fin: formaterDate(a.grace_fin), lien_paiement: lienPaiement });
-      await pool.query('UPDATE abonnements_studio SET rappel_grace_envoye = TRUE WHERE id = $1', [a.id]);
+      if (await envoyerCourrielAbonnement(68, a.email, { nom_gestionnaire: nom, date_grace_fin: formaterDate(a.grace_fin), lien_paiement: lienPaiement })) {
+        await pool.query('UPDATE abonnements_studio SET rappel_grace_envoye = TRUE WHERE id = $1', [a.id]);
+      }
       break;
 
     case 'suspendre':
@@ -225,9 +175,11 @@ async function executer(action, a, calcul) {
       await pool.query(`UPDATE gestionnaires SET statut_abo = 'expire' WHERE id = $1`, [gid]);
       if (action.type !== 'migrer_a_supprimer') {
         const dateSuppr = formaterDate(new Date(Date.now() + JOURS_AVANT_SUPPR * JOUR_MS));
-        await courrielSimple(a.email, 'Votre site e-Vend Studio est suspendu', nom, [
-          action.type === 'terminer_annule' ? 'Votre abonnement est terminé : votre site est maintenant suspendu.' : 'Votre site est suspendu faute de moyen de paiement.',
-          `Vos données sont conservées. Réactivez votre abonnement avant le ${dateSuppr} pour retrouver votre site tel quel ; après cette date, un compte qui n'a jamais été payé est supprimé définitivement.`], 'Réactiver mon abonnement', lienPaiement);
+        await envoyerCourrielAbonnement(70, a.email, {
+          nom_gestionnaire: nom, lien_paiement: lienPaiement,
+          motif: action.type === 'terminer_annule' ? 'Votre abonnement est terminé.' : "Aucun moyen de paiement n'a été ajouté à la fin de la période de grâce.",
+          note_suppression: a.a_deja_paye ? '' : `Un compte qui n'a jamais été payé est supprimé définitivement le ${dateSuppr} s'il n'est pas réactivé.`,
+        });
       }
       break;
     }
@@ -256,9 +208,7 @@ async function executer(action, a, calcul) {
     case 'mail_suppression': {
       console.log(`   📨 Courriel final avant suppression → ${label}`);
       const quand = formaterDate(new Date(new Date(a.suspendu_le).getTime() + JOURS_AVANT_SUPPR * JOUR_MS));
-      const ok = await courrielSimple(a.email, 'Dernier avis avant la suppression de votre compte', nom, [
-        `Votre site e-Vend Studio est suspendu et n'a jamais été payé. Votre compte et toutes ses données seront supprimés définitivement le ${quand}.`,
-        'Pour le conserver, réactivez votre abonnement avant cette date.'], 'Réactiver mon abonnement', lienPaiement);
+      const ok = await envoyerCourrielAbonnement(75, a.email, { nom_gestionnaire: nom, date_suppression: quand, lien_paiement: lienPaiement });
       // Pas de courriel envoyé = pas de suppression (la suppression exige que l'avis ait été envoyé)
       if (ok) await pool.query('UPDATE abonnements_studio SET rappel_suppression_90j_envoye = TRUE WHERE id = $1', [a.id]);
       break;
@@ -322,8 +272,9 @@ async function rappelsGratuite() {
       const suite = g.a_carte
         ? "Après cette date, votre abonnement mensuel reprend automatiquement avec la carte que vous avez déjà enregistrée."
         : "Après cette date, vous aurez 7 jours pour ajouter votre carte ; sans carte, votre site sera suspendu (vos données sont conservées).";
-      const ok = await courrielSimple(g.email, `Votre période gratuite se termine dans ${jours} jour${jours > 1 ? 's' : ''}`, nom,
-        [`Votre période gratuite sur e-Vend Studio se termine le ${quand}.`, suite], g.a_carte ? null : 'Ajouter ma carte', g.a_carte ? null : `${FRONTEND_URL}/dashboard?configurer-paiement=1`);
+      const ok = await envoyerCourrielAbonnement(76, g.email, {
+        nom_gestionnaire: nom, date_fin_gratuite: quand, delai: `${jours} jour${jours > 1 ? 's' : ''}`, suite, lien_paiement: `${FRONTEND_URL}/dashboard?configurer-paiement=1`,
+      });
       if (ok) {
         await pool.query(`UPDATE abonnements_gratuite SET rappel_7j_envoye = rappel_7j_envoye OR $2::boolean, rappel_14j_envoye = TRUE WHERE id = $1`, [g.id, quel === 7]);
         n++;

@@ -1,3 +1,4 @@
+// CHEMIN : routes/abonnements_studio.js
 // routes/abonnements_studio.js
 // ============================================================
 // Système d'abonnements e-Vend Studio
@@ -15,6 +16,20 @@ const pool     = require('../db');
 const stripe   = require('stripe')(process.env.STRIPE_SECRET_KEY);
 const { authenticateToken, isAdmin } = require('../middleware/auth');
 const { calculerTaxes, getTauxTaxes } = require('../src/utils/monetisationPub');
+const { calculerAbonnement } = require('../services/abonnement_calcul');       // SOURCE UNIQUE du montant (famille, add-ons, rabais, gratuité, taxes)
+const { synchroniserPrixStripe } = require('../services/abonnement_stripe');
+const { envoyerCourrielAbonnement } = require('../services/courriels_abonnement');   // modèles de l'admin, sinon texte par défaut (#77 annulé, #78 réactivé)
+
+// Courriel à un gestionnaire, sans jamais faire échouer l'action en cours
+async function courrielAbo(gestionnaireId, modeleId, variables) {
+  try {
+    const r = await pool.query('SELECT email, nom, nom_boutique FROM gestionnaires WHERE id = $1', [gestionnaireId]);
+    const g = r.rows[0];
+    if (!g) return;
+    await envoyerCourrielAbonnement(modeleId, g.email, Object.assign({ nom_gestionnaire: g.nom || g.nom_boutique || g.email, lien_paiement: `${FRONTEND_URL}/dashboard` }, variables));
+  } catch (e) { console.error('⚠️ Courriel abonnement non envoyé :', e.message); }
+}
+const dateLongue = (d) => new Date(d).toLocaleDateString('fr-CA', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'America/Toronto' });
 
 const FRONTEND_URL    = process.env.FRONTEND_URL || 'https://e-vendstudio.ca';
 const FROM_EMAIL      = process.env.FROM_EMAIL   || 'contact@e-vendstudio.ca';
@@ -43,54 +58,33 @@ async function getOrCreateCustomer(gestionnaire, abonnement) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// HELPER — Calculer le montant HT total des lignes actives
+// HELPER — Créer le Price Stripe du montant FINAL (taxes comprises) calculé par calculerAbonnement
+// Stripe ne reçoit que ce total : rabais, gratuité et add-ons restent calculés chez nous.
 // ─────────────────────────────────────────────────────────────
-async function calculerMontantHT(abonnementId) {
-  const res = await pool.query(
-    `SELECT COALESCE(SUM(prix_ht), 0) AS total
-     FROM abonnements_lignes WHERE abonnement_id = $1 AND actif = TRUE`,
-    [abonnementId]
-  );
-  return parseFloat(res.rows[0].total) || 0;
-}
+async function creerPrixStripe(abonnement, totalTtc) {
+  const cents = Math.round(Number(totalTtc) * 100);
+  if (!Number.isInteger(cents) || cents <= 0) throw new Error('Montant invalide.');
 
-// ─────────────────────────────────────────────────────────────
-// HELPER — Synchroniser le Price Stripe avec les lignes actuelles
-// (crée un nouveau Price si le montant a changé)
-// ─────────────────────────────────────────────────────────────
-async function syncStripePrice(abonnement, montantHT) {
-  const taxes   = await calculerTaxes(montantHT);
-  const totalCents = Math.round(taxes.total * 100);
-
-  let product;
+  let produitId = null;
   if (abonnement.stripe_price_id) {
-    // Récupérer le product existant via l'ancien Price
     try {
-      const ancienPrice = await stripe.prices.retrieve(abonnement.stripe_price_id);
-      product = { id: ancienPrice.product };
-    } catch {}
+      const ancien = await stripe.prices.retrieve(abonnement.stripe_price_id);
+      produitId = typeof ancien.product === 'string' ? ancien.product : (ancien.product && ancien.product.id);
+    } catch (e) { /* ancien prix introuvable : on recrée le produit */ }
   }
-
-  if (!product) {
-    product = await stripe.products.create({
-      name:     'Abonnement e-Vend Studio',
-      metadata: { evend_studio: 'true' },
-    });
+  if (!produitId) {
+    const produit = await stripe.products.create({ name: 'Abonnement e-Vend Studio', metadata: { evend_studio: 'true' } });
+    produitId = produit.id;
   }
 
   const price = await stripe.prices.create({
-    product:   product.id,
-    currency:  'cad',
-    unit_amount: totalCents,
-    recurring: { interval: 'month' },
-    metadata:  { abonnement_id: String(abonnement.id), evend_studio: 'true' },
+    product:     produitId,
+    currency:    'cad',
+    unit_amount: cents,
+    recurring:   { interval: 'month' },
+    metadata:    { abonnement_id: String(abonnement.id), evend_studio: 'true' },
   });
-
-  await pool.query(
-    `UPDATE abonnements_studio SET stripe_price_id = $1 WHERE id = $2`,
-    [price.id, abonnement.id]
-  );
-
+  await pool.query(`UPDATE abonnements_studio SET stripe_price_id = $1 WHERE id = $2`, [price.id, abonnement.id]);
   return price.id;
 }
 
@@ -277,9 +271,8 @@ async function genererLienPaiementPourGestionnaire(gestionnaireId) {
   }
   const gestionnaire = gRes.rows[0];
 
-  // Inclut volontairement 'expire' : un compte expiré doit pouvoir
-  // relancer son paiement pour redevenir actif. Seul 'a_supprimer'
-  // (compte en cours de suppression définitive) est exclu.
+  // Inclut volontairement 'expire' : un compte suspendu doit pouvoir relancer son paiement pour redevenir actif.
+  // Seul 'a_supprimer' (ancien système de suppression) est exclu.
   const aboRes = await pool.query(
     `SELECT * FROM abonnements_studio WHERE gestionnaire_id = $1 AND statut != 'a_supprimer'
      ORDER BY created_at DESC LIMIT 1`,
@@ -292,37 +285,48 @@ async function genererLienPaiementPourGestionnaire(gestionnaireId) {
   }
   const abo = aboRes.rows[0];
 
-  const montantHT = await calculerMontantHT(abo.id);
-  if (montantHT <= 0) {
+  // Le montant vient de calculerAbonnement (forfait/palier du template, add-ons, rabais, gratuité, taxes)
+  const calcul = await calculerAbonnement(gestionnaireId);
+  if (calcul.sans_abonnement) {
+    const err = new Error('Votre type de site n\'a pas d\'abonnement mensuel.');
+    err.code = 'SANS_ABONNEMENT';
+    throw err;
+  }
+  if (calcul.gratuite || (calcul.total_ht <= 0 && !calcul.avertissements.length)) {
+    const err = new Error('Aucun paiement requis : votre abonnement est gratuit.');
+    err.code = 'GRATUIT';
+    throw err;
+  }
+  if (calcul.total_ht <= 0) {
     const err = new Error('Montant de l\'abonnement est 0 — aucun plan payant sélectionné.');
     err.code = 'MONTANT_NUL';
     throw err;
   }
 
   const customerId = await getOrCreateCustomer(gestionnaire, abo);
-  const priceId    = await syncStripePrice(abo, montantHT);
+  const priceId    = await creerPrixStripe(abo, calcul.total_ttc);
 
-  // Stripe Checkout en mode subscription (sans trial puisque l'essai
-  // est géré par notre propre système, pas par Stripe)
+  // Essai en cours (plus de 2 jours) : la carte est enregistrée maintenant, le premier prélèvement se fait à la fin de l'essai
+  const subscriptionData = {
+    metadata: { gestionnaire_id: String(gestionnaireId), abonnement_id: String(abo.id), evend_studio: 'true' },
+  };
+  if (abo.statut === 'essai' && abo.essai_fin && new Date(abo.essai_fin).getTime() > Date.now() + 49 * 3600 * 1000) {
+    subscriptionData.trial_end = Math.floor(new Date(abo.essai_fin).getTime() / 1000);
+  }
+
   const session = await stripe.checkout.sessions.create({
     customer:     customerId,
     mode:         'subscription',
     line_items:   [{ price: priceId, quantity: 1 }],
     success_url:  `${FRONTEND_URL}/dashboard?abo=succes&session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url:   `${FRONTEND_URL}/login?abo=annule`,
+    cancel_url:   `${FRONTEND_URL}/dashboard?abo=annule`,
     locale:       'fr',
     metadata: {
       gestionnaire_id: String(gestionnaireId),
       abonnement_id:   String(abo.id),
       evend_studio:    'true',
     },
-    subscription_data: {
-      metadata: {
-        gestionnaire_id: String(gestionnaireId),
-        abonnement_id:   String(abo.id),
-        evend_studio:    'true',
-      },
-    },
+    subscription_data: subscriptionData,
   });
 
   return session.url;
@@ -342,8 +346,8 @@ router.post('/configurer-paiement', authenticateToken, async (req, res) => {
     if (['GESTIONNAIRE_INTROUVABLE', 'ABONNEMENT_INTROUVABLE'].includes(err.code)) {
       return res.status(404).json({ error: err.message });
     }
-    if (err.code === 'MONTANT_NUL') {
-      return res.status(400).json({ error: err.message });
+    if (['MONTANT_NUL', 'GRATUIT', 'SANS_ABONNEMENT'].includes(err.code)) {
+      return res.status(400).json({ error: err.message, code: err.code });
     }
     console.error('❌ POST /configurer-paiement:', err.message);
     res.status(500).json({ error: err.message });
@@ -388,12 +392,7 @@ router.post('/options/:code/activer', authenticateToken, async (req, res) => {
 
     // Si l'abonnement est actif, mettre à jour le Price Stripe
     if (abo.statut === 'actif' && abo.stripe_subscription_id) {
-      const montantHT = await calculerMontantHT(abo.id);
-      const priceId   = await syncStripePrice(abo, montantHT);
-      await stripe.subscriptions.update(abo.stripe_subscription_id, {
-        items: [{ id: (await stripe.subscriptions.retrieve(abo.stripe_subscription_id)).items.data[0].id, price: priceId }],
-        proration_behavior: 'none', // pas de prorata mid-cycle
-      });
+      await synchroniserPrixStripe(gestionnaireId);   // montant final recalculé, sans prorata
     }
 
     res.json({ success: true });
@@ -426,12 +425,7 @@ router.delete('/options/:code', authenticateToken, async (req, res) => {
 
     // Mettre à jour Stripe si abonnement actif
     if (abo.statut === 'actif' && abo.stripe_subscription_id) {
-      const montantHT = await calculerMontantHT(abo.id);
-      const priceId   = await syncStripePrice(abo, montantHT);
-      await stripe.subscriptions.update(abo.stripe_subscription_id, {
-        items: [{ id: (await stripe.subscriptions.retrieve(abo.stripe_subscription_id)).items.data[0].id, price: priceId }],
-        proration_behavior: 'none',
-      });
+      await synchroniserPrixStripe(gestionnaireId);
     }
 
     res.json({ success: true });
@@ -443,14 +437,17 @@ router.delete('/options/:code', authenticateToken, async (req, res) => {
 
 // ─────────────────────────────────────────────────────────────
 // POST /api/abonnements-studio/annuler
-// Annule l'abonnement (accès conservé jusqu'à période_fin)
+// Annule l'abonnement : le site reste actif jusqu'à la fin de la période déjà payée (periode_fin),
+// puis le cron quotidien le suspend. Réactivable en tout temps (POST /reactiver).
 // ─────────────────────────────────────────────────────────────
 router.post('/annuler', authenticateToken, async (req, res) => {
   try {
+    if (!req.user || req.user.role !== 'gestionnaire') return res.status(403).json({ error: 'Accès réservé aux gestionnaires.' });
     const gestionnaireId = req.user.id;
 
     const aboRes = await pool.query(
-      `SELECT * FROM abonnements_studio WHERE gestionnaire_id = $1 AND statut = 'actif' LIMIT 1`,
+      `SELECT * FROM abonnements_studio WHERE gestionnaire_id = $1 AND statut = 'actif'
+       ORDER BY created_at DESC LIMIT 1`,
       [gestionnaireId]
     );
     if (!aboRes.rows.length) return res.status(404).json({ error: 'Aucun abonnement actif à annuler.' });
@@ -458,24 +455,152 @@ router.post('/annuler', authenticateToken, async (req, res) => {
 
     // Annuler chez Stripe à la fin de la période en cours (cancel_at_period_end)
     if (abo.stripe_subscription_id) {
-      await stripe.subscriptions.update(abo.stripe_subscription_id, {
-        cancel_at_period_end: true,
-      });
+      await stripe.subscriptions.update(abo.stripe_subscription_id, { cancel_at_period_end: true });
     }
 
-    await pool.query(
-      `UPDATE abonnements_studio SET statut = 'annule' WHERE id = $1`,
+    // Sans période payée (abonnement gratuit, sans carte) : la fin est immédiate
+    const maj = await pool.query(
+      `UPDATE abonnements_studio SET statut = 'annule', periode_fin = COALESCE(periode_fin, NOW()), updated_at = NOW()
+       WHERE id = $1 RETURNING periode_fin`,
       [abo.id]
     );
-    await pool.query(
-      `UPDATE gestionnaires SET statut_abo = 'annule' WHERE id = $1`,
-      [gestionnaireId]
-    );
+    await pool.query(`UPDATE gestionnaires SET statut_abo = 'annule' WHERE id = $1`, [gestionnaireId]);
 
-    res.json({ success: true, message: 'Abonnement annulé. Accès conservé jusqu\'à la fin de la période en cours.' });
+    const fin = maj.rows[0].periode_fin;
+    const finTexte = dateLongue(fin);
+    await courrielAbo(gestionnaireId, 77, { date_fin_acces: finTexte });
+    res.json({ success: true, fin_acces: fin, message: `Abonnement annulé. Votre site reste actif jusqu'au ${finTexte}.` });
   } catch (err) {
     console.error('❌ POST /annuler:', err.message);
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Erreur serveur.' });
+  }
+});
+
+// ─────────────────────────────────────────────────────────────
+// GET /api/abonnements-studio/mon-etat
+// État unique pour la bannière du tableau de bord et les pages « Mon plan » : tout vient de la base et de calculerAbonnement.
+//   etat : 'aucun' | 'sans_abonnement' | 'essai' | 'actif' | 'gratuit' | 'grace' | 'annule' | 'impaye' | 'expire'
+// ─────────────────────────────────────────────────────────────
+const JOUR_MS = 24 * 60 * 60 * 1000;
+const JOURS_AVANT_SUPPR = 90;   // même valeur que le cron quotidien
+const joursVers = (d) => (d ? Math.ceil((new Date(d).getTime() - Date.now()) / JOUR_MS) : null);
+
+router.get('/mon-etat', authenticateToken, async (req, res) => {
+  try {
+    if (!req.user || req.user.role !== 'gestionnaire') return res.status(403).json({ error: 'Accès réservé aux gestionnaires.' });
+    const gid = req.user.id;
+
+    const aboRes = await pool.query(
+      `SELECT * FROM abonnements_studio WHERE gestionnaire_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1`, [gid]);
+    const abo = aboRes.rows[0] || null;
+    const calcul = await calculerAbonnement(gid);
+
+    let etat;
+    if (calcul.sans_abonnement) etat = 'sans_abonnement';
+    else if (!abo) etat = 'aucun';
+    else if (abo.statut === 'expire' || abo.statut === 'a_supprimer') etat = 'expire';
+    else if (abo.statut === 'annule') etat = 'annule';
+    else if (abo.statut === 'impaye') etat = 'impaye';
+    else if (abo.grace_fin && !abo.stripe_subscription_id) etat = 'grace';
+    else if (abo.statut === 'essai') etat = 'essai';
+    else etat = calcul.gratuite ? 'gratuit' : 'actif';
+
+    const suppressionPrevue = abo && abo.suspendu_le ? new Date(new Date(abo.suspendu_le).getTime() + JOURS_AVANT_SUPPR * JOUR_MS) : null;
+
+    res.json({
+      success: true,
+      etat,
+      a_carte: !!(abo && abo.stripe_subscription_id),
+      essai_fin: abo ? abo.essai_fin : null,
+      jours_essai_restants: abo && abo.statut === 'essai' ? Math.max(0, joursVers(abo.essai_fin) || 0) : null,
+      grace_fin: abo ? abo.grace_fin : null,
+      jours_grace_restants: abo && abo.grace_fin ? Math.max(0, joursVers(abo.grace_fin) || 0) : null,
+      fin_acces: etat === 'annule' && abo ? abo.periode_fin : null,
+      prochain_renouvellement: (etat === 'actif' || etat === 'gratuit') && abo ? abo.periode_fin : null,
+      suspendu_le: abo ? abo.suspendu_le : null,
+      suppression_prevue: etat === 'expire' ? suppressionPrevue : null,
+      peut_etre_supprime: etat === 'expire' && abo ? !abo.stripe_subscription_id : false,
+      gratuite: calcul.gratuite || null,
+      famille: calcul.famille,
+      template_id: calcul.template_id,
+      lignes: calcul.lignes,
+      sous_total_ht: calcul.sous_total_ht,
+      rabais: calcul.rabais || null,
+      total_ht: calcul.total_ht,
+      taxes: calcul.taxes,
+      total_ttc: calcul.total_ttc,
+    });
+  } catch (err) {
+    console.error('❌ GET /mon-etat:', err.message);
+    res.status(500).json({ error: 'Erreur serveur.' });
+  }
+});
+
+// ─────────────────────────────────────────────────────────────
+// POST /api/abonnements-studio/reactiver
+// Bouton « Réactiver » de la bannière :
+//   • annulé, période encore payée  → on retire l'annulation chez Stripe (aucun paiement, mode 'reprise')
+//   • annulé (période finie) ou suspendu → Stripe Checkout (mode 'paiement', { url })
+//   • paiement échoué → portail Stripe pour changer la carte (mode 'portail', { url })
+//   • abonnement gratuit → réactivé tout de suite, sans carte (mode 'gratuit')
+// ─────────────────────────────────────────────────────────────
+router.post('/reactiver', authenticateToken, async (req, res) => {
+  try {
+    if (!req.user || req.user.role !== 'gestionnaire') return res.status(403).json({ error: 'Accès réservé aux gestionnaires.' });
+    const gid = req.user.id;
+
+    const aboRes = await pool.query(
+      `SELECT * FROM abonnements_studio WHERE gestionnaire_id = $1 AND statut != 'a_supprimer' ORDER BY created_at DESC, id DESC LIMIT 1`, [gid]);
+    if (!aboRes.rows.length) return res.status(404).json({ error: 'Aucun abonnement trouvé.' });
+    const abo = aboRes.rows[0];
+
+    // 1) Annulation en attente et période encore payée : on la retire
+    if (abo.statut === 'annule' && abo.stripe_subscription_id && abo.periode_fin && new Date(abo.periode_fin).getTime() > Date.now()) {
+      let repris = false;
+      try {
+        await stripe.subscriptions.update(abo.stripe_subscription_id, { cancel_at_period_end: false });
+        repris = true;
+      } catch (e) {
+        if (!(e && (e.code === 'resource_missing' || /canceled/i.test(String(e.message))))) throw e;   // abonnement Stripe déjà terminé : on repart par le paiement
+      }
+      if (repris) {
+        await pool.query(`UPDATE abonnements_studio SET statut = 'actif', updated_at = NOW() WHERE id = $1`, [abo.id]);
+        await pool.query(`UPDATE gestionnaires SET statut_abo = 'actif' WHERE id = $1`, [gid]);
+        try { await synchroniserPrixStripe(gid); } catch (e) { console.error('⚠️ /reactiver sync prix :', e.message); }
+        await courrielAbo(gid, 78, { detail: abo.periode_fin ? `Votre site reste en ligne et l'abonnement se renouvellera normalement le ${dateLongue(abo.periode_fin)}.` : "Votre site reste en ligne et l'abonnement se renouvellera normalement." });
+        return res.json({ success: true, mode: 'reprise', message: 'Votre abonnement est réactivé : il se renouvellera normalement.' });
+      }
+    }
+
+    // 2) Paiement échoué : on change la carte
+    if (abo.statut === 'impaye') {
+      if (!abo.stripe_customer_id) return res.status(404).json({ error: 'Aucune carte configurée pour le moment.' });
+      const portail = await stripe.billingPortal.sessions.create({ customer: abo.stripe_customer_id, return_url: `${FRONTEND_URL}/dashboard` });
+      return res.json({ success: true, mode: 'portail', url: portail.url });
+    }
+
+    // 3) Annulé (période finie) ou suspendu : nouveau paiement
+    if (abo.statut === 'annule' || abo.statut === 'expire') {
+      try {
+        const url = await genererLienPaiementPourGestionnaire(gid);
+        return res.json({ success: true, mode: 'paiement', url });
+      } catch (err) {
+        if (err.code !== 'GRATUIT') throw err;
+        // Abonnement gratuit : réactivé sans carte
+        await pool.query(
+          `UPDATE abonnements_studio SET statut = 'actif', suspendu_le = NULL, grace_fin = NULL, stripe_subscription_id = NULL,
+                  rappel_grace_envoye = FALSE, rappel_suppression_90j_envoye = FALSE, updated_at = NOW() WHERE id = $1`, [abo.id]);
+        await pool.query(`UPDATE gestionnaires SET statut_abo = 'actif' WHERE id = $1`, [gid]);
+        await courrielAbo(gid, 78, { detail: 'Votre abonnement est gratuit : aucun paiement n\'est demandé.' });
+        return res.json({ success: true, mode: 'gratuit', message: 'Votre abonnement est réactivé.' });
+      }
+    }
+
+    return res.status(400).json({ error: 'Rien à réactiver : votre abonnement est déjà en règle.' });
+  } catch (err) {
+    if (['MONTANT_NUL', 'SANS_ABONNEMENT'].includes(err.code)) return res.status(400).json({ error: err.message, code: err.code });
+    console.error('❌ POST /reactiver:', err.message);
+    res.status(500).json({ error: 'Erreur serveur.' });
   }
 });
 
