@@ -1387,6 +1387,7 @@ export default function PageTemplates() {
   const [prixVitrines, setPrixVitrines] = useState<Record<string, string>>({});
   const [prixVitrinePerso, setPrixVitrinePerso] = useState('');     // prix unique de la Page personnalisée (admin → Vitrines) ; vide = aucun
   const [prixBoutiquePerso, setPrixBoutiquePerso] = useState('');   // « À partir de … » de la Boutique personnalisée (sa propre grille, admin → Boutiques) ; vide = ses « Prix Template »
+  const [prixMono, setPrixMono] = useState('');                       // prix unique du Mono-produit (un seul produit : pas de paliers ; admin → Boutiques → Mono-produit) ; vide = son « Prix Template »
   useEffect(() => {
     fetch('/api/vitrines/prix')
       .then(r => (r.ok ? r.json() : null))
@@ -1405,6 +1406,7 @@ export default function PageTemplates() {
       .then(r => (r.ok ? r.json() : null))
       .then(d => {
         if (d && d.success && d.perso && d.perso.actif && d.perso.a_partir_de) setPrixBoutiquePerso(String(d.perso.a_partir_de).slice(0, 60));
+        if (d && d.success && d.mono && d.mono.actif && d.mono.prix) setPrixMono(String(d.mono.prix).slice(0, 60));
         if (!d || !d.success || !d.actif || !d.a_partir_de) return;
         setPrixBoutiques(String(d.a_partir_de).slice(0, 60));
         const pal = (Array.isArray(d.paliers) ? d.paliers : []).map((x: any) => ({ limite: parseInt(x?.limite, 10), prix: String(x?.prix || '').slice(0, 40), label: String(x?.label || '').slice(0, 40) })).filter((x: any) => Number.isInteger(x.limite) && x.limite > 0 && x.prix);
@@ -1451,6 +1453,7 @@ export default function PageTemplates() {
     if ((t.id === 'reservation-location' || t.id === 'reservation-location-astro') && prixLocations) return prixLocations;   // location de biens : grille de paliers
     if (t.id === 'vitrine-perso') return prixVitrinePerso || undefined;   // Page personnalisée : son prix unique (jamais celui de la sous-catégorie)
     if (t.id === 'boutique-perso') return prixBoutiquePerso || (prixParTemplate[t.id] && prixParTemplate[t.id] !== 'Gratuit' ? prixParTemplate[t.id] : undefined);   // Boutique personnalisée : sa propre grille, sinon son « Prix Template » ; sinon aucune étiquette
+    if (t.id === 'boutique-simple' && prixMono) return prixMono;   // Mono-produit : son prix unique (admin → Boutiques → Mono-produit), jamais « À partir de » ni la grille commune
     if (prixVitrines[t.groupe]) return prixVitrines[t.groupe];   // vitrines : prix de la sous-catégorie
     if (t.groupe === 'multi-vendeur' && forfaitsMV.length) return `À partir de ${formaterArgent(Math.min(...forfaitsMV.map(p => p.prix)), 'CAD')} / mois`;
     // Boutiques solo : la grille unique remplace le prix par template (sauf Mono-produit)
@@ -1665,6 +1668,7 @@ export default function PageTemplates() {
                   {categorie.id === 'encheres' && paliersEncheres.length > 0 && <EncadrePrixEncheres paliers={paliersEncheres} />}
                   {categorie.id === 'boutiques' && paliersBoutiques.length > 0 && <EncadrePrixBoutiques paliers={paliersBoutiques} />}
                   {categorie.id === 'boutiques' && paliersBoutiques.length === 0 && <EncadrePrixListe icone="🛍" titre="Combien coûtent les boutiques ?" texte={<>Le prix d'une boutique dépend du <b style={{ color: '#fff' }}>nombre de produits</b> dont vous avez besoin (paliers). Le prix de chaque palier s'affiche ici dès qu'il est réglé. Les taxes s'ajoutent au prix.</>} lignes={[]} toujours />}
+                  {categorie.id === 'boutiques' && prixMono && <EncadrePrixListe icone="🎯" titre="Et le Mono-produit ?" texte={<>Un seul produit en vente (variantes comprises) : un <b style={{ color: '#fff' }}>prix unique</b>, sans paliers. Les taxes s'ajoutent au prix.</>} lignes={[{ icone: '🎯', label: 'Mono-produit', prix: prixMono }]} />}
                   {categorie.id === 'multivendeur' && forfaitsMV.length > 0 && <EncadrePrixMV plans={forfaitsMV} />}
                   {categorie.id === 'vitrines' && <EncadrePrixListe icone="🖼" titre="Combien coûte un site vitrine ?" texte={<>Un <b style={{ color: '#fff' }}>prix fixe par type de site</b> : tous les templates d'une même sous-catégorie ont le même prix. Les taxes s'ajoutent au prix.</>}
                     lignes={SOUS_CATEGORIES_VITRINES.map(g => { const t = TEMPLATES.find(x => x.groupe === g.id && x.id !== 'vitrine-perso'); const p = t ? prixAfficheDe(t) : undefined; return { icone: g.icone, label: g.label, prix: p || '' }; }).filter(l => l.prix)} />}

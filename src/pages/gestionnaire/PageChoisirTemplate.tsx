@@ -575,6 +575,7 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
   }, []);
   // Boutiques : grille de prix UNIQUE de l'admin (Templates → Boutiques (tarifs)). Quand elle existe, elle remplace les « Prix Template » de tous les templates boutique qui la suivent.
   const [grilleBoutiques, setGrilleBoutiques] = useState<{ label: string; limite: number; prix: string }[] | null>(null);
+  const [prixMonoTexte, setPrixMonoTexte] = useState('');   // prix unique du Mono-produit (admin → Boutiques → Mono-produit) ; vide = il garde son « Prix Template »
   const [infoPaliers, setInfoPaliers] = useState<Record<string, { prixMin: string; limiteMax: number }>>({});
   const [paliersComplete, setPaliersComplete] = useState<{ limite: number; prix: string; label: string }[]>([]);   // paliers de la Boutique Complète (Prix Template) ; vide = aucune limite, pas de fenêtre
   const [modalCompleteOuvert, setModalCompleteOuvert] = useState(false);
@@ -680,6 +681,9 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
             data.templates['boutique-perso'] = { ...(data.templates['boutique-perso'] || {}), prix_type: 'paliers', prix_paliers: paliersPerso, prix_texte: String(grille.perso.a_partir_de || '').slice(0, 60) || data.templates['boutique-perso']?.prix_texte };
           }
         }
+        // Mono-produit : un seul produit, donc un prix unique (pas de paliers) ; aucun prix saisi = il garde son « Prix Template »
+        const monoTexte = grille && grille.success && grille.mono && grille.mono.actif && grille.mono.prix ? String(grille.mono.prix).slice(0, 60) : '';
+        setPrixMonoTexte(monoTexte);
         const map: Record<string, string> = {};
         for (const t of CATALOGUE_TEMPLATES) {
           const surcharge = data.templates[t.id]?.prix_texte;
@@ -690,6 +694,7 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
           if (pv && pv.prix_texte) map[t.id] = String(pv.prix_texte).slice(0, 60);
           // Page personnalisée : son prix unique (admin → Vitrines → Page personnalisée) ; aucun prix saisi = aucune étiquette de prix
           if (t.id === 'vitrine-perso') map[t.id] = vitrines && vitrines.success && vitrines.perso && vitrines.perso.prix_texte ? String(vitrines.perso.prix_texte).slice(0, 60) : '';
+          if (t.id === 'boutique-simple' && monoTexte) map[t.id] = monoTexte;
         }
         setPrixParTemplate(map);
         const pg: Record<string, string> = {};
@@ -2108,6 +2113,7 @@ export default function PageChoisirTemplate({ onChoisir, gestionnaireId }: Props
             {categorie.id === 'encheres' && <EncadrePrixEncheres grille={grilleEncheres} />}
             {categorie.id === 'boutiques' && <EncadrePrixBoutiques grille={grilleBoutiques ? { paliers: grilleBoutiques } : null} />}
             {categorie.id === 'boutiques' && !(grilleBoutiques && grilleBoutiques.length) && <EncadrePrixListe icone="🛍" titre="Combien coûtent les boutiques ?" texte={<>Le prix d'une boutique dépend du <b style={{ color: '#fff' }}>nombre de produits</b> dont vous avez besoin (paliers). Le prix de chaque palier s'affiche ici dès qu'il est réglé. Les taxes s'ajoutent au prix.</>} lignes={[]} toujours />}
+            {categorie.id === 'boutiques' && prixMonoTexte && <EncadrePrixListe icone="🎯" titre="Et le Mono-produit ?" texte={<>Un seul produit en vente (variantes comprises) : un <b style={{ color: '#fff' }}>prix unique</b>, sans paliers. Les taxes s'ajoutent au prix.</>} lignes={[{ icone: '🎯', label: 'Mono-produit', prix: prixMonoTexte }]} />}
             {categorie.id === 'multivendeur' && forfaitsMV.length > 0 && <EncadrePrixMV plans={forfaitsMV} />}
             {categorie.id === 'vitrines' && <EncadrePrixListe icone="🖼" titre="Combien coûte un site vitrine ?" texte={<>Un <b style={{ color: '#fff' }}>prix fixe par type de site</b> : tous les templates d'une même sous-catégorie ont le même prix. Les taxes s'ajoutent au prix.</>}
               lignes={SOUS_CATEGORIES_VITRINES.filter(g => CATALOGUE_TEMPLATES.some(t => t.groupe === g.id)).map(g => ({ icone: g.icone, label: g.label, prix: prixGroupesVitrines[g.id] || '' })).filter(l => l.prix)} />}
