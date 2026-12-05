@@ -1,8 +1,10 @@
 // CHEMIN : routes/boutiques_prix_public.js
 // e-Vend Studio — Templates boutique : prix publics (lecture seule, sans connexion). Monté sur : /api/boutiques/prix
 //   GET / → { success, actif, paliers:[{label,limite,prix,prix_nombre}], devise, suffixe, a_partir_de,
-//             perso:{ actif, paliers:[…même forme…], a_partir_de } }
+//             perso:{ actif, paliers:[…même forme…], a_partir_de },
+//             mono:{ actif, prix, prix_nombre } }
 // « perso » = grille propre de la Boutique personnalisée (actif = false tant qu'elle est vide).
+// « mono » = prix unique du Mono-produit (un seul produit : pas de paliers ; actif = false tant qu'il n'est pas saisi).
 // Source unique : la grille réglée dans la page admin Templates → « Boutiques (tarifs) ». « actif » = false tant que la grille est vide
 // (les pages gardent alors les prix de « Prix Template »).
 
@@ -27,6 +29,11 @@ router.get('/', async (req, res) => {
       perso: {
         actif: palPerso.length > 0, paliers: palPerso,
         a_partir_de: minPerso === null ? '' : `À partir de ${P.formaterPrix(minPerso, rg.devise, rg.suffixe)}`,
+      },
+      mono: {
+        actif: rg.prix_mono !== null,
+        prix: rg.prix_mono === null ? '' : P.formaterPrix(rg.prix_mono, rg.devise, rg.suffixe),
+        prix_nombre: rg.prix_mono,
       },
     });
   } catch (e) {

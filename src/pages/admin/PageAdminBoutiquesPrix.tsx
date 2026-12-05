@@ -3,6 +3,8 @@
 // Paliers selon le nombre de produits actifs (ex. 25 produits = X $, 50 produits = Y $). Aucun prix n'est écrit dans le code :
 // ce qui est réglé ici s'affiche dans « Choisir un template », dans la galerie publique des templates et sert de limite de produits.
 // + une 2e grille, propre à la Boutique personnalisée (boutique-perso) : mêmes paliers, mais séparée de la grille commune (vide = ses « Prix Template »).
+// + un encadré pour le MONO-PRODUIT (boutique-simple) : il ne vend qu'un seul produit, donc pas de paliers — UN SEUL prix mensuel (vide = aucun prix).
+//   Ce prix est lu en direct par la facturation des gestionnaires : le modifier ici change aussi les prochains renouvellements.
 // API : /api/admin/boutiques-prix (lecture publique des prix : /api/boutiques/prix). Grille vide = chaque template garde ses « Prix Template ».
 
 import { useState, useEffect, useMemo } from 'react';
@@ -22,6 +24,7 @@ const nombre = (v: string): number => (v.trim() === '' ? NaN : Number(v.replace(
 export default function PageAdminBoutiquesPrix() {
   const [paliers, setPaliers] = useState<PalierSaisie[]>([]);
   const [paliersPerso, setPaliersPerso] = useState<PalierSaisie[]>([]);   // grille de la Boutique personnalisée
+  const [prixMono, setPrixMono] = useState('');                           // prix unique du Mono-produit ('' = aucun)
   const [devise, setDevise] = useState('CAD');
   const [suffixe, setSuffixe] = useState('/ mois');
   const [chargement, setChargement] = useState(true);
@@ -35,6 +38,7 @@ export default function PageAdminBoutiquesPrix() {
   const versListe = (l: any): PalierSaisie[] => (l || []).map((p: any) => ({ nom: String(p.nom || ''), limite: String(p.limite), prix: String(p.prix).replace('.', ',') }));
   const versSaisie = (d: any) => {
     setPaliers(versListe(d.paliers)); setPaliersPerso(versListe(d.paliers_perso));
+    setPrixMono(d.prix_mono === null || d.prix_mono === undefined ? '' : String(d.prix_mono).replace('.', ','));
     setDevise(d.devise || 'CAD'); setSuffixe(d.suffixe || '');
   };
 
@@ -57,12 +61,12 @@ export default function PageAdminBoutiquesPrix() {
   async function enregistrer() {
     setSauve(true); setErreur('');
     try {
-      const corps = { paliers: versCorps(paliers), paliers_perso: versCorps(paliersPerso), devise, suffixe: suffixe.trim() };
+      const corps = { paliers: versCorps(paliers), paliers_perso: versCorps(paliersPerso), prix_mono: prixMono.trim() === '' ? null : prixMono.trim(), devise, suffixe: suffixe.trim() };
       const r = await fetch(API, { method: 'PUT', headers: entetes(), body: JSON.stringify(corps) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.message || 'Enregistrement refusé.');
       versSaisie(d); setModifie(false);
-      flash(d.paliers && d.paliers.length ? "Grilles enregistrées — la grille commune et celle de la Boutique personnalisée." : 'Grille commune vidée — les templates reprennent leurs « Prix Template ».');
+      flash(d.paliers && d.paliers.length ? "Grilles et prix Mono-produit enregistrés." : 'Grille commune vidée — les templates reprennent leurs « Prix Template ». Le prix Mono-produit est enregistré.');
     } catch (e: any) { setErreur(e.message || "Erreur lors de l'enregistrement."); }
     finally { setSauve(false); }
   }
@@ -74,6 +78,7 @@ export default function PageAdminBoutiquesPrix() {
     .sort((a, b) => a.limite - b.limite);
   const apercu = useMemo(() => aperc(paliers), [paliers]);
   const apercuPerso = useMemo(() => aperc(paliersPerso), [paliersPerso]);
+  const prixMonoNb = nombre(prixMono);
 
   if (chargement) return <div style={s.page}><p style={s.muet}>Chargement…</p></div>;
 
@@ -139,6 +144,25 @@ export default function PageAdminBoutiquesPrix() {
         )}
       </div>
 
+      {/* MONO-PRODUIT : un seul produit, donc UN SEUL prix (pas de paliers) */}
+      <div style={s.carte}>
+        <h2 style={s.h2}>🎯 Mono-produit — prix unique</h2>
+        <p style={s.aide}>Le template « Mono-produit » ne vend qu'un seul produit : il n'a donc pas de paliers, seulement un prix mensuel. Il ne suit ni la grille commune ni celle de la Boutique personnalisée. Ce prix s'affiche sur la carte du template et sert à la facturation : si vous le changez, les prochains renouvellements des gestionnaires Mono-produit suivent. Laissez vide si ce template n'a pas de prix.</p>
+        <div style={s.ligne}>
+          <label style={s.champ}><span style={s.lbl}>Prix ($)</span>
+            <input style={s.input} inputMode="decimal" value={prixMono} placeholder="25,99"
+              onChange={e => { setPrixMono(e.target.value.replace(/[^0-9.,]/g, '')); setModifie(true); }} /></label>
+          {prixMono !== '' && <button style={s.btnLigne} onClick={() => { setPrixMono(''); setModifie(true); }}>Effacer le prix</button>}
+        </div>
+        {Number.isFinite(prixMonoNb) && prixMonoNb >= 0 && (
+          <div style={s.exemple}>
+            <p style={s.lbl}>Aperçu (ce que voit le gestionnaire)</p>
+            <p style={s.exLigne}>Mono-produit : <b>{argent(prixMonoNb, devise, suffixe.trim())}</b> · un seul produit en vente (variantes comprises)</p>
+          </div>
+        )}
+        {prixMono === '' && <p style={{ ...s.aide, margin: '10px 0 0' }}>Aucun prix saisi : le Mono-produit n'est pas facturé pour le moment.</p>}
+      </div>
+
       {/* DEVISE / TEXTE */}
       <div style={s.carte}>
         <h2 style={s.h2}>Affichage du prix</h2>
@@ -153,7 +177,7 @@ export default function PageAdminBoutiquesPrix() {
       <div style={s.barreSave}>
         <button style={{ ...s.btnSave, opacity: modifie && !sauve ? 1 : 0.5 }} disabled={!modifie || sauve} onClick={enregistrer}>{sauve ? 'Enregistrement…' : '💾 Enregistrer la grille'}</button>
         {modifie && <button style={s.btnLigne} onClick={charger}>Annuler les changements</button>}
-        <span style={s.muet}>Un gestionnaire dont le palier n'existe plus passe au plus petit palier qui contient ses produits actifs. La devise et le texte après le prix s'appliquent aux deux grilles.</span>
+        <span style={s.muet}>Un gestionnaire dont le palier n'existe plus passe au plus petit palier qui contient ses produits actifs. La devise et le texte après le prix s'appliquent aux deux grilles et au prix Mono-produit.</span>
       </div>
     </div>
   );

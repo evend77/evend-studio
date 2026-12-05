@@ -166,6 +166,14 @@ export default function Main() {
       .catch(() => handleLogout());
   };
 
+  // Page d'accueil selon le rôle de la session. null = rôle non reconnu (ex. commanditaire) :
+  // on ne redirige pas, sinon /dashboard et /admin se renvoient la balle sans fin.
+  const pageDuRole = (u: any): string | null => {
+    if (u && u.role === 'admin') return '/admin';
+    if (u && u.role === 'gestionnaire') return '/dashboard';
+    return null;
+  };
+
   if (!sousDomaineCheck.verifie || loading) {
     return (
       <div style={{ minHeight: '100vh', background: '#0f0f0f', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -240,12 +248,12 @@ export default function Main() {
         } />
 
         <Route path="/inscription"  element={
-          user ? <Navigate to="/dashboard" replace /> :
+          pageDuRole(user) ? <Navigate to={pageDuRole(user) as string} replace /> :
           <InscriptionGestionnaire />
         } />
 
         <Route path="/login" element={
-          user ? <Navigate to="/dashboard" replace /> : <AnyLoginPage onLogin={handleLogin} />
+          pageDuRole(user) ? <Navigate to={pageDuRole(user) as string} replace /> : <AnyLoginPage onLogin={handleLogin} />
         } />
 
         <Route path="/dashboard" element={
@@ -257,13 +265,15 @@ export default function Main() {
               isAdminImpersonation={!!localStorage.getItem('impersonation_active')}
             />
           ) :
-          <Navigate to="/admin" replace />
+          user.role === 'admin' ? <Navigate to="/admin" replace /> :
+          <Navigate to="/login" replace />
         } />
 
         <Route path="/admin" element={
           !user ? <Navigate to="/login" replace /> :
           user.role === 'admin' ? <AnyAdmin onLogout={handleLogout} onImpersonateGestionnaire={handleImpersonateGestionnaire} /> :
-          <Navigate to="/dashboard" replace />
+          user.role === 'gestionnaire' ? <Navigate to="/dashboard" replace /> :
+          <Navigate to="/login" replace />
         } />
 
         <Route path="/mon-domaine" element={
@@ -283,9 +293,7 @@ export default function Main() {
         } />
 
         <Route path="*" element={
-          !user ? <PageAccueil /> :
-          user.role === 'admin' ? <Navigate to="/admin" replace /> :
-          <Navigate to="/dashboard" replace />
+          pageDuRole(user) ? <Navigate to={pageDuRole(user) as string} replace /> : <PageAccueil />
         } />
       </Routes>
     </BrowserRouter>
