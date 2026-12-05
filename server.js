@@ -316,6 +316,11 @@ app.get('/api/studio/sites/:gestionnaireId', async (req, res) => {
     if (result.rows.length === 0) {
       return res.status(404).json({ message: 'Site non trouvé.' });
     }
+    // 🔒 Site suspendu par l'admin ou abonnement non payé : invisible pour le public (404 → page 404 personnalisée du gestionnaire).
+    // L'admin le voit toujours ; le propriétaire garde son aperçu s'il n'a seulement pas payé. Voir services/acces_site.js.
+    if (!(await require('./services/acces_site').peutVoirSite(req, result.rows[0].gestionnaire_id))) {
+      return res.status(404).json({ message: 'Site non trouvé.' });
+    }
     res.json(result.rows[0]);
   } catch (err) {
     console.error('GET /api/studio/sites/:vendeurId', err);
@@ -831,7 +836,6 @@ app.get('/api/gestionnaires/moi', authenticateToken, async (req, res) => {
 // mot de passe, F2A, impersonation) — voir routes/admin_gestionnaires.js
 // =====================================================================
 app.use('/api/admin/gestionnaires', require('./routes/admin_gestionnaires'));
-app.use('/api/admin/gestionnaires', require('./routes/admin_abonnement_gestionnaire'));   // Admin — abonnement d'un gestionnaire : rabais et période gratuite (/:id/abonnement…)
 
 // =====================================================================
 // 👤 GESTIONNAIRES — GET /:id, options, plan, branding, vérificateur

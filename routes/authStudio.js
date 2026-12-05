@@ -1,4 +1,4 @@
-// routes/authStudio.js
+// CHEMIN : routes/authStudio.js
 // e-Vend Studio — Authentification gestionnaires, administrateurs et commanditaires
 
 const express = require('express');
@@ -331,7 +331,7 @@ router.post('/login', async (req, res) => {
 
     // ── LOGIN GESTIONNAIRE (défaut) ──
     const result = await pool.query(
-      `SELECT id, email, mot_de_passe, nom, plan, statut, email_verifie, premiere_verification_faite, email_verification_expire, two_factor_enabled FROM gestionnaires WHERE email = $1`,
+      `SELECT id, email, mot_de_passe, nom, plan, statut, email_verifie, premiere_verification_faite, email_verification_expire, two_factor_enabled, statut_abo FROM gestionnaires WHERE email = $1`,
       [email.toLowerCase()]
     );
 
@@ -363,22 +363,8 @@ router.post('/login', async (req, res) => {
 
     await pool.query(`DELETE FROM login_attempts WHERE email = $1 AND user_type = $2`, [email.toLowerCase(), userType]);
 
-    if (gestionnaire.statut === 'expire' || gestionnaire.statut === 'a_supprimer') {
-      try {
-        const urlPaiement = await genererLienPaiementPourGestionnaire(gestionnaire.id);
-        return res.status(402).json({
-          compte_expire: true,
-          message: 'Votre période d\'essai est terminée. Configurez votre paiement pour continuer.',
-          url_paiement: urlPaiement,
-        });
-      } catch (e) {
-        console.error('Erreur génération lien paiement (login):', e.message);
-        return res.status(402).json({
-          compte_expire: true,
-          message: 'Votre période d\'essai est terminée. Contactez le support pour régulariser votre compte.',
-        });
-      }
-    }
+    // Abonnement non payé (statut_abo « expire ») : la connexion reste permise pendant les 90 jours avant la suppression, pour que le gestionnaire
+    // puisse réactiver. Son site public et ses achats sont bloqués ailleurs (services/acces_site.js) ; le tableau de bord affiche la bannière « Réactiver ».
 
     const token = genererToken({
       id:    gestionnaire.id,
@@ -397,6 +383,7 @@ router.post('/login', async (req, res) => {
         nom:    gestionnaire.nom,
         plan:   gestionnaire.plan,
         statut: gestionnaire.statut,
+        statut_abo: gestionnaire.statut_abo,
         email_verifie: gestionnaire.email_verifie,
         premiere_verification_faite: gestionnaire.premiere_verification_faite,
         email_verification_expire: gestionnaire.email_verification_expire,
@@ -445,10 +432,14 @@ router.get('/verify', async (req, res) => {
 
     // ── GESTIONNAIRE (ou ancien token 'vendeur') ──
     const r = await pool.query(
-      'SELECT id, email, nom, plan, statut, email_verifie, premiere_verification_faite, email_verification_expire FROM gestionnaires WHERE id = $1',
+      'SELECT id, email, nom, plan, statut, statut_abo, email_verifie, premiere_verification_faite, email_verification_expire FROM gestionnaires WHERE id = $1',
       [payload.id]
     );
     if (r.rows.length === 0) return res.status(401).json({ valid: false });
+    // Suspendu ou banni par l'admin : plus d'accès, même avec un jeton encore valide (l'abonnement non payé n'est pas concerné)
+    if (r.rows[0].statut === 'suspendu' || r.rows[0].statut === 'banni') {
+      return res.status(403).json({ valid: false, message: "Votre compte est suspendu par l'équipe e-Vend Studio.", code: 'COMPTE_SUSPENDU' });
+    }
     return res.json({ valid: true, user: { ...r.rows[0], role: 'gestionnaire' } });
   } catch (err) {
     return res.status(401).json({ valid: false, message: 'Token invalide ou expiré.' });
@@ -563,7 +554,7 @@ router.post('/login-studio', async (req, res) => {
     }
 
     const result = await pool.query(
-      `SELECT id, email, mot_de_passe, nom, plan, statut, email_verifie, premiere_verification_faite, email_verification_expire, two_factor_enabled FROM gestionnaires WHERE email = $1`,
+      `SELECT id, email, mot_de_passe, nom, plan, statut, email_verifie, premiere_verification_faite, email_verification_expire, two_factor_enabled, statut_abo FROM gestionnaires WHERE email = $1`,
       [email.toLowerCase()]
     );
     if (result.rows.length === 0) {
@@ -591,22 +582,8 @@ router.post('/login-studio', async (req, res) => {
 
     await pool.query(`DELETE FROM login_attempts WHERE email = $1 AND user_type = $2`, [email.toLowerCase(), 'gestionnaire']);
 
-    if (gestionnaire.statut === 'expire' || gestionnaire.statut === 'a_supprimer') {
-      try {
-        const urlPaiement = await genererLienPaiementPourGestionnaire(gestionnaire.id);
-        return res.status(402).json({
-          compte_expire: true,
-          message: 'Votre période d\'essai est terminée. Configurez votre paiement pour continuer.',
-          url_paiement: urlPaiement,
-        });
-      } catch (e) {
-        console.error('Erreur génération lien paiement (login-studio):', e.message);
-        return res.status(402).json({
-          compte_expire: true,
-          message: 'Votre période d\'essai est terminée. Contactez le support pour régulariser votre compte.',
-        });
-      }
-    }
+    // Abonnement non payé (statut_abo « expire ») : la connexion reste permise pendant les 90 jours avant la suppression, pour que le gestionnaire
+    // puisse réactiver. Son site public et ses achats sont bloqués ailleurs (services/acces_site.js) ; le tableau de bord affiche la bannière « Réactiver ».
 
     // ── Authentification à deux facteurs ──
     if (gestionnaire.two_factor_enabled) {
@@ -629,7 +606,7 @@ router.post('/login-studio', async (req, res) => {
     res.cookie('evend_studio_token', token, COOKIE_OPTIONS);
     return res.json({
       success: true, token,
-      user: { id: gestionnaire.id, email: gestionnaire.email, nom: gestionnaire.nom, plan: gestionnaire.plan, statut: gestionnaire.statut, email_verifie: gestionnaire.email_verifie,
+      user: { id: gestionnaire.id, email: gestionnaire.email, nom: gestionnaire.nom, plan: gestionnaire.plan, statut: gestionnaire.statut, statut_abo: gestionnaire.statut_abo, email_verifie: gestionnaire.email_verifie,
         premiere_verification_faite: gestionnaire.premiere_verification_faite,
         email_verification_expire: gestionnaire.email_verification_expire, role: 'gestionnaire' },
     });
