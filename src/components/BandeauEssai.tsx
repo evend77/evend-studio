@@ -7,6 +7,7 @@
 //   impaye     → rouge : paiement refusé · « Mettre à jour la carte »
 //   expire     → rouge : site suspendu (invisible du public), tableau de bord gardé · « Réactiver »
 //   gratuit    → bleu, seulement quand une gratuité TEMPORAIRE se termine dans 14 jours ou moins
+//   rabais e-Vend en danger → orange, SEULEMENT quand aucun des bandeaux ci-dessus n'est affiché (GET /api/liens-evend/mon-lien) · « Voir » ouvre la page Rabais e-Vend
 // Les boutons appellent POST /configurer-paiement ou POST /reactiver (Stripe Checkout, portail Stripe, ou reprise sans paiement).
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -16,7 +17,10 @@ interface Props {
   isMobile: boolean;
   offsetTop?: number; // top de la top-bar (défaut: 56px)
   onHauteur?: (h: number) => void; // notifie le parent de la hauteur occupée
+  onNaviguer?: (page: string) => void; // ouvre une page du tableau de bord (ex. « profil-rabais-evend »)
 }
+
+interface LienEvendEtat { statut: string; motif_texte?: string; grace_fin?: string | null; }
 
 interface EtatAbo {
   etat: string;
@@ -43,7 +47,7 @@ const joursAvant = (d: string | null | undefined): number | null => {
   return isNaN(x) ? null : Math.ceil((x - Date.now()) / 86400000);
 };
 
-interface Rendu { message: string; bouton: string; action: 'configurer' | 'reactiver'; bg: string; brd: string; txt: string; btn: string; }
+interface Rendu { message: string; bouton: string; action: 'configurer' | 'reactiver' | 'evend'; bg: string; brd: string; txt: string; btn: string; }
 
 function decrire(e: EtatAbo): Rendu | null {
   const j = e.jours_essai_restants;
@@ -105,8 +109,9 @@ function decrire(e: EtatAbo): Rendu | null {
   }
 }
 
-export default function BandeauEssai({ gestionnaireId, isMobile, offsetTop = 56, onHauteur }: Props) {
+export default function BandeauEssai({ gestionnaireId, isMobile, offsetTop = 56, onHauteur, onNaviguer }: Props) {
   const [etat, setEtat] = useState<EtatAbo | null>(null);
+  const [lienEvend, setLienEvend] = useState<LienEvendEtat | null>(null);
   const [occupe, setOccupe] = useState(false);
   const [info, setInfo] = useState<string>('');       // succès (ex. « Votre abonnement est réactivé »)
   const [erreur, setErreur] = useState<string>('');   // échec : remplace le texte du bandeau, le bouton reste
@@ -122,6 +127,10 @@ export default function BandeauEssai({ gestionnaireId, isMobile, offsetTop = 56,
     fetch(`${API}/mon-etat`, { headers: entetes(), credentials: 'include' })
       .then(r => (r.ok ? r.json() : null))
       .then(d => { if (d && d.success) setEtat(d as EtatAbo); })
+      .catch(() => {});
+    fetch('/api/liens-evend/mon-lien', { headers: entetes(), credentials: 'include' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => { if (d && d.success) setLienEvend(d.lien || null); })
       .catch(() => {});
   }, [entetes]);
 
@@ -143,13 +152,22 @@ export default function BandeauEssai({ gestionnaireId, isMobile, offsetTop = 56,
     };
   }, [charger]);
 
-  const rendu = etat ? decrire(etat) : null;
+  let rendu: Rendu | null = etat ? decrire(etat) : null;
+  if (!rendu && etat && lienEvend && lienEvend.statut === 'en_danger') {
+    const fin = dateFr(lienEvend.grace_fin);
+    rendu = {
+      message: `⚠️ Votre rabais e-Vend sera retiré${fin ? ` le ${fin}` : ' bientôt'}${lienEvend.motif_texte ? ` — ${lienEvend.motif_texte}` : ''}`,
+      bouton: 'Voir →', action: 'evend',
+      bg: '#fff7ed', brd: '#fdba74', txt: '#9a3412', btn: '#ea580c',
+    };
+  }
   const hauteur = rendu || info ? (isMobile ? 92 : 44) : 0;
 
   useEffect(() => { onHauteur?.(hauteur); }, [hauteur, onHauteur]);
 
-  const agir = async (action: 'configurer' | 'reactiver') => {
+  const agir = async (action: 'configurer' | 'reactiver' | 'evend') => {
     if (occupe) return;
+    if (action === 'evend') { if (onNaviguer) onNaviguer('profil-rabais-evend'); return; }
     setOccupe(true);
     setInfo('');
     setErreur('');

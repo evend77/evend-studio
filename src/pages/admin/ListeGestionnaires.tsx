@@ -1241,6 +1241,7 @@ interface AboLigne { type: string; code: string; libelle: string; prix_ht: numbe
 interface AboCalcul {
   famille: string | null; template_id: string; sans_abonnement: boolean; lignes: AboLigne[]; sous_total_ht: number;
   rabais: { id: number; montant_ht: number; description: string } | null;
+  rabais_liste?: { id: number; source: string; montant_ht: number; description: string }[];   // tous les rabais appliqués (admin + e-Vend : ils se cumulent)
   gratuite: { id: number; type: string; date_fin: string | null } | null;
   total_ht: number; taxes: { tps: number; tvq: number }; total_ttc: number; avertissements: string[];
 }
@@ -1312,7 +1313,8 @@ function ModaleAbonnement({ gestionnaire, onFermer, onMessage }: {
     if (ok) { setFinG(''); setNoteG(''); }
   };
 
-  const rabaisActif = rabais.filter(r => r.actif)[0] || null;
+  const rabaisActif = rabais.filter(r => r.actif && r.source !== 'evend')[0] || null;   // rabais accordé par l'admin (un seul à la fois)
+  const rabaisEvend = rabais.filter(r => r.actif && r.source === 'evend')[0] || null;   // rabais e-Vend : automatique, se CUMULE avec le rabais admin
   const gratuiteActive = gratuites.filter(g => g.actif)[0] || null;
   const champ: React.CSSProperties = { width: '100%', boxSizing: 'border-box', padding: '9px 10px', border: '1px solid #e1e4e8', borderRadius: '8px', fontSize: '13px', backgroundColor: 'white' };
   const etiquette: React.CSSProperties = { display: 'block', fontSize: '11px', fontWeight: 700, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '4px' };
@@ -1347,11 +1349,11 @@ function ModaleAbonnement({ gestionnaire, onFermer, onMessage }: {
                   <span style={{ fontWeight: 600 }}>{argent(l.prix_ht)}</span>
                 </div>
               ))}
-              {calcul.rabais && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', fontSize: '13px', padding: '3px 0', color: '#16a34a' }}>
-                  <span>🏷️ {calcul.rabais.description}</span><span style={{ fontWeight: 600 }}>− {argent(calcul.rabais.montant_ht)}</span>
+              {(calcul.rabais_liste && calcul.rabais_liste.length ? calcul.rabais_liste : (calcul.rabais ? [{ id: calcul.rabais.id, source: 'admin', montant_ht: calcul.rabais.montant_ht, description: calcul.rabais.description }] : [])).map(rb => (
+                <div key={rb.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', fontSize: '13px', padding: '3px 0', color: '#16a34a' }}>
+                  <span>🏷️ {rb.description}{rb.source === 'evend' ? ' (e-Vend)' : ''}</span><span style={{ fontWeight: 600 }}>− {argent(rb.montant_ht)}</span>
                 </div>
-              )}
+              ))}
               {calcul.gratuite && (
                 <div style={{ fontSize: '13px', padding: '3px 0', color: '#16a34a', fontWeight: 600 }}>
                   🎁 Période gratuite {calcul.gratuite.type === 'permanente' ? 'permanente' : `jusqu'au ${jourCourt(calcul.gratuite.date_fin)}`} : aucun paiement, aucune carte requise
@@ -1376,14 +1378,19 @@ function ModaleAbonnement({ gestionnaire, onFermer, onMessage }: {
                 <div style={{ fontSize: '13px' }}>
                   <strong>{rabaisActif.type_rabais === 'pourcentage' ? `${Number(rabaisActif.valeur)} %` : argent(Number(rabaisActif.valeur))}</strong>
                   {' · '}{rabaisActif.application === 'unique' ? 'prochaine facture seulement' : rabaisActif.application === 'plage' ? `du ${jourCourt(rabaisActif.date_debut)} au ${jourCourt(rabaisActif.date_fin)}` : 'permanent'}
-                  {rabaisActif.source === 'evend' ? ' · lié à e-Vend' : ''}
-                  {calcul && !calcul.rabais ? ' · (hors période : pas appliqué pour le moment)' : ''}
+                  {calcul && !(calcul.rabais_liste && calcul.rabais_liste.length ? calcul.rabais_liste.some(x => x.id === rabaisActif.id) : calcul.rabais) ? ' · (hors période : pas appliqué pour le moment)' : ''}
                   {rabaisActif.note_admin ? <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '2px' }}>Note : {rabaisActif.note_admin}</div> : null}
                 </div>
                 <button disabled={envoi} onClick={() => appeler(`${base}/rabais/${rabaisActif.id}`, 'DELETE', null, 'Rabais retiré.')} style={boutonRetirer}>Retirer</button>
               </div>
-            ) : <p style={{ fontSize: '12px', color: '#6b7280', margin: '0 0 10px' }}>Aucun rabais actif.</p>}
-            <p style={{ fontSize: '12px', color: '#6b7280', margin: '0 0 8px' }}>{rabaisActif ? 'Un nouveau rabais remplace le rabais actif (un seul à la fois).' : 'Un seul rabais actif à la fois.'}</p>
+            ) : <p style={{ fontSize: '12px', color: '#6b7280', margin: '0 0 10px' }}>Aucun rabais admin actif.</p>}
+            {rabaisEvend && (
+              <div style={{ backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '8px', padding: '10px 12px', marginBottom: '10px', fontSize: '13px' }}>
+                <strong>🔗 Rabais e-Vend : {Number(rabaisEvend.valeur)} %</strong> · permanent
+                <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '2px' }}>Automatique (compte e-Vend lié et vérifié chaque mois). Il se cumule avec le rabais ci-dessus et ne peut pas être retiré ici : il se retire tout seul si le compte e-Vend ne respecte plus les conditions. Réglages : Configuration générale → Rabais e-Vend.</div>
+              </div>
+            )}
+            <p style={{ fontSize: '12px', color: '#6b7280', margin: '0 0 8px' }}>{rabaisActif ? 'Un nouveau rabais remplace le rabais admin actif (un seul rabais admin à la fois). Le rabais e-Vend est indépendant et se cumule.' : 'Un seul rabais admin actif à la fois. Le rabais e-Vend, s\'il existe, se cumule avec lui.'}</p>
             <div style={grille}>
               <div><label style={etiquette}>Type</label>
                 <select value={typeR} onChange={e => setTypeR(e.target.value)} style={champ}>

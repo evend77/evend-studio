@@ -9,6 +9,7 @@ import ImportEvend          from './pages/gestionnaire/ImportEvend';
 import ModalUnsplash from './components/ModalUnsplash';
 import BandeauEssai  from './components/BandeauEssai';
 import FacturesGestionnaire from './pages/gestionnaire/FacturesGestionnaire';
+import RabaisEvend from './pages/gestionnaire/RabaisEvend';
 import ConfigStoreEffects from './pages/gestionnaire/ConfigStoreEffects';
 
 // ── Imports composants vendeur présents dans e-Vend Studio ──
@@ -1148,6 +1149,7 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
       { id: 'mes-services',          label: 'Mes services',      icon: '💼' },
       { id: 'profil-rapport',       label: 'Rapport financier', icon: '📈' },
       { id: 'profil-factures',      label: 'Factures',          icon: '🧾' },
+      { id: 'profil-rabais-evend',  label: 'Rabais e-Vend',     icon: '🔗' },
     ]
   };
 
@@ -1679,6 +1681,7 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
           { id: 'mes-services',          label: 'Mes services',        icon: '💼' },
           { id: 'profil-rapport',       label: 'Rapport financier',   icon: '📈' },
           { id: 'profil-factures',      label: 'Factures',            icon: '🧾' },
+          { id: 'profil-rabais-evend',  label: 'Rabais e-Vend',       icon: '🔗' },
         ]
       },
       {
@@ -1975,6 +1978,7 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
     if (pageActive === 'profil-faq') return <MaFaq />;
     if (pageActive === 'profil-badges') return <MesBadges />;
     if (pageActive === 'profil-factures') return <FacturesGestionnaire naviguerVers={setPageActive} />;
+    if (pageActive === 'profil-rabais-evend') return <RabaisEvend naviguerVers={setPageActive} />;
     if (pageActive === 'connecter-boutique') return <ConnecterBoutique onRetour={() => setPageActive('dashboard')} vendorId={gestionnaire.id.toString()} />;
 
     // ── Routes e-Vend Studio ──
@@ -2607,6 +2611,7 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
             isMobile={isMobile}
             offsetTop={56 + (banniereVendeurActive && banniereVendeurMessage ? Number(banniereVendeurHauteur) : 0) + (gestionnaire.premiere_verification_faite === true && gestionnaire.email_verifie === false ? HAUTEUR_BANNIERE_EMAIL : 0)}
             onHauteur={setHauteurBandeauEssai}
+            onNaviguer={setPageActive}
           />
           <div className="scrollable-area" style={{ paddingTop: `${56 + (banniereVendeurActive && banniereVendeurMessage ? Number(banniereVendeurHauteur) : 0) + (gestionnaire.premiere_verification_faite === true && gestionnaire.email_verifie === false ? HAUTEUR_BANNIERE_EMAIL : 0) + hauteurBandeauEssai}px`, backgroundColor: pageActive === 'studio-choisir-template' ? '#0d0d12' : ((pageActive === 'mv-premium-plan' || pageActive === 'vitrine-plan' || (estSolo && (pageActive === 'premium-plan' || pageActive === 'simplisse-plan' || pageActive === 'mode-plan' || pageActive === 'beaute-plan')) || (pageActive === 'dashboard' && !aucunTemplate)) ? '#0c1328' : undefined) }}>
             {renderPage()}

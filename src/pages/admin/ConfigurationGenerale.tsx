@@ -1,5 +1,6 @@
 // CHEMIN : src/pages/admin/ConfigurationGenerale.tsx
 import React, { useState, useEffect } from 'react';
+import SectionRabaisEvend from './SectionRabaisEvend';
 
 // ── Thème ─────────────────────────────────────────────────────────────────────
 const T = {
@@ -1670,6 +1671,9 @@ export default function ConfigurationGenerale({ naviguerVers }: ConfigurationGen
               style={{ ...inputStyle, width: '220px' }} />
           </ParamLigne>
         </Section>
+
+        {/* Rabais e-Vend : section autonome (son propre bouton Enregistrer, route /api/admin/rabais-evend) */}
+        <SectionRabaisEvend />
 
         <Section titre="Accès & Inscriptions" icon="🚪" danger={modeMaintenance || bloquerInscriptionVendeur || bloquerInscriptionAcheteur}>
           <ParamLigne
