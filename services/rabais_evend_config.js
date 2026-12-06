@@ -1,11 +1,19 @@
 // CHEMIN : services/rabais_evend_config.js
 // ============================================================
 // Réglages du rabais e-Vend (modifiables par l'admin, jamais écrits en dur ailleurs).
-// Stockés dans la table `parametres` (clé / valeur) :
+// Stockés dans la table `rabais_evend_reglages` (clé / valeur, créée automatiquement) :
 //   rabais_evend_actif, rabais_evend_pourcentage, rabais_evend_min_annonces, rabais_evend_jours_grace
 // Les valeurs ci-dessous ne servent que tant que l'admin n'a rien enregistré.
 // ============================================================
 const pool = require('../db');
+
+// Table autonome : créée au chargement si elle n'existe pas (aucune dépendance à une autre table de réglages)
+const prete = pool.query(`CREATE TABLE IF NOT EXISTS rabais_evend_reglages (
+  cle VARCHAR(60) PRIMARY KEY,
+  valeur TEXT NOT NULL,
+  description TEXT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+)`).catch((e) => { console.error('❌ Création rabais_evend_reglages :', e.message); });
 
 const DEFAUTS = { actif: true, pourcentage: 10, min_annonces: 1, jours_grace: 7 };
 const CLES = {
@@ -21,7 +29,8 @@ function entier(v, defaut, min, max) {
 }
 
 async function lire(db) {
-  const r = await (db || pool).query('SELECT cle, valeur FROM parametres WHERE cle = ANY($1)', [Object.values(CLES)]);
+  await prete;
+  const r = await (db || pool).query('SELECT cle, valeur FROM rabais_evend_reglages WHERE cle = ANY($1)', [Object.values(CLES)]);
   const m = {};
   r.rows.forEach((x) => { m[x.cle] = x.valeur; });
   const pct = parseFloat(String(m[CLES.pourcentage] === undefined ? DEFAUTS.pourcentage : m[CLES.pourcentage]).replace(',', '.'));
@@ -35,6 +44,7 @@ async function lire(db) {
 
 // Valide et enregistre (lance une Error avec un message clair si une valeur est invalide)
 async function ecrire(valeurs, db) {
+  await prete;
   const v = valeurs || {};
   const pct = parseFloat(String(v.pourcentage).replace(',', '.'));
   if (!Number.isFinite(pct) || pct < 0 || pct > 100) throw new Error('Le pourcentage doit être entre 0 et 100.');
@@ -51,7 +61,7 @@ async function ecrire(valeurs, db) {
   const q = db || pool;
   for (const [cle, valeur, description] of lignes) {
     await q.query(
-      `INSERT INTO parametres (cle, valeur, description) VALUES ($1, $2, $3)
+      `INSERT INTO rabais_evend_reglages (cle, valeur, description) VALUES ($1, $2, $3)
        ON CONFLICT (cle) DO UPDATE SET valeur = EXCLUDED.valeur, updated_at = NOW()`, [cle, valeur, description]);
   }
   return lire(q);
