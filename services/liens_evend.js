@@ -167,9 +167,8 @@ async function verifierCodeEtLier(gid, courrielBrut, codeBrut) {
   try { rep = await evend.verifierCode(courriel, code); } catch (e) { throw convertirErreurEvend(e); }
   if (!rep || rep.valide !== true) {
     const raison = rep && rep.raison;
-    if (raison === 'CODE_EXPIRE') throw new Refus('CODE_EXPIRE', 'Ce code a expiré. Demandez-en un nouveau.');
     if (raison === 'TROP_ESSAIS') throw new Refus('TROP_DE_TENTATIVES', 'Trop d\'essais. Demandez un nouveau code plus tard.', 429);
-    throw new Refus('CODE_INVALIDE', 'Code invalide.');
+    throw new Refus('CODE_INVALIDE', 'Code invalide ou expiré. Vérifiez-le ou demandez-en un nouveau.');
   }
   const vendeurId = parseInt(rep.vendeur_id, 10);
   if (!Number.isInteger(vendeurId) || vendeurId <= 0) throw new Refus('INDISPONIBLE', 'Réponse inattendue de e-Vend.', 503);
