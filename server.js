@@ -88,6 +88,9 @@ app.post('/api/dynadot/stripe-webhook', express.raw({ type: 'application/json' }
 // ✅ Webhook Studio Stripe — abonnements e-Vend Studio
 app.use('/api/webhooks-studio', webhooksStudioStripe);
 
+// ✅ Webhook PayPal — abonnements e-Vend Studio payés par PayPal (corps brut : vérification de signature par PayPal)
+app.use('/api/webhooks-studio-paypal', require('./routes/webhooks_studio_paypal'));
+
 // ✅ Webhook Sponsors Stripe — recharges du portefeuille publicitaire
 app.use('/api/webhooks-sponsors', require('./routes/webhooks_sponsors_stripe'));
 
@@ -840,6 +843,7 @@ app.use('/api/admin/gestionnaires', require('./routes/admin_abonnement_gestionna
 app.use('/api/liens-evend', require('./routes/liens_evend'));   // Gestionnaire — lier son compte e-Vend (rabais e-Vend)
 app.use('/api/admin/rabais-evend', require('./routes/admin_rabais_evend'));   // Admin — réglages du rabais e-Vend
 app.use('/api/admin/paypal-plateforme', require('./routes/paypal_plateforme_admin'));   // Admin — PayPal de la plateforme (abonnements)
+app.use('/api/abonnements-paypal', require('./routes/abonnements_paypal'));   // Gestionnaire — payer son abonnement par PayPal
 
 // =====================================================================
 // 👤 GESTIONNAIRES — GET /:id, options, plan, branding, vérificateur

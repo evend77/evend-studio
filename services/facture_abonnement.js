@@ -76,7 +76,8 @@ function variables(f) {
     tps: argent(f.tps),
     tvq: argent(f.tvq),
     total: argent(f.montant_total),
-    methode_paiement: 'Carte de crédit (Stripe)',
+    // Les paiements PayPal sont enregistrés avec un identifiant « paypal:… » (voir services/paypal_abonnement.js)
+    methode_paiement: String(f.stripe_invoice_id || '').startsWith('paypal:') ? 'PayPal' : 'Carte de crédit (Stripe)',
   };
 }
 

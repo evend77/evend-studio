@@ -18,6 +18,9 @@ interface ConfigPaypal {
   derniere_verif_ok: boolean | null;
   derniere_verif_mode: string | null;
   derniere_verif_message: string | null;
+  plan_pret: boolean;
+  webhook_defini: boolean;
+  webhook_url: string | null;
 }
 
 function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
@@ -52,7 +55,7 @@ export default function ConfigurationPaypal({ naviguerVers }: { naviguerVers?: (
   const [secret, setSecret] = useState('');
   const [voirSecret, setVoirSecret] = useState(false);
   const [chargement, setChargement] = useState(true);
-  const [enCours, setEnCours] = useState<'' | 'save' | 'test'>('');
+  const [enCours, setEnCours] = useState<'' | 'save' | 'test' | 'webhook'>('');
   const [message, setMessage] = useState<{ type: 'success' | 'danger' | 'info'; texte: string } | null>(null);
 
   const entetes = () => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` });
@@ -91,6 +94,17 @@ export default function ConfigurationPaypal({ naviguerVers }: { naviguerVers?: (
       if (d.config) setConfig(d.config);
       if (r.ok && d.resultat) setMessage({ type: d.resultat.ok ? 'success' : 'danger', texte: d.resultat.message });
       else setMessage({ type: 'danger', texte: 'Le test a échoué.' });
+    } catch (e) { setMessage({ type: 'danger', texte: 'Impossible de joindre le serveur.' }); }
+    finally { setEnCours(''); }
+  };
+
+  const enregistrerWebhook = async () => {
+    setEnCours('webhook'); setMessage(null);
+    try {
+      const r = await fetch('/api/admin/paypal-plateforme/webhook', { method: 'POST', headers: entetes() });
+      const d = await r.json();
+      if (r.ok && d.config) { setConfig(d.config); setMessage({ type: 'success', texte: 'Webhook enregistré chez PayPal. Les paiements d\'abonnement seront reçus automatiquement.' }); }
+      else setMessage({ type: 'danger', texte: d.message || 'Impossible d\'enregistrer le webhook.' });
     } catch (e) { setMessage({ type: 'danger', texte: 'Impossible de joindre le serveur.' }); }
     finally { setEnCours(''); }
   };
@@ -165,8 +179,25 @@ export default function ConfigurationPaypal({ naviguerVers }: { naviguerVers?: (
         4. Copie le <strong>Client ID</strong> et le <strong>Secret</strong> ici.
       </Boite>
 
-      <Boite type="warning">
-        <strong>Pas encore branché :</strong> cette page ne fait que connecter et vérifier ton compte PayPal. Le choix « Payer par PayPal » pour les gestionnaires, la création des abonnements et la réception des paiements sont l'étape suivante.
+      <div style={{ backgroundColor: THEME.card, borderRadius: '12px', border: `1px solid ${THEME.border}`, padding: '24px 28px', boxShadow: '0 1px 4px rgba(0,0,0,0.06)', marginBottom: '24px' }}>
+        <p style={{ fontSize: '14px', fontWeight: 700, color: THEME.text, margin: '0 0 4px' }}>📡 Réception des paiements (webhook)</p>
+        <p style={{ fontSize: '12px', color: THEME.textLight, margin: '0 0 16px', lineHeight: 1.6 }}>
+          PayPal prévient Studio à chaque paiement, refus, annulation ou suspension d'abonnement. Sans cette étape, l'abonnement s'active au retour du gestionnaire, mais les renouvellements mensuels ne sont pas enregistrés.
+        </p>
+        {config && config.webhook_defini && config.plan_pret
+          ? <Boite type="success">✅ Webhook enregistré et plan d'abonnement prêt.{config.webhook_url ? <div style={{ fontFamily: 'monospace', fontSize: '12px', marginTop: '4px', overflowWrap: 'anywhere' }}>{config.webhook_url}</div> : null}</Boite>
+          : <Boite type="warning">⚠️ Pas encore enregistré : les gestionnaires ne doivent pas payer par PayPal avant cette étape.</Boite>}
+        <button onClick={enregistrerWebhook} disabled={enCours !== '' || !config || !config.configure || config.derniere_verif_ok !== true}
+          title={config && config.derniere_verif_ok === true ? '' : 'Teste d\'abord la connexion (elle doit réussir)'}
+          style={{ backgroundColor: '#0070ba', color: '#fff', border: 'none', borderRadius: '8px', padding: '11px 28px', fontSize: '14px', fontWeight: 700,
+            cursor: enCours !== '' || !config || config.derniere_verif_ok !== true ? 'not-allowed' : 'pointer', opacity: enCours !== '' || !config || config.derniere_verif_ok !== true ? 0.5 : 1 }}>
+          {enCours === 'webhook' ? '⏳ Enregistrement…' : (config && config.webhook_defini ? '🔄 Réenregistrer le webhook' : '📡 Enregistrer le webhook chez PayPal')}
+        </button>
+        <p style={{ fontSize: '12px', color: THEME.textLight, margin: '12px 0 0' }}>Le webhook et le plan sont propres au mode (sandbox ou production) : à refaire si tu changes de mode ou d'identifiants.</p>
+      </div>
+
+      <Boite type="info">
+        <strong>Une fois le test réussi et le webhook enregistré</strong>, les gestionnaires voient le choix « Payer par PayPal » dans leur bandeau d'abonnement (essai, période de grâce, réactivation).
       </Boite>
     </div>
   );

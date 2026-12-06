@@ -2,6 +2,7 @@
 // e-Vend Studio — Synchronise le prix de l'abonnement Stripe d'un gestionnaire avec calculerAbonnement (source unique du montant).
 //   synchroniserPrixStripe(gid) → { change, ancien_cents, nouveau_cents } | { change:false, raison }
 // Stripe ne reçoit que le montant FINAL (taxes comprises) : rabais, gratuité et add-ons sont calculés chez nous ; le détail reste dans nos tables.
+// Si le gestionnaire paie par PayPal (et non par Stripe), la synchronisation est déléguée à synchroniserPrixPaypal : tous les appelants (cron, admin, rabais e-Vend) fonctionnent sans changement.
 // Appelé par le cron quotidien (périodes qui se terminent dans les 3 jours) et par l'admin (juste après un rabais ou une gratuité).
 // Aucun prorata : le nouveau prix s'applique au prochain renouvellement. Une gratuité = un prix à 0 $ (aucune carte débitée).
 
@@ -25,7 +26,8 @@ async function synchroniserPrixStripe(gestionnaireId, options) {
       WHERE gestionnaire_id = $1 AND stripe_subscription_id IS NOT NULL
       ORDER BY created_at DESC, id DESC LIMIT 1`, [gid]);
   const abo = r.rows[0];
-  if (!abo) return { change: false, raison: 'aucun abonnement Stripe' };
+  // Gestionnaire qui paie par PayPal : même rôle, autre fournisseur (services/paypal_abonnement.js)
+  if (!abo) return require('./paypal_abonnement').synchroniserPrixPaypal(gid, { calcul: options.calcul });
   if (!['actif', 'impaye'].includes(abo.statut)) return { change: false, raison: `statut ${abo.statut}` };   // annulé / expiré : rien à synchroniser
 
   const calcul = options.calcul || (await calculerAbonnement(gid, { db }));

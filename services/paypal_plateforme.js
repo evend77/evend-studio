@@ -18,7 +18,13 @@ const prete = pool.query(`CREATE TABLE IF NOT EXISTS paypal_plateforme_config (
   derniere_verif_mode VARCHAR(12),
   derniere_verif_message TEXT,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-)`).then(() => pool.query('INSERT INTO paypal_plateforme_config (id) VALUES (1) ON CONFLICT (id) DO NOTHING'))
+)`)
+  .then(() => pool.query(`ALTER TABLE paypal_plateforme_config
+      ADD COLUMN IF NOT EXISTS produit_id TEXT,
+      ADD COLUMN IF NOT EXISTS plan_id TEXT,
+      ADD COLUMN IF NOT EXISTS webhook_id TEXT,
+      ADD COLUMN IF NOT EXISTS webhook_url TEXT`))
+  .then(() => pool.query('INSERT INTO paypal_plateforme_config (id) VALUES (1) ON CONFLICT (id) DO NOTHING'))
   .catch((e) => { console.error('❌ Création paypal_plateforme_config :', e.message); });
 
 const base = (sandbox) => (sandbox ? 'https://api-m.sandbox.paypal.com' : 'https://api-m.paypal.com');
@@ -50,7 +56,36 @@ async function lire() {
     derniere_verif_ok: l.derniere_verif_ok === null || l.derniere_verif_ok === undefined ? null : l.derniere_verif_ok,
     derniere_verif_mode: l.derniere_verif_mode || null,
     derniere_verif_message: l.derniere_verif_message || null,
+    plan_pret: Boolean(l.plan_id),
+    webhook_defini: Boolean(l.webhook_id),
+    webhook_url: l.webhook_url || null,
   };
+}
+
+// Identifiants enregistrés ET dernier test réussi (suffit pour préparer le webhook et le plan)
+async function testee() {
+  const l = await ligne();
+  return Boolean(l.client_id && l.secret_chiffre && l.derniere_verif_ok === true);
+}
+
+// PayPal est offert aux gestionnaires seulement si tout est prêt : identifiants testés + webhook enregistré + plan créé
+// (sans webhook, les renouvellements mensuels ne seraient pas enregistrés)
+async function disponible() {
+  const l = await ligne();
+  return Boolean(l.client_id && l.secret_chiffre && l.derniere_verif_ok === true && l.webhook_id && l.plan_id);
+}
+
+// Produit / plan / webhook PayPal créés pour CET environnement (sandbox ou production) et ces identifiants
+async function lireIds() {
+  const l = await ligne();
+  return { produit_id: l.produit_id || null, plan_id: l.plan_id || null, webhook_id: l.webhook_id || null, webhook_url: l.webhook_url || null };
+}
+async function ecrireIds(ids) {
+  await prete;
+  const cols = []; const vals = []; let i = 1;
+  ['produit_id', 'plan_id', 'webhook_id', 'webhook_url'].forEach((k) => { if (ids[k] !== undefined) { cols.push(`${k} = $${i++}`); vals.push(ids[k]); } });
+  if (!cols.length) return;
+  await pool.query(`UPDATE paypal_plateforme_config SET ${cols.join(', ')}, updated_at = NOW() WHERE id = 1`, vals);
 }
 
 // Valide et enregistre. secret vide / absent = on garde l'ancien. Tout changement d'identifiants efface l'ancien résultat de test.
@@ -68,7 +103,11 @@ async function ecrire({ sandbox, client_id, secret }) {
        derniere_verif = CASE WHEN $4 THEN NULL ELSE derniere_verif END,
        derniere_verif_ok = CASE WHEN $4 THEN NULL ELSE derniere_verif_ok END,
        derniere_verif_mode = CASE WHEN $4 THEN NULL ELSE derniere_verif_mode END,
-       derniere_verif_message = CASE WHEN $4 THEN NULL ELSE derniere_verif_message END
+       derniere_verif_message = CASE WHEN $4 THEN NULL ELSE derniere_verif_message END,
+       produit_id = CASE WHEN $4 THEN NULL ELSE produit_id END,
+       plan_id = CASE WHEN $4 THEN NULL ELSE plan_id END,
+       webhook_id = CASE WHEN $4 THEN NULL ELSE webhook_id END,
+       webhook_url = CASE WHEN $4 THEN NULL ELSE webhook_url END
      WHERE id = 1`, [sb, cid || null, nouveauSecret, change]);
   jetons.clear();
   return lire();
@@ -143,4 +182,4 @@ async function tester() {
   return { ok, mode, message };
 }
 
-module.exports = { prete, lire, ecrire, identifiants, appel, tester, base };
+module.exports = { prete, lire, ecrire, identifiants, appel, tester, base, testee, disponible, lireIds, ecrireIds };

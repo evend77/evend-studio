@@ -7,7 +7,7 @@
 //  ESSAI (14 jours, sans carte)   J-1 → courriel #66 · fin d'essai → courriel #67 + 7 JOURS DE GRÂCE (le site reste actif)
 //  GRÂCE (7 jours)                la veille de la fin → courriel #68 · fin de la grâce, toujours sans carte → SUSPENSION (jamais de suppression ici)
 //  GRATUITÉ TEMPORAIRE            rappels 14 jours et 7 jours avant la fin ; à la fin, sans carte → mêmes 7 jours de grâce
-//  CLIENT AVEC CARTE (Stripe)     les périodes qui se terminent dans les 3 jours : le prix Stripe est recalculé (calculerAbonnement)
+//  CLIENT AVEC CARTE (Stripe) OU PAYPAL   les périodes qui se terminent dans les 3 jours : le prix Stripe est recalculé (calculerAbonnement)
 //  ANNULATION                     le site reste actif jusqu'à periode_fin ; ensuite suspension
 //  SUSPENDU (statut « expire »)   courriel final 7 jours avant le jour 90 ; suppression définitive au jour 90 SEULEMENT si le compte n'a JAMAIS payé
 //  À 0 $ (gratuité, rabais 100 %, prix à 0 $) : jamais suspendu. Cagnotte : aucun abonnement, jamais touché.
@@ -19,7 +19,8 @@ const router  = express.Router();
 const pool    = require('../db');
 const { authenticateToken, isAdmin } = require('../middleware/auth');
 const { calculerAbonnement } = require('../services/abonnement_calcul');
-const { synchroniserPrixStripe } = require('../services/abonnement_stripe');
+const { synchroniserPrixStripe } = require('../services/abonnement_stripe');   // délègue à PayPal si le gestionnaire paie par PayPal
+const paypal = require('../services/paypal_abonnement');                       // colonnes PayPal créées au chargement
 const { envoyerCourrielAbonnement } = require('../services/courriels_abonnement');   // modèles de l'admin, sinon texte par défaut (#66 à #78)
 
 const FRONTEND_URL = process.env.FRONTEND_URL || 'https://e-vendstudio.ca';
@@ -60,7 +61,7 @@ function decider(a, c, now) {
   if (c.sansAbonnement) return actions;                                  // cagnotte : jamais d'abonnement
   const apres = (d) => !!d && new Date(d).getTime() <= now.getTime();
   const dans = (d, ms) => !!d && new Date(d).getTime() - now.getTime() <= ms;
-  const aStripe = !!a.stripe_subscription_id;
+  const aStripe = !!a.stripe_subscription_id || !!a.paypal_en_service;   // moyen de paiement en service : carte Stripe OU PayPal
   // « libre » = vraiment rien à payer (gratuité accordée, ou prix à 0 $ sans aucun avertissement)
   const libre = !!c.gratuite || (c.totalHT <= 0 && c.avertissements === 0 && c.famille !== null && c.famille !== 'inconnue');
   // À payer mais impossible de facturer proprement (template inconnu, prix non réglé) : on n'agit pas, on alerte
@@ -129,7 +130,7 @@ function rappelGratuite(r) {
 // ─────────────────────────────────────────────────────────────
 const SQL_ABO = `SELECT DISTINCT ON (a.gestionnaire_id) a.*, g.email, g.nom, g.nom_boutique,
          EXISTS (SELECT 1 FROM abonnements_paiements p WHERE p.gestionnaire_id = a.gestionnaire_id AND p.statut = 'paye' AND COALESCE(p.montant_total, 0) > 0)
-         OR EXISTS (SELECT 1 FROM abonnements_studio s2 WHERE s2.gestionnaire_id = a.gestionnaire_id AND s2.stripe_subscription_id IS NOT NULL) AS a_deja_paye
+         OR EXISTS (SELECT 1 FROM abonnements_studio s2 WHERE s2.gestionnaire_id = a.gestionnaire_id AND (s2.stripe_subscription_id IS NOT NULL OR (s2.paypal_subscription_id IS NOT NULL AND s2.paypal_statut IS DISTINCT FROM 'APPROVAL_PENDING'))) AS a_deja_paye
     FROM abonnements_studio a JOIN gestionnaires g ON g.id = a.gestionnaire_id`;
 const SQL_ORDRE = ' ORDER BY a.gestionnaire_id, a.created_at DESC, a.id DESC';
 
@@ -201,7 +202,7 @@ async function executer(action, a, calcul) {
 
     case 'sync_stripe': {
       const r = await synchroniserPrixStripe(gid, { calcul });
-      if (r.change) console.log(`   💲 Prix Stripe mis à jour (${r.ancien_cents} → ${r.nouveau_cents} ¢) → ${label}`);
+      if (r.change) console.log(`   💲 Prix mis à jour${r.approbation ? ' (approbation PayPal demandée)' : ''} (${r.ancien_cents} → ${r.nouveau_cents} ¢) → ${label}`);
       break;
     }
 
@@ -220,7 +221,7 @@ async function executer(action, a, calcul) {
         `SELECT 1 FROM abonnements_studio a
           WHERE a.id = $1 AND a.statut = 'expire' AND a.rappel_suppression_90j_envoye = TRUE AND a.suspendu_le <= NOW() - INTERVAL '${JOURS_AVANT_SUPPR} days'
             AND NOT EXISTS (SELECT 1 FROM abonnements_paiements p WHERE p.gestionnaire_id = a.gestionnaire_id AND p.statut = 'paye' AND COALESCE(p.montant_total, 0) > 0)
-            AND NOT EXISTS (SELECT 1 FROM abonnements_studio s2 WHERE s2.gestionnaire_id = a.gestionnaire_id AND s2.stripe_subscription_id IS NOT NULL)`, [a.id]);
+            AND NOT EXISTS (SELECT 1 FROM abonnements_studio s2 WHERE s2.gestionnaire_id = a.gestionnaire_id AND (s2.stripe_subscription_id IS NOT NULL OR (s2.paypal_subscription_id IS NOT NULL AND s2.paypal_statut IS DISTINCT FROM 'APPROVAL_PENDING')))`, [a.id]);
       if (!v.rows.length) { console.log(`   ⛔ Suppression annulée (conditions non remplies) → ${label}`); break; }
       await pool.query('DELETE FROM gestionnaires WHERE id = $1', [gid]);   // le ON DELETE CASCADE s'occupe des données liées
       console.log(`   🗑️  Compte supprimé définitivement : ${label}`);
@@ -245,6 +246,7 @@ async function traiterLigne(a, now) {
 
 /** Traite UN gestionnaire (appelé par l'admin juste après un rabais ou une gratuité : effet immédiat, sans attendre 3 h). */
 async function traiterGestionnaire(gestionnaireId) {
+  await paypal.prete;
   const gid = parseInt(gestionnaireId, 10);
   if (!Number.isInteger(gid) || gid <= 0) return [];
   const r = await pool.query(`${SQL_ABO} WHERE a.gestionnaire_id = $1${SQL_ORDRE}`, [gid]);
@@ -257,7 +259,7 @@ async function rappelsGratuite() {
   const r = await pool.query(
     `SELECT gr.id, gr.gestionnaire_id, to_char(gr.date_fin, 'YYYY-MM-DD') AS date_fin_txt, gr.rappel_14j_envoye, gr.rappel_7j_envoye,
             g.email, g.nom, g.nom_boutique,
-            EXISTS (SELECT 1 FROM abonnements_studio s WHERE s.gestionnaire_id = gr.gestionnaire_id AND s.stripe_subscription_id IS NOT NULL AND s.statut IN ('actif','impaye')) AS a_carte
+            EXISTS (SELECT 1 FROM abonnements_studio s WHERE s.gestionnaire_id = gr.gestionnaire_id AND (s.stripe_subscription_id IS NOT NULL OR s.paypal_en_service) AND s.statut IN ('actif','impaye')) AS a_carte
        FROM abonnements_gratuite gr JOIN gestionnaires g ON g.id = gr.gestionnaire_id
       WHERE gr.actif = TRUE AND gr.type_gratuite = 'temporaire' AND gr.date_fin IS NOT NULL
         AND gr.date_fin >= $1::date AND gr.date_fin <= $1::date + 14`, [jour]);
@@ -286,6 +288,7 @@ async function rappelsGratuite() {
 
 async function executerQuotidien() {
   console.log('\n⏰ Cron abonnements Studio — passe quotidienne...');
+  await paypal.prete;   // les colonnes PayPal existent avant toute requête
   const now = new Date();
   let total = 0, actions = 0, erreurs = 0;
   try {
@@ -365,5 +368,6 @@ router.get('/statut-essais', authenticateToken, isAdmin, async (req, res) => {
 module.exports = router;
 module.exports.demarrer = demarrer;
 module.exports.traiterGestionnaire = traiterGestionnaire;
+module.exports.decider = decider;   // fonction pure, testée à part
 module.exports.executerQuotidien = executerQuotidien;
 module.exports.__test = { decider, rappelGratuite, maintenantToronto, joursEntre };

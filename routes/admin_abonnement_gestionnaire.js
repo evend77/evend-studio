@@ -45,7 +45,7 @@ async function journal(req, action, gid, details) {
   } catch (e) { /* le journal est facultatif : il ne bloque jamais l'action */ }
 }
 
-// Après un rabais ou une gratuité : effet IMMÉDIAT (prix Stripe + état du compte), sans attendre le cron de 3 h. Ne bloque jamais la réponse.
+// Après un rabais ou une gratuité : effet IMMÉDIAT (prix Stripe ou PayPal + état du compte), sans attendre le cron de 3 h. Ne bloque jamais la réponse.
 async function appliquerMaintenant(gid) {
   try { await synchroniserPrixStripe(gid); } catch (e) { console.error('⚠️  Synchro Stripe (admin) :', e.message); }
   try { await require('./cron_abonnements_studio').traiterGestionnaire(gid); } catch (e) { console.error('⚠️  Mise à jour du compte (admin) :', e.message); }
@@ -69,7 +69,17 @@ router.get('/:id/abonnement', ...garde, async (req, res) => {
       pool.query(`SELECT id, type_gratuite, date_fin, actif, note_admin, created_at, retiree_le
                     FROM abonnements_gratuite WHERE gestionnaire_id = $1 ORDER BY created_at DESC, id DESC LIMIT 20`, [gid]),
     ]);
-    res.json({ success: true, calcul, rabais: rabais.rows, gratuites: gratuites.rows });
+    // Moyen de paiement en service (carte Stripe ou PayPal) — lecture seule, pour l'admin
+    let paiement = { moyen: null };
+    try {
+      const a = (await pool.query(`SELECT stripe_subscription_id, paypal_subscription_id, paypal_statut, paypal_en_service, paypal_courriel_payeur, paypal_montant, paypal_montant_attente
+                                    FROM abonnements_studio WHERE gestionnaire_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1`, [gid])).rows[0];
+      if (a) {
+        if (a.paypal_en_service) paiement = { moyen: 'paypal', paypal_courriel: a.paypal_courriel_payeur || null, montant: a.paypal_montant === null ? null : Number(a.paypal_montant), montant_attente: a.paypal_montant_attente === null ? null : Number(a.paypal_montant_attente) };
+        else if (a.stripe_subscription_id) paiement = { moyen: 'stripe' };
+      }
+    } catch (e) { /* colonnes PayPal pas encore créées : on n'affiche rien */ }
+    res.json({ success: true, calcul, rabais: rabais.rows, gratuites: gratuites.rows, paiement });
   } catch (e) { repondreErreur(res, e, 'GET abonnement gestionnaire'); }
 });
 

@@ -18,6 +18,8 @@ const { authenticateToken, isAdmin } = require('../middleware/auth');
 const { calculerTaxes, getTauxTaxes } = require('../src/utils/monetisationPub');
 const { calculerAbonnement } = require('../services/abonnement_calcul');       // SOURCE UNIQUE du montant (famille, add-ons, rabais, gratuité, taxes)
 const { synchroniserPrixStripe } = require('../services/abonnement_stripe');
+const paypal = require('../services/paypal_abonnement');                 // PayPal de la plateforme (abonnements payés par PayPal)
+const paypalConfig = require('../services/paypal_plateforme');
 const { envoyerCourrielAbonnement } = require('../services/courriels_abonnement');   // modèles de l'admin, sinon texte par défaut (#77 annulé, #78 réactivé)
 
 // Courriel à un gestionnaire, sans jamais faire échouer l'action en cours
@@ -391,8 +393,8 @@ router.post('/options/:code/activer', authenticateToken, async (req, res) => {
     );
 
     // Si l'abonnement est actif, mettre à jour le Price Stripe
-    if (abo.statut === 'actif' && abo.stripe_subscription_id) {
-      await synchroniserPrixStripe(gestionnaireId);   // montant final recalculé, sans prorata
+    if (abo.statut === 'actif' && (abo.stripe_subscription_id || abo.paypal_en_service)) {
+      await synchroniserPrixStripe(gestionnaireId);   // montant final recalculé, sans prorata (délègue à PayPal si le gestionnaire paie par PayPal)
     }
 
     res.json({ success: true });
@@ -424,7 +426,7 @@ router.delete('/options/:code', authenticateToken, async (req, res) => {
     );
 
     // Mettre à jour Stripe si abonnement actif
-    if (abo.statut === 'actif' && abo.stripe_subscription_id) {
+    if (abo.statut === 'actif' && (abo.stripe_subscription_id || abo.paypal_en_service)) {
       await synchroniserPrixStripe(gestionnaireId);
     }
 
@@ -457,6 +459,8 @@ router.post('/annuler', authenticateToken, async (req, res) => {
     if (abo.stripe_subscription_id) {
       await stripe.subscriptions.update(abo.stripe_subscription_id, { cancel_at_period_end: true });
     }
+    // PayPal : les prélèvements s'arrêtent tout de suite ; le site reste actif jusqu'à periode_fin (déjà payée), comme avec Stripe
+    if (abo.paypal_en_service) await paypal.annuler(abo, 'Annulation demandée par le gestionnaire');
 
     // Sans période payée (abonnement gratuit, sans carte) : la fin est immédiate
     const maj = await pool.query(
@@ -494,6 +498,10 @@ router.get('/mon-etat', authenticateToken, async (req, res) => {
       `SELECT * FROM abonnements_studio WHERE gestionnaire_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1`, [gid]);
     const abo = aboRes.rows[0] || null;
     const calcul = await calculerAbonnement(gid);
+    const aPaypal = !!(abo && abo.paypal_en_service);
+    const aCarte = !!(abo && abo.stripe_subscription_id) || aPaypal;   // moyen de paiement en service (carte Stripe OU PayPal)
+    let paypalDisponible = false;
+    try { paypalDisponible = await paypalConfig.disponible(); } catch (e) { /* PayPal non configuré */ }
 
     let etat;
     if (calcul.sans_abonnement) etat = 'sans_abonnement';
@@ -501,7 +509,7 @@ router.get('/mon-etat', authenticateToken, async (req, res) => {
     else if (abo.statut === 'expire' || abo.statut === 'a_supprimer') etat = 'expire';
     else if (abo.statut === 'annule') etat = 'annule';
     else if (abo.statut === 'impaye') etat = 'impaye';
-    else if (abo.grace_fin && !abo.stripe_subscription_id) etat = 'grace';
+    else if (abo.grace_fin && !aCarte) etat = 'grace';
     else if (abo.statut === 'essai') etat = 'essai';
     else etat = calcul.gratuite ? 'gratuit' : 'actif';
 
@@ -510,7 +518,13 @@ router.get('/mon-etat', authenticateToken, async (req, res) => {
     res.json({
       success: true,
       etat,
-      a_carte: !!(abo && abo.stripe_subscription_id),
+      a_carte: aCarte,
+      moyen_paiement: aPaypal ? 'paypal' : (abo && abo.stripe_subscription_id ? 'stripe' : null),
+      paypal_courriel: aPaypal ? abo.paypal_courriel_payeur || null : null,
+      paypal_attente: aPaypal && abo.paypal_montant_attente !== null && abo.paypal_montant_attente !== undefined ? { montant: Number(abo.paypal_montant_attente) } : null,
+      paypal_disponible: paypalDisponible,
+      // Le gestionnaire peut choisir carte ou PayPal quand aucun moyen n'est en service (ou que le compte est suspendu)
+      choix_moyen: paypalDisponible && etat !== 'impaye' && (etat === 'expire' || !aCarte),
       essai_fin: abo ? abo.essai_fin : null,
       jours_essai_restants: abo && abo.statut === 'essai' ? Math.max(0, joursVers(abo.essai_fin) || 0) : null,
       grace_fin: abo ? abo.grace_fin : null,
@@ -519,7 +533,7 @@ router.get('/mon-etat', authenticateToken, async (req, res) => {
       prochain_renouvellement: (etat === 'actif' || etat === 'gratuit') && abo ? abo.periode_fin : null,
       suspendu_le: abo ? abo.suspendu_le : null,
       suppression_prevue: etat === 'expire' ? suppressionPrevue : null,
-      peut_etre_supprime: etat === 'expire' && abo ? !abo.stripe_subscription_id : false,
+      peut_etre_supprime: etat === 'expire' && abo ? (!abo.stripe_subscription_id && !(abo.paypal_subscription_id && abo.paypal_statut !== 'APPROVAL_PENDING')) : false,
       gratuite: calcul.gratuite || null,
       famille: calcul.famille,
       template_id: calcul.template_id,
@@ -553,6 +567,27 @@ router.post('/reactiver', authenticateToken, async (req, res) => {
       `SELECT * FROM abonnements_studio WHERE gestionnaire_id = $1 AND statut != 'a_supprimer' ORDER BY created_at DESC, id DESC LIMIT 1`, [gid]);
     if (!aboRes.rows.length) return res.status(404).json({ error: 'Aucun abonnement trouvé.' });
     const abo = aboRes.rows[0];
+
+    // 0) PayPal : choisi par le gestionnaire (moyen = 'paypal'), ou déjà son moyen habituel (jamais de carte Stripe)
+    const moyen = req.body && req.body.moyen === 'paypal' ? 'paypal' : null;
+    if (moyen === 'paypal' || (!req.body?.moyen && abo.paypal_subscription_id && abo.paypal_statut !== 'APPROVAL_PENDING' && !abo.stripe_customer_id)) {
+      try {
+        if (abo.statut === 'impaye' && abo.paypal_en_service) {
+          // Paiement PayPal refusé : le gestionnaire change son moyen de paiement dans son compte PayPal (paiements automatiques)
+          const sandbox = (await paypalConfig.lire()).sandbox;
+          return res.json({ success: true, mode: 'paypal_gerer', url: sandbox ? 'https://www.sandbox.paypal.com/myaccount/autopay/' : 'https://www.paypal.com/myaccount/autopay/' });
+        }
+        if (abo.statut === 'actif' && abo.paypal_en_service) return res.status(400).json({ error: 'Rien à réactiver : votre abonnement est déjà en règle.' });
+        // Annulé avec une période déjà payée : le premier prélèvement n'a lieu qu'à la fin de cette période
+        const debutLe = abo.statut === 'annule' && abo.periode_fin && new Date(abo.periode_fin).getTime() > Date.now() ? abo.periode_fin : undefined;
+        const r = await paypal.demarrer(gid, { debutLe });
+        return res.json({ success: true, mode: 'paiement', url: r.url });
+      } catch (e) {
+        if (e.code === 'GRATUIT') { /* abonnement gratuit : on continue avec le chemin normal ci-dessous */ }
+        else if (['MONTANT_NUL', 'SANS_ABONNEMENT', 'PAYPAL_INDISPONIBLE', 'DEJA_ACTIF'].includes(e.code)) return res.status(e.code === 'DEJA_ACTIF' ? 409 : 400).json({ error: e.message, code: e.code });
+        else { console.error('❌ POST /reactiver (PayPal):', e.message); return res.status(500).json({ error: 'Le paiement par PayPal est momentanément indisponible. Réessayez dans un moment.' }); }
+      }
+    }
 
     // 1) Annulation en attente et période encore payée : on la retire
     if (abo.statut === 'annule' && abo.stripe_subscription_id && abo.periode_fin && new Date(abo.periode_fin).getTime() > Date.now()) {

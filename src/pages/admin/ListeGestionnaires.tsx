@@ -1259,6 +1259,7 @@ function ModaleAbonnement({ gestionnaire, onFermer, onMessage }: {
   const [calcul, setCalcul] = useState<AboCalcul | null>(null);
   const [rabais, setRabais] = useState<AboRabais[]>([]);
   const [gratuites, setGratuites] = useState<AboGratuite[]>([]);
+  const [paiement, setPaiement] = useState<{ moyen: 'stripe' | 'paypal' | null; paypal_courriel?: string | null; montant?: number | null; montant_attente?: number | null }>({ moyen: null });
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState('');
   const [envoi, setEnvoi] = useState(false);
@@ -1282,7 +1283,7 @@ function ModaleAbonnement({ gestionnaire, onFermer, onMessage }: {
       const res = await fetch(base, { headers: entetes() });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Erreur de chargement.');
-      setCalcul(data.calcul); setRabais(data.rabais || []); setGratuites(data.gratuites || []); setErreur('');
+      setCalcul(data.calcul); setRabais(data.rabais || []); setGratuites(data.gratuites || []); setPaiement(data.paiement || { moyen: null }); setErreur('');
     } catch (e: any) { setErreur(e && e.message ? e.message : 'Erreur de chargement.'); }
     setChargement(false);
   };
@@ -1368,6 +1369,17 @@ function ModaleAbonnement({ gestionnaire, onFermer, onMessage }: {
               {calcul.avertissements.map((a, i) => (
                 <p key={i} style={{ margin: '8px 0 0', fontSize: '12px', color: '#b45309', backgroundColor: '#fef3c7', borderRadius: '8px', padding: '6px 10px' }}>⚠️ {a}</p>
               ))}
+              <p style={{ margin: '10px 0 0', fontSize: '12px', color: '#374151' }}>
+                <strong>Moyen de paiement :</strong>{' '}
+                {paiement.moyen === 'paypal'
+                  ? `🅿️ PayPal${paiement.paypal_courriel ? ` (${paiement.paypal_courriel})` : ''}${paiement.montant !== null && paiement.montant !== undefined ? ` — ${argent(paiement.montant)} par mois, taxes comprises` : ''}`
+                  : paiement.moyen === 'stripe' ? '💳 Carte (Stripe)' : 'Aucun pour le moment'}
+              </p>
+              {paiement.moyen === 'paypal' && paiement.montant_attente !== null && paiement.montant_attente !== undefined && (
+                <p style={{ margin: '6px 0 0', fontSize: '12px', color: '#1e40af', backgroundColor: '#eff6ff', borderRadius: '8px', padding: '6px 10px' }}>
+                  ⏳ Le gestionnaire doit approuver chez PayPal le nouveau montant de {argent(paiement.montant_attente)} : d'ici là, PayPal prélève l'ancien montant.
+                </p>
+              )}
             </div>
           )}
 
