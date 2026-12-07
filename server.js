@@ -263,6 +263,8 @@ app.use('/api/studio-forfaits', studioForfaitsRoutes);
 app.use('/api/vitrines-addons', require('./routes/vitrines_addons_gestionnaire'));
 app.use('/api/admin/vitrines-addons', require('./routes/vitrines_addons_admin'));
 app.use('/api/admin/modeles-documents', require('./routes/modeles_documents'));   // Modèles de documents (facture d'abonnement, etc.) — ADMIN
+app.use('/api/gestionnaire/progression-config', require('./routes/progression_config'));   // Guide « Vos prochaines étapes » (gestionnaire)
+app.use('/api/admin/progression', require('./routes/admin_progression'));   // Config aide inscription (ADMIN)
 // Add-ons vitrine « Favicon » et « App installable » (public + gestionnaire)
 app.use('/api/vitrines-favicon', require('./routes/vitrines_favicon_routes'));
 app.use('/api/vitrines-pwa', require('./routes/vitrines_pwa_routes'));

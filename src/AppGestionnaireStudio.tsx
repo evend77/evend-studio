@@ -5,6 +5,7 @@ import PageChoisirTemplate        from './pages/gestionnaire/PageChoisirTemplate
 import ConfigTemplate          from './pages/gestionnaire/ConfigTemplate';
 import MonDomaine          from './pages/gestionnaire/MonDomaine';
 import MesServices         from './pages/gestionnaire/MesServices';
+import ProgressionConfig     from './pages/gestionnaire/ProgressionConfig';
 import ImportEvend          from './pages/gestionnaire/ImportEvend';
 import ModalUnsplash from './components/ModalUnsplash';
 import BandeauEssai  from './components/BandeauEssai';
@@ -2611,6 +2612,7 @@ function AppGestionnaire({ onLogout, gestionnaireUser, isAdminImpersonation = fa
             onHauteur={setHauteurBandeauEssai}
           />
           <div className="scrollable-area" style={{ paddingTop: `${56 + (banniereVendeurActive && banniereVendeurMessage ? Number(banniereVendeurHauteur) : 0) + (gestionnaire.premiere_verification_faite === true && gestionnaire.email_verifie === false ? HAUTEUR_BANNIERE_EMAIL : 0) + hauteurBandeauEssai}px`, backgroundColor: pageActive === 'studio-choisir-template' ? '#0d0d12' : ((pageActive === 'mv-premium-plan' || pageActive === 'vitrine-plan' || (estSolo && (pageActive === 'premium-plan' || pageActive === 'simplisse-plan' || pageActive === 'mode-plan' || pageActive === 'beaute-plan')) || (pageActive === 'dashboard' && !aucunTemplate)) ? '#0c1328' : undefined) }}>
+            <ProgressionConfig naviguerVers={setPageActive} pageActive={pageActive} rechargerCle={templateActif} />
             {renderPage()}
           </div>
           <div className="footer-fixed" style={footerFixedStyle}>{footerText}</div>

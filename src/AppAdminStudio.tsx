@@ -28,6 +28,7 @@ import GestionEncheres       from './pages/admin/GestionEncheres';
 import ConfigurationStripe    from './pages/admin/ConfigurationStripe';
 import ConfigurationPaypal    from './pages/admin/ConfigurationPaypal';
 import ConfigurationWishList  from './pages/admin/ConfigurationWishList';
+import ConfigAideInscription  from './pages/admin/ConfigAideInscription';
 import ConfigurationParutionFutur from './pages/admin/ConfigurationParutionFutur';
 import ConfigurationMakeOffer    from './pages/admin/ConfigurationMakeOffer';
 import ModelesCourriel      from './pages/admin/ModelesCourriel';
@@ -234,6 +235,7 @@ const NAV_ITEMS: NavItem[] = [
       { id: 'plateforme-stripe',      label: 'Configuration Stripe',     icon: '💳' },
       { id: 'plateforme-paypal',      label: 'Configuration PayPal',     icon: '🅿️' },
       { id: 'plateforme-wishlist',    label: 'Configuration Wish List', icon: '❤️' },
+      { id: 'plateforme-aide-inscription', label: 'Config aide inscription', icon: '🚀' },
       { id: 'plateforme-emails',      label: 'Modèles de courriels',   icon: '📧' },
       { id: 'plateforme-documents',   label: 'Modèles documents',      icon: '📄' },
       { id: 'plateforme-integration', label: 'Integration de code',    icon: '🔌' },
@@ -795,6 +797,8 @@ function AppAdminContent({ onLogout, onImpersonate, onImpersonateAcheteur, onImp
         return <ConfigurationPaypal naviguerVers={naviguerVers} />;
       case 'plateforme-wishlist':
         return <ConfigurationWishList naviguerVers={naviguerVers} />;
+      case 'plateforme-aide-inscription':
+        return <ConfigAideInscription naviguerVers={naviguerVers} />;
       case 'plateforme-mon-forfait':
         return <MonForfaitPlateforme naviguerVers={naviguerVers} />;
 
