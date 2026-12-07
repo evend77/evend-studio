@@ -1,4 +1,4 @@
-// services/email.js
+// CHEMIN : services/email.js
 // Service d'envoi de courriels côté BACKEND uniquement — les clés AWS ne doivent
 // JAMAIS être exposées côté frontend (voir REACT_APP_AWS_* dans l'ancien
 // src/services/emailService.js — à supprimer, c'était une fuite de clés).
@@ -305,6 +305,8 @@ async function envoyerEmailModele(numero, destinataire, variables = {}) {
 
   const source = process.env.FROM_EMAIL || 'contact@e-vend.ca';
   const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  // Nom affiché dans la boîte du destinataire (au lieu de l'adresse brute). Modifiable via FROM_NAME.
+  const nomExpediteur = (process.env.FROM_NAME || 'e-Vend Studio').replace(/[\r\n"<>]/g, '');
 
   if (!destinataire || !EMAIL_REGEX.test(String(destinataire).trim())) {
     throw new Error(`Adresse destinataire invalide ou vide pour le modèle #${numero} : "${destinataire}"`);
@@ -319,7 +321,7 @@ async function envoyerEmailModele(numero, destinataire, variables = {}) {
       Subject: { Data: sujetFinal, Charset: 'UTF-8' },
       Body: { Html: { Data: htmlFinal, Charset: 'UTF-8' } },
     },
-    Source: source,
+    Source: `"${nomExpediteur}" <${source}>`,
   }));
 }
 
