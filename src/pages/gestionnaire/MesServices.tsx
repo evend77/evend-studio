@@ -1,13 +1,16 @@
-// src/pages/gestionnaire/MesServices.tsx
+// CHEMIN : src/pages/gestionnaire/MesServices.tsx
 // e-Vend Studio — Page "Mes services"
 // Affiche le détail complet de l'abonnement mensuel du gestionnaire :
 // forfait de base + options actives + taxes TPS/TVQ
 
 import React, { useState, useEffect } from 'react';
 import FacturePopupAbonnement from '../../components/FacturePopupAbonnement';
+import { chargerPrixSite } from './VitrinePlan';   // même source que « Mon plan & add-ons » (prix du site)
+import { TEMPLATES } from '../PageTemplates';
 
 interface Props {
   gestionnaireId: number;
+  templateId?: string;   // template actif du site (sert au prix d'un site vitrine)
 }
 
 interface Ligne {
@@ -18,6 +21,7 @@ interface Ligne {
   prix_ht: number;
   actif: boolean;
   inclus?: boolean;   // add-on compris dans le forfait (0,00 $)
+  partage?: boolean;  // add-on à revenu partagé (aucun montant fixe)
 }
 
 interface Abonnement {
@@ -27,6 +31,7 @@ interface Abonnement {
   periode_debut: string | null;
   periode_fin: string | null;
   stripe_subscription_id: string | null;
+  paypal_en_service?: boolean | null;   // true = payé par PayPal (pas de portail carte)
   forfait_nom: string | null;
   jours_essai_restants: number | null;
 }
@@ -63,6 +68,13 @@ interface FactureHistorique {
 
 type Vue = 'services' | 'options' | 'factures';
 
+// Thème sombre — même apparence que « Mon plan & add-ons » (VitrinePlan)
+const BLEU = '#2563eb';
+const D = {
+  carte: 'rgba(255,255,255,0.04)', bord: 'rgba(255,255,255,0.1)',
+  texte: '#ffffff', texte2: 'rgba(255,255,255,0.78)', discret: 'rgba(255,255,255,0.5)',
+};
+
 // Miroir du catalogue défini dans BrandingEtOptions.tsx — nécessaire ici pour
 // transformer les options actives (table options_gestionnaire) en lignes de
 // facturation affichables, puisque ce système est séparé de abonnements_studio.
@@ -72,7 +84,7 @@ const ADDONS_CATALOGUE: { id: string; nom: string; prix_ht: number }[] = [
   { id: 'popup_annonce',    nom: 'Popup Annonce',            prix_ht: 3 },
 ];
 
-export default function MesServices({ gestionnaireId }: Props) {
+export default function MesServices({ gestionnaireId, templateId }: Props) {
   const [abonnement, setAbonnement] = useState<Abonnement | null>(null);
   const [lignes, setLignes] = useState<Ligne[]>([]);
   const [totaux, setTotaux] = useState<Totaux | null>(null);
@@ -134,10 +146,34 @@ export default function MesServices({ gestionnaireId }: Props) {
       ] : [];
       setCodesMV(mv ? (mvData.addons || []).map((a: any) => a.code) : []);
 
+      // 🟢 Site VITRINE : même source que « Mon plan & add-ons » → prix du site + add-ons achetés.
+      // Isolé dans un try/catch : si ça échoue, le reste de la page continue de fonctionner.
+      let lignesVitrine: Ligne[] = [];
+      if (!mv && templateId) {
+        try {
+          const vr = await fetch('/api/vitrines-addons/mon-etat', { headers: { Authorization: `Bearer ${token()}` }, credentials: 'include' });
+          if (vr.ok) {
+            const etatV = await vr.json();
+            const prixSite = await chargerPrixSite(templateId);
+            const nomTpl = TEMPLATES.find((t: any) => t.id === templateId)?.nom || templateId;
+            if (prixSite && Array.isArray(etatV?.addons)) {
+              lignesVitrine = [
+                { id: -4000, type: 'forfait', code: templateId, nom: `Site vitrine — ${nomTpl}`, prix_ht: Number(prixSite.nombre) || 0, actif: true },
+                ...etatV.addons.filter((a: any) => a.achete).map((a: any, i: number) => ({
+                  id: -4001 - i, type: 'addon', code: a.code, nom: `${a.emoji || ''} ${a.nom}`.trim(),
+                  prix_ht: a.revenu_partage ? 0 : (parseFloat(String(a.prix_ht)) || 0), actif: true, partage: !!a.revenu_partage,
+                })),
+              ];
+            }
+          }
+        } catch { /* silencieux : la page reste utilisable */ }
+      }
+      const estVitrine = lignesVitrine.length > 0;
+
       // Transformer les options actives (booléens) en lignes de facturation affichables
       // Pour un multi-vendeur, ces add-ons (Cacher le branding, Vérificateur d'âge, Popup) sont déjà dans les lignes du forfait MV
       const lignesAddons: Ligne[] = ADDONS_CATALOGUE
-        .filter(a => !mv && !!addonsData?.[a.id])
+        .filter(a => !mv && !estVitrine && !!addonsData?.[a.id])
         .map(a => ({ id: -1000 - ADDONS_CATALOGUE.indexOf(a), type: 'addon', code: a.id, nom: a.nom, prix_ht: a.prix_ht, actif: true }));
 
       // Chaque bloc de messages acheté ce cycle = sa propre ligne, pour la transparence
@@ -151,8 +187,8 @@ export default function MesServices({ gestionnaireId }: Props) {
       }));
 
       // Un forfait MV remplace toute ligne « forfait » héritée de l'ancien système (évite le double comptage)
-      const lignesAbo = (aboData.lignes || []).filter((l: Ligne) => !(mv && l.type === 'forfait'));
-      const lignesCombinees = [...lignesAbo, ...lignesMV, ...lignesAddons, ...lignesBlocs];
+      const lignesAbo = (aboData.lignes || []).filter((l: Ligne) => !((mv || estVitrine) && l.type === 'forfait'));
+      const lignesCombinees = [...lignesAbo, ...lignesMV, ...lignesVitrine, ...lignesAddons, ...lignesBlocs];
       setAbonnement(aboData.abonnement);
       setLignes(lignesCombinees);
 
@@ -167,7 +203,7 @@ export default function MesServices({ gestionnaireId }: Props) {
         setTotaux(null);
       }
 
-      setOptions(optData || []);
+      setOptions(Array.isArray(optData) ? optData : []);
       setFactures(facturesData.factures || []);
     } catch {
       setMessage({ type: 'error', texte: 'Erreur lors du chargement.' });
@@ -175,7 +211,7 @@ export default function MesServices({ gestionnaireId }: Props) {
     setChargement(false);
   };
 
-  useEffect(() => { charger(); }, []);
+  useEffect(() => { charger(); }, [templateId]);
 
   // Revenu pub du cycle de facturation en cours (periode_debut réel de Stripe → aujourd'hui).
   // Pendant l'essai gratuit, aucun abonnement Stripe actif n'existe encore (periode_debut est
@@ -268,7 +304,8 @@ export default function MesServices({ gestionnaireId }: Props) {
     setActionEnCours(null);
   };
 
-  const fmt = (n: number) => n.toFixed(2).replace('.', ',') + ' $';
+  // PostgreSQL renvoie les montants (NUMERIC) en texte ("5.00") : on convertit toujours avant d'afficher.
+  const fmt = (n: number | string | null | undefined) => (Number(n) || 0).toFixed(2).replace('.', ',') + ' $';
 
   const chargerRevenuPubFacture = async (facture: FactureHistorique) => {
     if (!facture.periode_debut || !facture.periode_fin || revenuPubFacture[facture.id] !== undefined) return;
@@ -310,22 +347,22 @@ export default function MesServices({ gestionnaireId }: Props) {
   };
 
   const statutBadge = (statut: string) => {
-    if (statut === 'essai')   return { label: '⏳ Période d\'essai', couleur: '#f59e0b', bg: '#fffbeb' };
-    if (statut === 'actif')   return { label: '✅ Actif',             couleur: '#10b981', bg: '#ecfdf5' };
-    if (statut === 'annule')  return { label: '🔕 Annulé',           couleur: '#888',    bg: '#f3f4f6' };
-    if (statut === 'impaye')  return { label: '❌ Paiement en échec', couleur: '#dc2626', bg: '#fef2f2' };
-    return { label: statut, couleur: '#888', bg: '#f3f4f6' };
+    if (statut === 'essai')   return { label: '⏳ Période d\'essai', couleur: '#fbbf24', bg: 'rgba(245,158,11,0.16)' };
+    if (statut === 'actif')   return { label: '✅ Actif',             couleur: '#34d399', bg: 'rgba(16,185,129,0.16)' };
+    if (statut === 'annule')  return { label: '🔕 Annulé',           couleur: D.discret, bg: 'rgba(255,255,255,0.08)' };
+    if (statut === 'impaye')  return { label: '❌ Paiement en échec', couleur: '#fca5a5', bg: 'rgba(239,68,68,0.16)' };
+    return { label: statut, couleur: D.discret, bg: 'rgba(255,255,255,0.08)' };
   };
 
   const statutFactureBadge = (statut: string) => {
-    if (statut === 'paye')   return { label: 'Payée',  couleur: '#10b981', bg: '#ecfdf5' };
-    if (statut === 'echoue') return { label: 'Échouée', couleur: '#dc2626', bg: '#fef2f2' };
-    return { label: statut, couleur: '#888', bg: '#f3f4f6' };
+    if (statut === 'paye')   return { label: 'Payée',  couleur: '#34d399', bg: 'rgba(16,185,129,0.16)' };
+    if (statut === 'echoue') return { label: 'Échouée', couleur: '#fca5a5', bg: 'rgba(239,68,68,0.16)' };
+    return { label: statut, couleur: D.discret, bg: 'rgba(255,255,255,0.08)' };
   };
 
   if (chargement) {
     return (
-      <div style={{ padding: 40, textAlign: 'center', color: '#888', fontFamily: "'Inter', sans-serif" }}>
+      <div style={{ padding: 40, textAlign: 'center', color: D.discret, fontFamily: "'Inter', sans-serif" }}>
         Chargement de vos services...
       </div>
     );
@@ -335,30 +372,32 @@ export default function MesServices({ gestionnaireId }: Props) {
     return (
       <div style={{ maxWidth: 600, margin: '60px auto', padding: '0 24px', textAlign: 'center', fontFamily: "'Inter', sans-serif" }}>
         <div style={{ fontSize: 48, marginBottom: 16 }}>📦</div>
-        <h2 style={{ fontSize: 22, fontWeight: 800, color: '#1a1a1a' }}>Aucun service actif</h2>
-        <p style={{ color: '#666', marginTop: 8 }}>Choisissez un template pour démarrer votre essai gratuit de 14 jours.</p>
+        <h2 style={{ fontSize: 22, fontWeight: 800, color: D.texte }}>Aucun service actif</h2>
+        <p style={{ color: D.texte2, marginTop: 8 }}>Choisissez un template pour démarrer votre essai gratuit de 14 jours.</p>
       </div>
     );
   }
 
-  const badge = abonnement ? statutBadge(abonnement?.statut) : { label: '✅ Add-ons actifs', couleur: '#4F46E5', bg: '#eef2ff' };
+  const badge = abonnement ? statutBadge(abonnement?.statut) : { label: '✅ Add-ons actifs', couleur: '#93c5fd', bg: 'rgba(37,99,235,0.25)' };
 
   return (
-    <div style={{ maxWidth: 860, margin: '0 auto', padding: '32px 24px', fontFamily: "'Inter', sans-serif" }}>
+    <div style={{ minHeight: 'calc(100vh - 96px)', padding: '28px 28px 40px', fontFamily: "'Inter', sans-serif", color: D.texte }}>
+     <div style={{ maxWidth: 1180, margin: '0 auto' }}>
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Sora:wght@600;700;800&display=swap');`}</style>
 
       {/* ── En-tête ── */}
-      <div style={{ marginBottom: 28 }}>
-        <h1 style={{ fontSize: 26, fontWeight: 900, color: '#1a1a1a', margin: 0 }}>💼 Mes services</h1>
-        <p style={{ fontSize: 14, color: '#666', marginTop: 4 }}>Détail de votre abonnement mensuel e-Vend Studio</p>
+      <div style={{ background: `linear-gradient(135deg, ${BLEU} 0%, ${BLEU}aa 100%)`, borderRadius: 18, padding: '24px 28px', marginBottom: 20 }}>
+        <h1 style={{ fontFamily: "'Sora',sans-serif", fontSize: 26, fontWeight: 800, color: '#fff', margin: 0 }}>💼 Mes services</h1>
+        <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.88)', margin: '6px 0 0' }}>Détail de votre abonnement mensuel e-Vend Studio · Tous les prix sont en dollars canadiens + taxes applicables</p>
       </div>
 
       {/* ── Message ── */}
       {message && (
         <div style={{
           padding: '12px 16px', borderRadius: 8, marginBottom: 20, fontSize: 13,
-          background: message.type === 'success' ? '#ecfdf5' : '#fef2f2',
+          background: message.type === 'success' ? 'rgba(16,185,129,0.14)' : 'rgba(239,68,68,0.14)',
           border: `1px solid ${message.type === 'success' ? '#10b981' : '#ef4444'}`,
-          color: message.type === 'success' ? '#065f46' : '#991b1b',
+          color: message.type === 'success' ? '#6ee7b7' : '#fca5a5',
           display: 'flex', justifyContent: 'space-between', alignItems: 'center',
         }}>
           {message.texte}
@@ -369,15 +408,15 @@ export default function MesServices({ gestionnaireId }: Props) {
       {/* ── Bandeau essai ── */}
       {abonnement?.statut === 'essai' && (
         <div style={{
-          background: 'linear-gradient(135deg, #fef3c7 0%, #fff 100%)',
+          background: 'rgba(245,158,11,0.12)',
           border: '2px solid #f59e0b', borderRadius: 12, padding: '16px 20px', marginBottom: 24,
           display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12,
         }}>
           <div>
-            <div style={{ fontWeight: 800, fontSize: 15, color: '#92400e' }}>
+            <div style={{ fontWeight: 800, fontSize: 15, color: '#fcd34d' }}>
               ⏳ Période d'essai gratuite — {abonnement.jours_essai_restants !== null ? `${abonnement.jours_essai_restants} jour(s) restant(s)` : ''}
             </div>
-            <div style={{ fontSize: 12, color: '#a16207', marginTop: 4 }}>
+            <div style={{ fontSize: 12, color: '#fde68a', marginTop: 4 }}>
               Fin de l'essai : {formatDate(abonnement.essai_fin)}. Aucun paiement requis avant cette date.
             </div>
           </div>
@@ -393,22 +432,29 @@ export default function MesServices({ gestionnaireId }: Props) {
 
       {/* ── Bandeau impayé ── */}
       {abonnement?.statut === 'impaye' && (
-        <div style={{ background: '#fef2f2', border: '2px solid #ef4444', borderRadius: 12, padding: '16px 20px', marginBottom: 24, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-          <div style={{ fontWeight: 700, color: '#991b1b' }}>❌ Paiement échoué — Mettez votre carte à jour pour rétablir l'accès.</div>
-          <button onClick={gererPortail} disabled={actionEnCours === 'portail'} style={{ padding: '10px 20px', background: '#dc2626', border: 'none', borderRadius: 8, color: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
-            {actionEnCours === 'portail' ? '⏳...' : 'Mettre à jour la carte →'}
-          </button>
+        <div style={{ background: 'rgba(239,68,68,0.12)', border: '2px solid #ef4444', borderRadius: 12, padding: '16px 20px', marginBottom: 24, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+          <div style={{ fontWeight: 700, color: '#fca5a5' }}>
+            {abonnement?.paypal_en_service
+              ? '❌ Paiement PayPal échoué — Vérifiez le moyen de paiement dans votre compte PayPal pour rétablir l\'accès.'
+              : '❌ Paiement échoué — Mettez votre carte à jour pour rétablir l\'accès.'}
+          </div>
+          {!abonnement?.paypal_en_service && (
+            <button onClick={gererPortail} disabled={actionEnCours === 'portail'} style={{ padding: '10px 20px', background: '#dc2626', border: 'none', borderRadius: 8, color: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
+              {actionEnCours === 'portail' ? '⏳...' : 'Mettre à jour la carte →'}
+            </button>
+          )}
         </div>
       )}
 
       {/* ── Onglets ── */}
-      <div style={{ display: 'flex', gap: 4, marginBottom: 20, background: '#f3f4f6', borderRadius: 10, padding: 4 }}>
+      <div style={{ display: 'flex', gap: 4, marginBottom: 20, background: 'rgba(255,255,255,0.06)', borderRadius: 10, padding: 4 }}>
         {([['services', '📋 Mon abonnement'], ['options', '⚙️ Options disponibles'], ['factures', '🧾 Factures']] as [Vue, string][]).map(([id, label]) => (
           <button key={id} onClick={() => setVue(id)} style={{
             flex: 1, padding: '9px 16px', border: 'none', borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: 'pointer',
-            background: vue === id ? '#fff' : 'transparent',
-            color: vue === id ? '#4F46E5' : '#888',
-            boxShadow: vue === id ? '0 1px 4px rgba(0,0,0,0.08)' : 'none',
+            background: vue === id ? BLEU : 'transparent',
+            color: vue === id ? '#fff' : D.discret,
+            boxShadow: vue === id ? '0 1px 4px rgba(0,0,0,0.3)' : 'none',
+            fontFamily: 'inherit',
           }}>
             {label}
           </button>
@@ -419,26 +465,30 @@ export default function MesServices({ gestionnaireId }: Props) {
       {vue === 'services' && (
         <>
           {/* Carte statut + infos */}
-          <div style={{ background: '#fff', border: '1.5px solid #e5e7eb', borderRadius: 12, padding: 20, marginBottom: 20, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
+          <div style={{ background: D.carte, border: `1px solid ${D.bord}`, borderRadius: 12, padding: 20, marginBottom: 20, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
             <div>
-              <div style={{ fontSize: 11, color: '#888', fontWeight: 700, textTransform: 'uppercase', marginBottom: 6 }}>Statut</div>
+              <div style={{ fontSize: 11, color: D.discret, fontWeight: 700, textTransform: 'uppercase', marginBottom: 6 }}>Statut</div>
               <span style={{ padding: '4px 12px', borderRadius: 20, fontSize: 13, fontWeight: 700, background: badge.bg, color: badge.couleur }}>
                 {badge.label}
               </span>
               {abonnement?.statut === 'actif' && abonnement?.periode_fin && (
-                <div style={{ fontSize: 12, color: '#888', marginTop: 8 }}>Prochain renouvellement : {formatDate(abonnement?.periode_fin)}</div>
+                <div style={{ fontSize: 12, color: D.discret, marginTop: 8 }}>Prochain renouvellement : {formatDate(abonnement?.periode_fin)}</div>
               )}
               {abonnement?.statut === 'annule' && abonnement?.periode_fin && (
-                <div style={{ fontSize: 12, color: '#888', marginTop: 8 }}>Accès conservé jusqu'au : {formatDate(abonnement?.periode_fin)}</div>
+                <div style={{ fontSize: 12, color: D.discret, marginTop: 8 }}>Accès conservé jusqu'au : {formatDate(abonnement?.periode_fin)}</div>
               )}
             </div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', flexWrap: 'wrap' }}>
               {abonnement?.statut === 'actif' && (
                 <>
-                  <button onClick={gererPortail} disabled={!!actionEnCours} style={btnSecondaire}>
-                    {actionEnCours === 'portail' ? '⏳...' : '💳 Gérer la carte'}
-                  </button>
-                  <button onClick={annuler} disabled={!!actionEnCours} style={{ ...btnSecondaire, color: '#dc2626', borderColor: '#fca5a5' }}>
+                  {abonnement?.paypal_en_service ? (
+                    <span style={{ ...btnSecondaire, cursor: 'default', background: 'rgba(255,255,255,0.06)' }}>🅿️ Payé par PayPal</span>
+                  ) : (
+                    <button onClick={gererPortail} disabled={!!actionEnCours} style={btnSecondaire}>
+                      {actionEnCours === 'portail' ? '⏳...' : '💳 Gérer la carte'}
+                    </button>
+                  )}
+                  <button onClick={annuler} disabled={!!actionEnCours} style={{ ...btnSecondaire, color: '#fca5a5', borderColor: 'rgba(239,68,68,0.5)' }}>
                     {actionEnCours === 'annuler' ? '⏳...' : 'Annuler l\'abonnement'}
                   </button>
                 </>
@@ -447,26 +497,26 @@ export default function MesServices({ gestionnaireId }: Props) {
           </div>
 
           {/* Tableau de décomposition */}
-          <div style={{ background: '#fff', border: '1.5px solid #e5e7eb', borderRadius: 12, overflow: 'hidden', marginBottom: 20 }}>
-            <div style={{ padding: '14px 20px', background: '#f8fafc', borderBottom: '1px solid #e5e7eb', fontSize: 12, fontWeight: 700, color: '#888', textTransform: 'uppercase' }}>
+          <div style={{ background: D.carte, border: `1px solid ${D.bord}`, borderRadius: 12, overflow: 'hidden', marginBottom: 20 }}>
+            <div style={{ padding: '14px 20px', background: 'rgba(255,255,255,0.06)', borderBottom: `1px solid ${D.bord}`, fontSize: 12, fontWeight: 700, color: D.discret, textTransform: 'uppercase' }}>
               Détail du mois en cours — {nomMoisEnCours()}
             </div>
 
             {lignes.length === 0 ? (
-              <div style={{ padding: 24, textAlign: 'center', color: '#888', fontSize: 13 }}>Aucun service configuré.</div>
+              <div style={{ padding: 24, textAlign: 'center', color: D.discret, fontSize: 13 }}>Aucun service configuré.</div>
             ) : (
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <tbody>
                   {lignes.map(ligne => (
-                    <tr key={ligne.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
+                    <tr key={ligne.id} style={{ borderBottom: `1px solid ${D.bord}` }}>
                       <td style={{ padding: '14px 20px' }}>
-                        <div style={{ fontSize: 13, fontWeight: 600, color: '#1a1a1a' }}>{ligne.nom}</div>
-                        <div style={{ fontSize: 11, color: '#aaa', marginTop: 2, textTransform: 'uppercase' }}>
+                        <div style={{ fontSize: 13, fontWeight: 600, color: D.texte }}>{ligne.nom}</div>
+                        <div style={{ fontSize: 11, color: D.discret, marginTop: 2, textTransform: 'uppercase' }}>
                           {ligne.type === 'forfait' ? 'Forfait de base' : ligne.inclus ? 'Add-on · inclus dans votre forfait' : ligne.type === 'option' ? 'Option' : ligne.type === 'domaine_externe' ? 'Domaine externe' : 'Add-on'}
                         </div>
                       </td>
-                      <td style={{ padding: '14px 20px', textAlign: 'right', fontWeight: 700, fontSize: 14, color: '#1a1a1a', whiteSpace: 'nowrap' }}>
-                        {ligne.inclus ? <span style={{ color: '#16a34a' }}>Inclus</span> : <>{fmt(parseFloat(String(ligne.prix_ht)))} / mois</>}
+                      <td style={{ padding: '14px 20px', textAlign: 'right', fontWeight: 700, fontSize: 14, color: D.texte, whiteSpace: 'nowrap' }}>
+                        {ligne.inclus ? <span style={{ color: '#34d399' }}>Inclus</span> : ligne.partage ? <span style={{ color: '#93c5fd' }}>Revenu partagé</span> : <>{fmt(parseFloat(String(ligne.prix_ht)))} / mois</>}
                       </td>
                     </tr>
                   ))}
@@ -479,29 +529,29 @@ export default function MesServices({ gestionnaireId }: Props) {
               const revenuPub = revenuPubMois?.revenu || 0;
               const net = totaux.total - revenuPub;
               return (
-                <div style={{ padding: '16px 20px', borderTop: '2px solid #e5e7eb' }}>
+                <div style={{ padding: '16px 20px', borderTop: `2px solid ${D.bord}` }}>
                   <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                     <div style={{ width: 320 }}>
-                      <div style={ligneTotaux}><span style={{ color: '#666' }}>Sous-total</span><span>{fmt(totaux.montant_ht)}</span></div>
-                      <div style={ligneTotaux}><span style={{ color: '#666' }}>TPS (5 %)</span><span>{fmt(totaux.tps)}</span></div>
-                      <div style={ligneTotaux}><span style={{ color: '#666' }}>TVQ (9,975 %)</span><span>{fmt(totaux.tvq)}</span></div>
-                      <div style={{ ...ligneTotaux, fontWeight: 700 }}><span style={{ color: '#666' }}>Total services / mois</span><span>{fmt(totaux.total)}</span></div>
+                      <div style={ligneTotaux}><span style={{ color: D.texte2 }}>Sous-total</span><span>{fmt(totaux.montant_ht)}</span></div>
+                      <div style={ligneTotaux}><span style={{ color: D.texte2 }}>TPS (5 %)</span><span>{fmt(totaux.tps)}</span></div>
+                      <div style={ligneTotaux}><span style={{ color: D.texte2 }}>TVQ (9,975 %)</span><span>{fmt(totaux.tvq)}</span></div>
+                      <div style={{ ...ligneTotaux, fontWeight: 700 }}><span style={{ color: D.texte2 }}>Total services / mois</span><span>{fmt(totaux.total)}</span></div>
 
                       {revenuPubMois && (
                         <>
-                          <div style={{ borderTop: '1px dashed #e5e7eb', margin: '10px 0 6px' }} />
+                          <div style={{ borderTop: `1px dashed ${D.bord}`, margin: '10px 0 6px' }} />
                           <div style={ligneTotaux}>
-                            <span style={{ color: '#666' }}>
+                            <span style={{ color: D.texte2 }}>
                               💰 Revenus publicitaires ({revenuPubMois.clics} clic{revenuPubMois.clics > 1 ? 's' : ''})
                             </span>
-                            <span style={{ color: '#16a34a' }}>− {fmt(revenuPub)}</span>
+                            <span style={{ color: '#34d399' }}>− {fmt(revenuPub)}</span>
                           </div>
                         </>
                       )}
 
                       <div style={{
                         ...ligneTotaux,
-                        background: net >= 0 ? '#4F46E5' : '#16a34a', color: '#fff',
+                        background: net >= 0 ? BLEU : '#16a34a', color: '#fff',
                         padding: '10px 14px', borderRadius: 8, marginTop: 8, fontWeight: 800, fontSize: 16,
                       }}>
                         <span>{net >= 0 ? 'Net à payer / mois' : 'e-Vend Studio vous doit'}</span>
@@ -509,7 +559,7 @@ export default function MesServices({ gestionnaireId }: Props) {
                       </div>
                     </div>
                   </div>
-                  <p style={{ fontSize: 11, color: '#aaa', textAlign: 'right', marginTop: 10 }}>
+                  <p style={{ fontSize: 11, color: D.discret, textAlign: 'right', marginTop: 10 }}>
                     Facturé en dollars canadiens (CAD), taxes comprises.<br />
                     {abonnement?.statut === 'actif' && abonnement?.periode_fin ? `Prochain paiement le ${formatDate(abonnement?.periode_fin)}.` : ''}
                   </p>
@@ -524,24 +574,24 @@ export default function MesServices({ gestionnaireId }: Props) {
       {vue === 'options' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {options.filter(o => !codesMV.includes(o.code)).length === 0 ? (
-            <div style={{ textAlign: 'center', padding: 40, color: '#888' }}>Aucune option disponible pour le moment.</div>
+            <div style={{ textAlign: 'center', padding: 40, color: D.discret }}>Aucune option disponible pour le moment.</div>
           ) : options.filter(o => !codesMV.includes(o.code)).map(opt => (
             <div key={opt.code} style={{
-              background: '#fff', border: `1.5px solid ${opt.activee ? '#4F46E5' : '#e5e7eb'}`,
+              background: D.carte, border: `1px solid ${opt.activee ? BLEU : D.bord}`,
               borderRadius: 12, padding: '16px 20px',
               display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap',
             }}>
               <div style={{ flex: 1 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                  <span style={{ fontSize: 14, fontWeight: 700, color: '#1a1a1a' }}>{opt.nom}</span>
+                  <span style={{ fontSize: 14, fontWeight: 700, color: D.texte }}>{opt.nom}</span>
                   {opt.activee && (
-                    <span style={{ fontSize: 10, fontWeight: 700, background: '#eef2ff', color: '#4F46E5', padding: '2px 8px', borderRadius: 10 }}>ACTIVÉ</span>
+                    <span style={{ fontSize: 10, fontWeight: 700, background: 'rgba(37,99,235,0.25)', color: '#93c5fd', padding: '2px 8px', borderRadius: 10 }}>ACTIVÉ</span>
                   )}
                 </div>
-                <div style={{ fontSize: 12, color: '#666', marginBottom: 6 }}>{opt.description}</div>
-                <div style={{ fontSize: 12, color: '#888' }}>
+                <div style={{ fontSize: 12, color: D.texte2, marginBottom: 6 }}>{opt.description}</div>
+                <div style={{ fontSize: 12, color: D.discret }}>
                   {fmt(opt.prix_ht)} / mois avant taxes
-                  <span style={{ margin: '0 6px', color: '#ddd' }}>·</span>
+                  <span style={{ margin: '0 6px', color: D.bord }}>·</span>
                   {fmt(opt.taxes.total)} / mois taxes incluses
                 </div>
               </div>
@@ -551,8 +601,9 @@ export default function MesServices({ gestionnaireId }: Props) {
                 style={{
                   padding: '9px 18px', border: 'none', borderRadius: 8,
                   fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap',
-                  background: opt.activee ? '#fef2f2' : '#4F46E5',
-                  color: opt.activee ? '#dc2626' : '#fff',
+                  background: opt.activee ? 'rgba(239,68,68,0.16)' : BLEU,
+                  color: opt.activee ? '#fca5a5' : '#fff',
+                  fontFamily: 'inherit',
                 }}
               >
                 {actionEnCours === opt.code ? '⏳...' : opt.activee ? 'Désactiver' : 'Activer'}
@@ -560,7 +611,7 @@ export default function MesServices({ gestionnaireId }: Props) {
             </div>
           ))}
 
-          <p style={{ fontSize: 11, color: '#aaa', textAlign: 'center', marginTop: 8 }}>
+          <p style={{ fontSize: 11, color: D.discret, textAlign: 'center', marginTop: 8 }}>
             Les options activées s'ajoutent à votre montant mensuel dès le prochain cycle de facturation.
           </p>
         </div>
@@ -568,14 +619,14 @@ export default function MesServices({ gestionnaireId }: Props) {
       {/* ══════════ VUE FACTURES (HISTORIQUE) ══════════ */}
       {vue === 'factures' && (
         factures.length === 0 ? (
-          <div style={{ background: '#fff', border: '1.5px solid #e5e7eb', borderRadius: 12, padding: 40, textAlign: 'center', color: '#888', fontSize: 13 }}>
+          <div style={{ background: D.carte, border: `1px solid ${D.bord}`, borderRadius: 12, padding: 40, textAlign: 'center', color: D.discret, fontSize: 13 }}>
             Aucune facture pour le moment. Vos factures apparaîtront ici après votre premier paiement.
           </div>
         ) : (
           <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
             {/* Gauche : liste des mois */}
-            <div style={{ flex: '0 0 260px', background: '#fff', border: '1.5px solid #e5e7eb', borderRadius: 12, overflow: 'hidden' }}>
-              <div style={{ padding: '14px 18px', background: '#f8fafc', borderBottom: '1px solid #e5e7eb', fontSize: 12, fontWeight: 700, color: '#888', textTransform: 'uppercase' }}>
+            <div style={{ flex: '0 0 260px', background: D.carte, border: `1px solid ${D.bord}`, borderRadius: 12, overflow: 'hidden' }}>
+              <div style={{ padding: '14px 18px', background: 'rgba(255,255,255,0.06)', borderBottom: `1px solid ${D.bord}`, fontSize: 12, fontWeight: 700, color: D.discret, textTransform: 'uppercase' }}>
                 Historique
               </div>
               <div style={{ maxHeight: 520, overflowY: 'auto' }}>
@@ -587,15 +638,15 @@ export default function MesServices({ gestionnaireId }: Props) {
                       key={f.id}
                       onClick={() => { setFactureSelectionnee(f.id); chargerRevenuPubFacture(f); }}
                       style={{
-                        padding: '12px 18px', cursor: 'pointer', borderBottom: '1px solid #f3f4f6',
-                        background: selectionnee ? '#eef2ff' : 'transparent',
-                        borderLeft: selectionnee ? '3px solid #4F46E5' : '3px solid transparent',
+                        padding: '12px 18px', cursor: 'pointer', borderBottom: `1px solid ${D.bord}`,
+                        background: selectionnee ? 'rgba(37,99,235,0.2)' : 'transparent',
+                        borderLeft: selectionnee ? `3px solid ${BLEU}` : '3px solid transparent',
                       }}
                     >
-                      <div style={{ fontSize: 13, fontWeight: 700, color: selectionnee ? '#4F46E5' : '#1a1a1a' }}>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: selectionnee ? '#93c5fd' : D.texte }}>
                         {f.periode_debut ? formatDate(f.periode_debut).replace(/^\d+ /, '') : formatDate(f.created_at)}
                       </div>
-                      <div style={{ fontSize: 11, color: '#aaa', marginTop: 2 }}>{f.numero_facture || 'En traitement'}</div>
+                      <div style={{ fontSize: 11, color: D.discret, marginTop: 2 }}>{f.numero_facture || 'En traitement'}</div>
                       <span style={{ display: 'inline-block', marginTop: 4, padding: '2px 8px', borderRadius: 20, fontSize: 10, fontWeight: 700, background: fBadge.bg, color: fBadge.couleur }}>
                         {fBadge.label}
                       </span>
@@ -610,7 +661,7 @@ export default function MesServices({ gestionnaireId }: Props) {
               {(() => {
                 const f = factures.find(x => x.id === factureSelectionnee);
                 if (!f) return (
-                  <div style={{ background: '#fff', border: '1.5px solid #e5e7eb', borderRadius: 12, padding: 40, textAlign: 'center', color: '#888' }}>
+                  <div style={{ background: D.carte, border: `1px solid ${D.bord}`, borderRadius: 12, padding: 40, textAlign: 'center', color: D.discret }}>
                     Sélectionnez un mois à gauche pour voir le détail.
                   </div>
                 );
@@ -620,11 +671,11 @@ export default function MesServices({ gestionnaireId }: Props) {
                 const net = revenuPub ? montantTotal - revenuPub.revenu : null;
 
                 return (
-                  <div style={{ background: '#fff', border: '1.5px solid #e5e7eb', borderRadius: 12, overflow: 'hidden' }}>
-                    <div style={{ padding: '16px 20px', borderBottom: '1px solid #e5e7eb', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 10 }}>
+                  <div style={{ background: D.carte, border: `1px solid ${D.bord}`, borderRadius: 12, overflow: 'hidden' }}>
+                    <div style={{ padding: '16px 20px', borderBottom: `1px solid ${D.bord}`, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 10 }}>
                       <div>
-                        <div style={{ fontSize: 15, fontWeight: 800, color: '#1a1a1a' }}>{f.numero_facture || 'Facture en traitement'}</div>
-                        <div style={{ fontSize: 12, color: '#888', marginTop: 4 }}>
+                        <div style={{ fontSize: 15, fontWeight: 800, color: D.texte }}>{f.numero_facture || 'Facture en traitement'}</div>
+                        <div style={{ fontSize: 12, color: D.discret, marginTop: 4 }}>
                           {f.periode_debut && f.periode_fin ? `Période : ${formatDate(f.periode_debut)} — ${formatDate(f.periode_fin)}` : formatDate(f.created_at)}
                         </div>
                       </div>
@@ -634,21 +685,21 @@ export default function MesServices({ gestionnaireId }: Props) {
                     </div>
 
                     <div style={{ padding: '16px 20px' }}>
-                      <div style={ligneTotaux}><span style={{ color: '#666' }}>Montant des services (facturé)</span><span>{f.montant_total !== null ? fmt(montantTotal) : '—'}</span></div>
+                      <div style={ligneTotaux}><span style={{ color: D.texte2 }}>Montant des services (facturé)</span><span>{f.montant_total !== null ? fmt(montantTotal) : '—'}</span></div>
 
                       {revenuPub ? (
                         <div style={ligneTotaux}>
-                          <span style={{ color: '#666' }}>💰 Revenus publicitaires ({revenuPub.clics} clic{revenuPub.clics > 1 ? 's' : ''})</span>
-                          <span style={{ color: '#16a34a' }}>− {fmt(revenuPub.revenu)}</span>
+                          <span style={{ color: D.texte2 }}>💰 Revenus publicitaires ({revenuPub.clics} clic{revenuPub.clics > 1 ? 's' : ''})</span>
+                          <span style={{ color: '#34d399' }}>− {fmt(revenuPub.revenu)}</span>
                         </div>
                       ) : f.periode_debut && f.periode_fin ? (
-                        <div style={{ fontSize: 12, color: '#aaa', padding: '6px 0' }}>⏳ Chargement des revenus pub...</div>
+                        <div style={{ fontSize: 12, color: D.discret, padding: '6px 0' }}>⏳ Chargement des revenus pub...</div>
                       ) : null}
 
                       {net !== null && (
                         <div style={{
                           ...ligneTotaux,
-                          background: net >= 0 ? '#4F46E5' : '#16a34a', color: '#fff',
+                          background: net >= 0 ? BLEU : '#16a34a', color: '#fff',
                           padding: '10px 14px', borderRadius: 8, marginTop: 10, fontWeight: 800, fontSize: 15,
                         }}>
                           <span>{net >= 0 ? 'Net payé ce mois-là' : 'e-Vend Studio vous devait'}</span>
@@ -659,7 +710,7 @@ export default function MesServices({ gestionnaireId }: Props) {
                       {f.statut === 'paye' && f.numero_facture && (
                         <button
                           onClick={() => setFactureOuverte(f.id)}
-                          style={{ marginTop: 16, width: '100%', padding: '10px 0', border: '1.5px solid #e5e7eb', background: '#fff', borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: 'pointer', color: '#4F46E5' }}
+                          style={{ marginTop: 16, width: '100%', padding: '10px 0', border: `1px solid ${D.bord}`, background: 'rgba(255,255,255,0.06)', borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: 'pointer', color: '#93c5fd', fontFamily: 'inherit' }}
                         >
                           🖨️ Voir la facture officielle
                         </button>
@@ -677,16 +728,17 @@ export default function MesServices({ gestionnaireId }: Props) {
       {factureOuverte !== null && (
         <FacturePopupAbonnement factureId={factureOuverte} onClose={() => setFactureOuverte(null)} />
       )}
+     </div>
     </div>
   );
 }
 
 const btnSecondaire: React.CSSProperties = {
-  padding: '8px 16px', background: '#fff', border: '1.5px solid #e5e7eb',
-  borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer', color: '#444',
+  padding: '8px 16px', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.18)',
+  borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer', color: '#ffffff', fontFamily: 'inherit',
 };
 
 const ligneTotaux: React.CSSProperties = {
   display: 'flex', justifyContent: 'space-between', padding: '5px 0',
-  fontSize: 13, color: '#1a1a1a',
+  fontSize: 13, color: '#ffffff',
 };

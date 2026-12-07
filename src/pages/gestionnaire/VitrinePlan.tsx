@@ -15,7 +15,7 @@ const BLEU = '#2563eb';
 
 interface Props { gestionnaireId: number; templateId: string; onOptionsUpdated?: () => void; }
 interface Etat { addons: ItemVitrine[]; total_ht: number; }
-interface PrixSite { texte: string; nombre: number; }
+export interface PrixSite { texte: string; nombre: number; }
 
 // Thème sombre (même apparence que le multi-vendeur)
 const D = {
@@ -27,7 +27,7 @@ const $ = (n: number) => n.toFixed(2).replace('.', ',') + ' $';
 const lireNombre = (t: string) => { const n = parseFloat((t.match(/\d+(?:[.,]\d+)?/) || ['0'])[0].replace(',', '.')); return Number.isFinite(n) ? n : 0; };
 
 // Même ordre de priorité que « Choisir un template » : prix de la sous-catégorie, sinon prix du template, sinon défaut, sinon Gratuit
-async function chargerPrixSite(templateId: string): Promise<PrixSite | null> {
+export async function chargerPrixSite(templateId: string): Promise<PrixSite | null> {
   const lire = (url: string) => fetch(url).then(r => (r.ok ? r.json() : null)).catch(() => null);
   const [vitrines, prix] = await Promise.all([lire(`${API_BASE}/vitrines/prix`), lire(`${API_BASE}/templates/prix`)]);
   if (!vitrines && !prix) return null;
