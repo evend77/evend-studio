@@ -262,6 +262,7 @@ app.use('/api/studio-forfaits', studioForfaitsRoutes);
 // Add-ons des sites VITRINE (système parallèle) — gestionnaire + admin (prix)
 app.use('/api/vitrines-addons', require('./routes/vitrines_addons_gestionnaire'));
 app.use('/api/admin/vitrines-addons', require('./routes/vitrines_addons_admin'));
+app.use('/api/admin/modeles-documents', require('./routes/modeles_documents'));   // Modèles de documents (facture d'abonnement, etc.) — ADMIN
 // Add-ons vitrine « Favicon » et « App installable » (public + gestionnaire)
 app.use('/api/vitrines-favicon', require('./routes/vitrines_favicon_routes'));
 app.use('/api/vitrines-pwa', require('./routes/vitrines_pwa_routes'));
