@@ -70,6 +70,7 @@ type Vue = 'services' | 'options' | 'factures';
 
 // Thème sombre — même apparence que « Mon plan & add-ons » (VitrinePlan)
 const BLEU = '#2563eb';
+const FOND = '#0c1328';   // fond de la page Vitrine (rgb 12,19,40)
 const D = {
   carte: 'rgba(255,255,255,0.04)', bord: 'rgba(255,255,255,0.1)',
   texte: '#ffffff', texte2: 'rgba(255,255,255,0.78)', discret: 'rgba(255,255,255,0.5)',
@@ -362,7 +363,7 @@ export default function MesServices({ gestionnaireId, templateId }: Props) {
 
   if (chargement) {
     return (
-      <div style={{ padding: 40, textAlign: 'center', color: D.discret, fontFamily: "'Inter', sans-serif" }}>
+      <div style={{ minHeight: 'calc(100vh - 96px)', background: FOND, padding: 40, textAlign: 'center', color: D.discret, fontFamily: "'Inter', sans-serif" }}>
         Chargement de vos services...
       </div>
     );
@@ -370,7 +371,7 @@ export default function MesServices({ gestionnaireId, templateId }: Props) {
 
   if (!abonnement && lignes.length === 0) {
     return (
-      <div style={{ maxWidth: 600, margin: '60px auto', padding: '0 24px', textAlign: 'center', fontFamily: "'Inter', sans-serif" }}>
+      <div style={{ minHeight: 'calc(100vh - 96px)', background: FOND, padding: '60px 24px', textAlign: 'center', fontFamily: "'Inter', sans-serif" }}>
         <div style={{ fontSize: 48, marginBottom: 16 }}>📦</div>
         <h2 style={{ fontSize: 22, fontWeight: 800, color: D.texte }}>Aucun service actif</h2>
         <p style={{ color: D.texte2, marginTop: 8 }}>Choisissez un template pour démarrer votre essai gratuit de 14 jours.</p>
@@ -381,7 +382,8 @@ export default function MesServices({ gestionnaireId, templateId }: Props) {
   const badge = abonnement ? statutBadge(abonnement?.statut) : { label: '✅ Add-ons actifs', couleur: '#93c5fd', bg: 'rgba(37,99,235,0.25)' };
 
   return (
-    <div style={{ minHeight: 'calc(100vh - 96px)', padding: '28px 28px 40px', fontFamily: "'Inter', sans-serif", color: D.texte }}>
+    // Fond sombre PROPRE à la page (même couleur que « Mon plan & add-ons ») : ne dépend pas du fond du tableau de bord.
+    <div style={{ minHeight: 'calc(100vh - 96px)', padding: '28px 28px 40px', fontFamily: "'Inter', sans-serif", color: D.texte, background: FOND, margin: 0, boxSizing: 'border-box' }}>
      <div style={{ maxWidth: 1180, margin: '0 auto' }}>
       <style>{`@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Sora:wght@600;700;800&display=swap');`}</style>
 
