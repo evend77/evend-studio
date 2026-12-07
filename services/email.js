@@ -253,7 +253,11 @@ const TEMPLATES = {
 
 function remplacerVariables(texte, variables) {
   let resultat = texte;
-  for (const [cle, valeur] of Object.entries(variables || {})) {
+  // Alias : les anciens modèles e-Vend utilisent "vendeur" là où Studio dit "gestionnaire".
+  variables = { ...(variables || {}) };
+  if (variables.nom_gestionnaire !== undefined && variables.nom_vendeur === undefined) variables.nom_vendeur = variables.nom_gestionnaire;
+  if (variables.nom_boutique_gestionnaire !== undefined && variables.nom_boutique_vendeur === undefined) variables.nom_boutique_vendeur = variables.nom_boutique_gestionnaire;
+  for (const [cle, valeur] of Object.entries(variables)) {
     resultat = resultat.split(`{$${cle}}`).join(valeur ?? '');
   }
   // Date auto-injectée si pas déjà fournie
