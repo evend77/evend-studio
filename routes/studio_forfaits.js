@@ -20,6 +20,7 @@ const express = require('express');
 const pool = require('../db');
 const auth = require('../middleware/auth');
 const addons = require('../services/studio_addons');
+const { synchroniserPrixStripe } = require('../services/abonnement_stripe');   // recalcule le montant mensuel (délègue à PayPal si le gestionnaire paie par PayPal)
 const parution = require('../services/studio_parution');
 const favorisCfg = require('../services/studio_favoris');
 
@@ -34,6 +35,13 @@ const h = (fn) => async (req, res, next) => {
     res.status(500).json({ error: 'Erreur serveur.' });
   }
 };
+
+// Après un changement de forfait ou d'add-on : le nouveau montant est envoyé à Stripe ou PayPal.
+// Un échec ne doit jamais annuler le choix du gestionnaire (déjà enregistré) : le renouvellement relira le bon prix.
+async function synchroniser(gid, ou) {
+  try { return await synchroniserPrixStripe(gid); }
+  catch (e) { console.error(`[studio_forfaits] synchro prix après ${ou} :`, e.message); return { change: false, raison: 'erreur de synchronisation' }; }
+}
 
 // ── Gardes ───────────────────────────────────────────────────────────────────
 function gestionnaire(req, res, next) {
@@ -233,19 +241,21 @@ router.put('/mv/mon-forfait', authenticateToken, gestionnaire, h(async (req, res
   const planId = txt(req.body && req.body.plan_id, 50);
   if (!PLAN_ID_RE.test(planId)) return res.status(400).json({ error: 'Forfait invalide.' });
   const r = await addons.changerForfaitMV(req.gid, planId);
-  res.json({ success: true, ...r });
+  res.json({ success: true, ...r, synchro: await synchroniser(req.gid, 'changement de forfait') });
 }));
 
 router.post('/mv/addons/:code/activer', authenticateToken, gestionnaire, h(async (req, res) => {
   const code = String(req.params.code || '');
   if (!CODE_RE.test(code)) return res.status(400).json({ error: 'Add-on invalide.' });
-  res.json({ success: true, ...(await addons.activerAddon(req.gid, code)) });
+  const r = await addons.activerAddon(req.gid, code);
+  res.json({ success: true, ...r, synchro: await synchroniser(req.gid, 'activation') });
 }));
 
 router.delete('/mv/addons/:code', authenticateToken, gestionnaire, h(async (req, res) => {
   const code = String(req.params.code || '');
   if (!CODE_RE.test(code)) return res.status(400).json({ error: 'Add-on invalide.' });
-  res.json({ success: true, ...(await addons.desactiverAddon(req.gid, code)) });
+  const r = await addons.desactiverAddon(req.gid, code);
+  res.json({ success: true, ...r, synchro: await synchroniser(req.gid, 'désactivation') });
 }));
 
 // ════════════════════════ ADMIN — FORFAITS MV ═════════════════════════════════

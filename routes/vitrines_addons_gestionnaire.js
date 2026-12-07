@@ -9,6 +9,7 @@
 const express = require('express');
 const { authenticateToken } = require('../middleware/auth');
 const V = require('../services/vitrines_addons');
+const { synchroniserPrixStripe } = require('../services/abonnement_stripe');   // recalcule le montant (délègue à PayPal si le gestionnaire paie par PayPal)
 
 const router = express.Router();
 router.use(authenticateToken);
@@ -24,18 +25,25 @@ function echec(res, e, ou) {
   return res.status(500).json({ error: 'Erreur serveur.' });
 }
 
+// Après un changement d'add-on : le nouveau montant mensuel est envoyé au processeur de paiement (Stripe ou PayPal).
+// Un échec ici ne doit jamais annuler le choix du gestionnaire : l'add-on est déjà enregistré, le renouvellement relira le bon prix.
+async function synchroniser(gid, ou) {
+  try { return await synchroniserPrixStripe(gid); }
+  catch (e) { console.error(`⚠️ Synchro prix après ${ou} :`, e.message); return { change: false, raison: 'erreur de synchronisation' }; }
+}
+
 router.get('/mon-etat', async (req, res) => {
   try { res.json(await V.etat(req.user.id)); }
   catch (e) { echec(res, e, 'GET vitrines-addons/mon-etat'); }
 });
 
 router.post('/:code/activer', async (req, res) => {
-  try { await V.activer(req.user.id, req.params.code); res.json({ success: true }); }
+  try { await V.activer(req.user.id, req.params.code); res.json({ success: true, synchro: await synchroniser(req.user.id, 'activation') }); }
   catch (e) { echec(res, e, 'POST vitrines-addons/activer'); }
 });
 
 router.delete('/:code', async (req, res) => {
-  try { await V.desactiver(req.user.id, req.params.code); res.json({ success: true }); }
+  try { await V.desactiver(req.user.id, req.params.code); res.json({ success: true, synchro: await synchroniser(req.user.id, 'désactivation') }); }
   catch (e) { echec(res, e, 'DELETE vitrines-addons'); }
 });
 
