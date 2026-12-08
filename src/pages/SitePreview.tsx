@@ -28,6 +28,7 @@ import TemplateRetro, { lireConfigRetro } from '../templates/TemplateRetro';
 import TemplateBureau92               from '../templates/TemplateBureau92';
 import TemplateGameRetro              from '../templates/TemplateGameRetro';
 import TemplateGarderie               from '../templates/TemplateGarderie';
+import TemplateCahier                 from '../templates/TemplateCahier';
 import TemplateReservation            from '../templates/TemplateReservation';
 import TemplateLocationAstro          from '../templates/TemplateLocationAstro';
 import TemplateSpectacle              from '../templates/TemplateSpectacle';
@@ -2537,6 +2538,7 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
     if (templateId === 'vitrine-evenementiel')     return <TemplateEvenementiel config={(config as any).evenement} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-retro')            return <TemplateRetro config={lireConfigRetro(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-bureau92')         return <TemplateBureau92 config={(config as any).bureau92} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
+    if (templateId === 'vitrine-cahier')           return <TemplateCahier config={(config as any).cahier} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-garderie')         return <TemplateGarderie config={(config as any).garderie} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-gameretro')        return <TemplateGameRetro config={(config as any).gameretro} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     return <TemplateVitrine config={config} />;
