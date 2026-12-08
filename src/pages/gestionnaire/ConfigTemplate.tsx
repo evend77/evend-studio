@@ -46,6 +46,7 @@ import ConfigTemplateGarderie           from './ConfigTemplateGarderie';
 import ConfigTemplateCahier             from './ConfigTemplateCahier';
 import ConfigTemplateIngenierie         from './ConfigTemplateIngenierie';
 import ConfigTemplateCinema             from './ConfigTemplateCinema';
+import ConfigTemplateStudioJeux         from './ConfigTemplateStudioJeux';
 
 // Page personnalisée : l'éditeur (Puck) n'est téléchargé que lorsqu'on l'ouvre
 const ConfigTemplatePagePerso = React.lazy(() => import('./ConfigTemplatePagePerso'));
@@ -201,6 +202,11 @@ export default function ConfigTemplate({ vendeurId, templateId, ...resetProps }:
   // ── Cinéma rétro ──
   if (templateId === 'vitrine-cinema') {
     return wrapper('Cinéma rétro', '#e63946', <ConfigTemplateCinema key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
+  }
+
+  // ── Studio de jeux ──
+  if (templateId === 'vitrine-studiojeux') {
+    return wrapper('Studio de jeux', '#46f08a', <ConfigTemplateStudioJeux key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
   }
 
   // ── Cahier de notes ──
