@@ -60,6 +60,7 @@ export const PHOTOS: Record<string, string> = {
   'vitrine-bureau92':     "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 250'><rect width='400' height='250' fill='%235b6b8c'/><rect width='400' height='18' fill='%23d9d5cc'/><g fill='%23f2c14e'><rect x='20' y='40' width='34' height='26'/><rect x='20' y='90' width='34' height='26'/><rect x='20' y='140' width='34' height='26'/></g><rect x='90' y='48' width='270' height='160' fill='%23d9d5cc' stroke='%23111'/><rect x='94' y='52' width='262' height='22' fill='%2346286e'/><text x='225' y='125' font-family='sans-serif' font-size='30' font-weight='bold' text-anchor='middle' fill='%2346286e'>Bureau 92</text><rect x='170' y='150' width='110' height='28' fill='%23e2a600'/></svg>",
   'vitrine-garderie':     '/apercus/vitrine-garderie.jpg',
   'vitrine-cahier':       '/apercus/vitrine-cahier.jpg',
+  'vitrine-ingenierie':   '/apercus/vitrine-ingenierie.jpg',
   'vitrine-gameretro':    "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 250'><rect width='400' height='250' fill='%230b0722'/><g stroke='%232fa8ff' opacity='.5'><path d='M0 190H400M0 215H400M0 240H400M200 175L40 250M200 175L130 250M200 175L270 250M200 175L360 250'/></g><text x='200' y='95' font-family='monospace' font-size='54' font-weight='bold' text-anchor='middle' fill='%23ff3b4e'>GAME</text><text x='200' y='150' font-family='monospace' font-size='54' font-weight='bold' text-anchor='middle' fill='%232fa8ff'>RÉTRO</text><g fill='%23ffd23f'><rect x='45' y='45' width='12' height='12'/><rect x='335' y='60' width='12' height='12'/><rect x='320' y='160' width='8' height='8'/><rect x='70' y='150' width='8' height='8'/></g></svg>",
   'vitrine-portfolio':    'https://images.pexels.com/photos/4974914/pexels-photo-4974914.jpeg?auto=compress&cs=tinysrgb&w=800',
   'vitrine-carte':        'https://images.pexels.com/photos/6347888/pexels-photo-6347888.jpeg?auto=compress&cs=tinysrgb&w=800',
@@ -555,6 +556,14 @@ export const TEMPLATES: Template[] = [
     description: "Vitrine sur des feuilles de cahier lignées : texte qui s'écrit au stylo, surligneur, post-it, tampon et pile de post-it photos qu'on décolle. Idéal pour du tutorat, du soutien scolaire ou une petite formation. Adapté au téléphone.",
     fonctionnalites: ['Feuilles de cahier lignées animées', 'Matières à cocher et horaire écrit à la main', 'Pile de post-it photos à décoller', 'Inscription par formulaire'],
     disponible: true, nouveau: true, couleur: '#2f6fe0',
+  },
+  {
+    id: 'vitrine-ingenierie',
+    nom: "Bureau d'ingénierie",
+    groupe: 'vitrine-contact',
+    description: "Vitrine qui raconte une idée griffonnée sur une serviette de restaurant, puis une chronologie qui se trace en défilant : croquis, plan bleu avec cotes, calculs, prototype, essais et produit fini avec ses repères. Idéal pour une firme d'ingénierie, de design industriel ou de prototypage. Adapté au téléphone.",
+    fonctionnalites: ['Serviette dépliée avec écriture et croquis qui se tracent', 'Chronologie au défilement : plan bleu, calculs, prototype, essais', 'Produit fini avec repères et chiffres animés', 'Demande de soumission par formulaire'],
+    disponible: true, nouveau: true, couleur: '#ff7a1a',
   },
   {
     id: 'vitrine-cv',

@@ -44,6 +44,7 @@ import ConfigTemplateBureau92           from './ConfigTemplateBureau92';
 import ConfigTemplateGameRetro          from './ConfigTemplateGameRetro';
 import ConfigTemplateGarderie           from './ConfigTemplateGarderie';
 import ConfigTemplateCahier             from './ConfigTemplateCahier';
+import ConfigTemplateIngenierie         from './ConfigTemplateIngenierie';
 
 // Page personnalisée : l'éditeur (Puck) n'est téléchargé que lorsqu'on l'ouvre
 const ConfigTemplatePagePerso = React.lazy(() => import('./ConfigTemplatePagePerso'));
@@ -189,6 +190,11 @@ export default function ConfigTemplate({ vendeurId, templateId, ...resetProps }:
   // ── Game Rétro ──
   if (templateId === 'vitrine-gameretro') {
     return wrapper('Game Rétro', '#ff3b4e', <ConfigTemplateGameRetro key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
+  }
+
+  // ── Bureau d'ingénierie ──
+  if (templateId === 'vitrine-ingenierie') {
+    return wrapper("Bureau d'ingénierie", '#ff7a1a', <ConfigTemplateIngenierie key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
   }
 
   // ── Cahier de notes ──
