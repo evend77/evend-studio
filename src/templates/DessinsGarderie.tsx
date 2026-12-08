@@ -42,12 +42,12 @@ function contenu(nom: DessinNom, [c1, c2, c3, c4]: Crayons): React.ReactNode {
     case 'soleil':
       return (
         <>
-          {Array.from({ length: 12 }, (_, i) => {
+          <g className="gd-tourne">{Array.from({ length: 12 }, (_, i) => {
             const a = (i * Math.PI) / 6;
             const r1 = 24 + (i % 2) * 2;
             const r2 = 38 - (i % 3);
             return <line key={i} x1={50 + r1 * Math.cos(a)} y1={50 + r1 * Math.sin(a)} x2={50 + r2 * Math.cos(a)} y2={50 + r2 * Math.sin(a)} stroke={c1} strokeWidth={4.5} strokeLinecap="round" />;
-          })}
+          })}</g>
           <circle cx="50" cy="50" r="17" fill={JAUNE} {...p} />
           <circle cx="44" cy="46" r="2" fill={TRAIT} />
           <circle cx="56" cy="46" r="2" fill={TRAIT} />
@@ -59,7 +59,7 @@ function contenu(nom: DessinNom, [c1, c2, c3, c4]: Crayons): React.ReactNode {
         <>
           <line x1="6" y1="85" x2="94" y2="85" stroke={c3} strokeWidth={5} strokeLinecap="round" />
           <rect x="66" y="22" width="9" height="16" fill={c1} {...p} />
-          <path d="M70 18 Q65 13 70 9 Q75 5 71 1" fill="none" stroke="#a9a29b" strokeWidth={2} strokeLinecap="round" />
+          <path className="gd-fumee" d="M70 18 Q65 13 70 9 Q75 5 71 1" fill="none" stroke="#a9a29b" strokeWidth={2} strokeLinecap="round" />
           <path d="M22 84 L22 48 L78 48 L78 84 Z" fill="#fff3d6" {...p} />
           <path d="M15 50 L50 18 L85 50 Z" fill={c4} {...p} />
           <rect x="43" y="62" width="14" height="22" rx="2" fill={c2} {...p} />
@@ -72,7 +72,7 @@ function contenu(nom: DessinNom, [c1, c2, c3, c4]: Crayons): React.ReactNode {
       );
     case 'fleur':
       return (
-        <>
+        <g className="gd-balance">
           <path d="M50 96 Q45 72 50 46" fill="none" stroke={c3} strokeWidth={4.5} strokeLinecap="round" />
           <path d="M48 80 Q32 76 28 62 Q46 62 48 80 Z" fill={c3} {...p} />
           <path d="M51 70 Q66 66 72 52 Q54 52 51 70 Z" fill={c3} {...p} />
@@ -81,13 +81,13 @@ function contenu(nom: DessinNom, [c1, c2, c3, c4]: Crayons): React.ReactNode {
             return <circle key={i} cx={50 + 15 * Math.cos(a)} cy={34 + 15 * Math.sin(a)} r="10" fill={c4} {...p} />;
           })}
           <circle cx="50" cy="34" r="9" fill={JAUNE} {...p} />
-        </>
+        </g>
       );
     case 'arcenciel':
       return (
         <>
           {[c1, JAUNE, c3, c2].map((c, i) => (
-            <path key={i} d={`M${12 + i * 7} 78 A${38 - i * 7} ${38 - i * 7} 0 0 1 ${88 - i * 7} 78`} fill="none" stroke={c} strokeWidth={7} strokeLinecap="round" />
+            <path key={i} className="gd-trace" pathLength={1} style={{ animationDelay: `${0.2 + i * 0.25}s` }} d={`M${12 + i * 7} 78 A${38 - i * 7} ${38 - i * 7} 0 0 1 ${88 - i * 7} 78`} fill="none" stroke={c} strokeWidth={7} strokeLinecap="round" />
           ))}
           <path d={NUAGE} fill={BLANC} {...p} />
           <path d={NUAGE} fill={BLANC} {...p} transform="translate(100 0) scale(-1 1)" />
@@ -97,7 +97,7 @@ function contenu(nom: DessinNom, [c1, c2, c3, c4]: Crayons): React.ReactNode {
       return (
         <>
           {[14, 29, 44, 59, 74].map((x, i) => (
-            <g key={x}>
+            <g key={x} className="gd-onde" style={{ animationDelay: `${i * 0.16}s` }}>
               <line x1={x - 3} y1={(i % 2 ? 56 : 64) + 10} x2={x - 4} y2={(i % 2 ? 56 : 64) + 18} {...sans} />
               <line x1={x + 3} y1={(i % 2 ? 56 : 64) + 10} x2={x + 4} y2={(i % 2 ? 56 : 64) + 18} {...sans} />
               <circle cx={x} cy={i % 2 ? 56 : 64} r="11" fill={i % 2 ? JAUNE : c3} {...p} />
@@ -115,6 +115,7 @@ function contenu(nom: DessinNom, [c1, c2, c3, c4]: Crayons): React.ReactNode {
     case 'papillon':
       return (
         <>
+          <g className="gd-bat">
           <path d="M50 52 Q20 6 11 33 Q9 52 50 53 Z" fill={c4} {...p} />
           <path d="M50 52 Q80 6 89 33 Q91 52 50 53 Z" fill={c4} {...p} />
           <path d="M50 56 Q21 62 24 82 Q37 94 50 64 Z" fill={c2} {...p} />
@@ -123,6 +124,7 @@ function contenu(nom: DessinNom, [c1, c2, c3, c4]: Crayons): React.ReactNode {
           <circle cx="74" cy="33" r="4" fill={BLANC} />
           <circle cx="34" cy="76" r="3" fill={BLANC} />
           <circle cx="66" cy="76" r="3" fill={BLANC} />
+          </g>
           <ellipse cx="50" cy="56" rx="4" ry="20" fill={TRAIT} />
           <path d="M49 37 Q43 24 37 21 M51 37 Q57 24 63 21" {...sans} />
         </>
@@ -141,20 +143,22 @@ function contenu(nom: DessinNom, [c1, c2, c3, c4]: Crayons): React.ReactNode {
         </>
       );
     case 'etoile':
-      return <polygon points="50,9 61,37 91,38 67,56 76,87 50,69 24,87 33,56 9,38 39,37" fill={JAUNE} {...p} />;
+      return <g className="gd-brille"><polygon points="50,9 61,37 91,38 67,56 76,87 50,69 24,87 33,56 9,38 39,37" fill={JAUNE} {...p} /></g>;
     case 'coeur':
-      return <path d="M50 84 C6 56 20 18 50 40 C80 18 94 56 50 84 Z" fill={c4} {...p} />;
+      return <g className="gd-coeur"><path d="M50 84 C6 56 20 18 50 40 C80 18 94 56 50 84 Z" fill={c4} {...p} /></g>;
     case 'poisson':
       return (
         <>
+          <g className="gd-nage">
           <path d="M68 50 L92 30 L92 70 Z" fill={c1} {...p} />
           <path d="M18 50 Q42 22 72 50 Q42 78 18 50 Z" fill={c2} {...p} />
           <path d="M44 31 Q50 20 58 29" fill="none" stroke={TRAIT} strokeWidth={2.6} strokeLinecap="round" />
           <circle cx="32" cy="46" r="3" fill={BLANC} stroke={TRAIT} strokeWidth={1.8} />
           <circle cx="32" cy="46" r="1.2" fill={TRAIT} />
           <path d="M22 54 Q27 57 31 54" {...sans} />
-          <circle cx="12" cy="30" r="4" fill="none" stroke={c2} strokeWidth={2.2} />
-          <circle cx="20" cy="18" r="2.6" fill="none" stroke={c2} strokeWidth={2.2} />
+          </g>
+          <circle className="gd-bulle" cx="12" cy="30" r="4" fill="none" stroke={c2} strokeWidth={2.2} />
+          <circle className="gd-bulle" style={{ animationDelay: '1.1s' }} cx="20" cy="18" r="2.6" fill="none" stroke={c2} strokeWidth={2.2} />
         </>
       );
     case 'nuage':
@@ -166,7 +170,7 @@ function contenu(nom: DessinNom, [c1, c2, c3, c4]: Crayons): React.ReactNode {
 export function Dessin({ nom, crayons, taille = 120, titre }: { nom: DessinNom; crayons: Crayons; taille?: number | '100%'; titre?: string }) {
   const pleine = taille === '100%';
   return (
-    <svg viewBox="0 0 100 100" width={pleine ? undefined : taille} height={pleine ? undefined : taille}
+    <svg data-dessin="1" viewBox="0 0 100 100" width={pleine ? undefined : taille} height={pleine ? undefined : taille}
       role={titre ? 'img' : undefined} aria-label={titre || undefined} aria-hidden={titre ? undefined : true}
       style={{ display: 'block', maxWidth: '100%', width: pleine ? '100%' : undefined, height: pleine ? 'auto' : undefined, overflow: 'visible' }}>
       <g filter="url(#gd-gribouille)">{contenu(nom, crayons)}</g>
@@ -177,7 +181,7 @@ export function Dessin({ nom, crayons, taille = 120, titre }: { nom: DessinNom; 
 // Trait souligné à la main, sous un mot ou un titre
 export function Souligne({ couleur, epaisseur = 5 }: { couleur: string; epaisseur?: number }) {
   return (
-    <svg viewBox="0 0 200 14" preserveAspectRatio="none" width="100%" height="14" aria-hidden="true" style={{ display: 'block' }}>
+    <svg className="gd-trace-s" viewBox="0 0 200 14" preserveAspectRatio="none" width="100%" height="14" aria-hidden="true" style={{ display: 'block' }}>
       <path d="M3 9 Q40 3 80 8 T160 7 T197 5" fill="none" stroke={couleur} strokeWidth={epaisseur} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
     </svg>
   );

@@ -23,14 +23,14 @@ const ONGLETS = [
 ];
 
 const PALETTES = [
-  { nom: 'Crayons', fond: '#fffaf0', texte: '#3b302a', accent: '#ff8a3d', bleu: '#3fa7e0', vert: '#6cc04a', rose: '#f06a9b' },
-  { nom: 'Pastel', fond: '#fff8fb', texte: '#4a3b4f', accent: '#f4a6c0', bleu: '#8ec9f0', vert: '#a6dba0', rose: '#c9a3ee' },
-  { nom: 'Forêt', fond: '#f7f6ea', texte: '#2f3a2b', accent: '#e08a2e', bleu: '#4a9ab8', vert: '#5a9e3c', rose: '#d4688a' },
-  { nom: 'Océan', fond: '#f4fbff', texte: '#1f3446', accent: '#ff9d4d', bleu: '#2d8fd0', vert: '#3fb8a0', rose: '#ee7d9c' },
+  { nom: 'Crayons', tableau: '#2f4a3a', fond: '#fffaf0', texte: '#3b302a', accent: '#ff8a3d', bleu: '#3fa7e0', vert: '#6cc04a', rose: '#f06a9b' },
+  { nom: 'Pastel', tableau: '#3d4f6b', fond: '#fff8fb', texte: '#4a3b4f', accent: '#f4a6c0', bleu: '#8ec9f0', vert: '#a6dba0', rose: '#c9a3ee' },
+  { nom: 'Forêt', tableau: '#27402f', fond: '#f7f6ea', texte: '#2f3a2b', accent: '#e08a2e', bleu: '#4a9ab8', vert: '#5a9e3c', rose: '#d4688a' },
+  { nom: 'Océan', tableau: '#1f3d55', fond: '#f4fbff', texte: '#1f3446', accent: '#ff9d4d', bleu: '#2d8fd0', vert: '#3fb8a0', rose: '#ee7d9c' },
 ];
 
 const COULEURS: [keyof ConfigGarderie, string][] = [
-  ['couleurFond', 'Couleur du papier'], ['couleurTexte', 'Couleur du texte'], ['couleurAccent', 'Crayon orange (boutons)'],
+  ['couleurFond', 'Couleur du papier'], ['couleurTableau', 'Couleur du tableau d’école'], ['couleurTexte', 'Couleur du texte'], ['couleurAccent', 'Crayon orange (boutons)'],
   ['couleurBleu', 'Crayon bleu'], ['couleurVert', 'Crayon vert'], ['couleurRose', 'Crayon rose'],
 ];
 
@@ -224,9 +224,14 @@ function panneau(onglet: string, config: ConfigGarderie, maj: Maj, outils: Outil
     default:
       return (
         <>
+          <Titre>Animations</Titre>
+          <label style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 6, fontSize: 14 }}>
+            <input type="checkbox" checked={config.animations} onChange={e => maj('animations', e.target.checked)} />Animations (apparition au défilement, dessins animés, clic)
+          </label>
+          <p style={{ fontSize: 12, color: '#666', marginTop: 0 }}>Elles s’arrêtent d’elles-mêmes chez les visiteurs qui demandent « moins de mouvement ».</p>
           <Titre>Fond de la page</Titre>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
-            {([['cahier', 'Page de cahier'], ['kraft', 'Papier craft'], ['blanc', 'Papier uni']] as const).map(([id, nom]) => (
+            {([['kraft', 'Papier craft'], ['blanc', 'Papier uni']] as const).map(([id, nom]) => (
               <button key={id} type="button" onClick={() => maj('fond', id)} style={{ ...styleBouton, ...(config.fond === id ? { background: '#1a1a1a', color: '#fff', borderColor: '#1a1a1a' } : {}) }}>{nom}</button>
             ))}
           </div>
@@ -241,7 +246,7 @@ function panneau(onglet: string, config: ConfigGarderie, maj: Maj, outils: Outil
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {PALETTES.map(p => (
               <button key={p.nom} type="button" style={{ ...styleBouton, display: 'flex', alignItems: 'center', gap: 8 }}
-                onClick={() => { maj('couleurFond', p.fond); maj('couleurTexte', p.texte); maj('couleurAccent', p.accent); maj('couleurBleu', p.bleu); maj('couleurVert', p.vert); maj('couleurRose', p.rose); }}>
+                onClick={() => { maj('couleurFond', p.fond); maj('couleurTableau', p.tableau); maj('couleurTexte', p.texte); maj('couleurAccent', p.accent); maj('couleurBleu', p.bleu); maj('couleurVert', p.vert); maj('couleurRose', p.rose); }}>
                 <span style={{ width: 14, height: 14, borderRadius: '50%', background: p.accent, border: `3px solid ${p.bleu}` }} />{p.nom}
               </button>
             ))}

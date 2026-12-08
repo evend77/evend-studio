@@ -543,7 +543,7 @@ export const TEMPLATES: Template[] = [
     id: 'vitrine-garderie',
     nom: 'Garderie',
     groupe: 'vitrine-contact',
-    description: "Vitrine pour une garderie ou un service de garde : page de cahier ou papier craft, dessins et écriture d'enfant, journée type, groupes d'âge, équipe, tarifs et demande d'inscription. Adapté au téléphone.",
+    description: "Vitrine pour une garderie ou un service de garde : papier craft, tableaux d'école, dessins et écriture d'enfant, journée type, groupes d'âge, équipe, tarifs et demande d'inscription. Adapté au téléphone.",
     fonctionnalites: ['Dessins et écriture d’enfant', 'Journée type et groupes d’âge', 'Galerie « Nos dessins »', 'Inscription et liste d’attente'],
     disponible: true, nouveau: true, couleur: '#ff8a3d',
   },
