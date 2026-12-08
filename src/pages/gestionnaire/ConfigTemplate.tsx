@@ -47,6 +47,7 @@ import ConfigTemplateCahier             from './ConfigTemplateCahier';
 import ConfigTemplateIngenierie         from './ConfigTemplateIngenierie';
 import ConfigTemplateCinema             from './ConfigTemplateCinema';
 import ConfigTemplateStudioJeux         from './ConfigTemplateStudioJeux';
+import ConfigTemplateTerminal           from './ConfigTemplateTerminal';
 
 // Page personnalisée : l'éditeur (Puck) n'est téléchargé que lorsqu'on l'ouvre
 const ConfigTemplatePagePerso = React.lazy(() => import('./ConfigTemplatePagePerso'));
@@ -207,6 +208,11 @@ export default function ConfigTemplate({ vendeurId, templateId, ...resetProps }:
   // ── Studio de jeux ──
   if (templateId === 'vitrine-studiojeux') {
     return wrapper('Studio de jeux', '#46f08a', <ConfigTemplateStudioJeux key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
+  }
+
+  // ── Terminal (développeur) ──
+  if (templateId === 'vitrine-terminal') {
+    return wrapper('Terminal', '#3dff7a', <ConfigTemplateTerminal key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
   }
 
   // ── Cahier de notes ──
