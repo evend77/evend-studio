@@ -42,6 +42,7 @@ import ConfigTemplateEvenementiel       from './ConfigTemplateEvenementiel';
 import ConfigTemplateRetro              from './ConfigTemplateRetro';
 import ConfigTemplateBureau92           from './ConfigTemplateBureau92';
 import ConfigTemplateGameRetro          from './ConfigTemplateGameRetro';
+import ConfigTemplateGarderie           from './ConfigTemplateGarderie';
 
 // Page personnalisée : l'éditeur (Puck) n'est téléchargé que lorsqu'on l'ouvre
 const ConfigTemplatePagePerso = React.lazy(() => import('./ConfigTemplatePagePerso'));
@@ -187,6 +188,11 @@ export default function ConfigTemplate({ vendeurId, templateId, ...resetProps }:
   // ── Game Rétro ──
   if (templateId === 'vitrine-gameretro') {
     return wrapper('Game Rétro', '#ff3b4e', <ConfigTemplateGameRetro key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
+  }
+
+  // ── Garderie ──
+  if (templateId === 'vitrine-garderie') {
+    return wrapper('Garderie', '#ff8a3d', <ConfigTemplateGarderie key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
   }
 
   // ── Agricole ──

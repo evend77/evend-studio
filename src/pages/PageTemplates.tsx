@@ -58,6 +58,7 @@ export const PHOTOS: Record<string, string> = {
   // Vitrine
   'vitrine-retro':        'https://images.pexels.com/photos/12821604/pexels-photo-12821604.jpeg?auto=compress&cs=tinysrgb&w=800',
   'vitrine-bureau92':     "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 250'><rect width='400' height='250' fill='%235b6b8c'/><rect width='400' height='18' fill='%23d9d5cc'/><g fill='%23f2c14e'><rect x='20' y='40' width='34' height='26'/><rect x='20' y='90' width='34' height='26'/><rect x='20' y='140' width='34' height='26'/></g><rect x='90' y='48' width='270' height='160' fill='%23d9d5cc' stroke='%23111'/><rect x='94' y='52' width='262' height='22' fill='%2346286e'/><text x='225' y='125' font-family='sans-serif' font-size='30' font-weight='bold' text-anchor='middle' fill='%2346286e'>Bureau 92</text><rect x='170' y='150' width='110' height='28' fill='%23e2a600'/></svg>",
+  'vitrine-garderie':     '/apercus/vitrine-garderie.jpg',
   'vitrine-gameretro':    "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 250'><rect width='400' height='250' fill='%230b0722'/><g stroke='%232fa8ff' opacity='.5'><path d='M0 190H400M0 215H400M0 240H400M200 175L40 250M200 175L130 250M200 175L270 250M200 175L360 250'/></g><text x='200' y='95' font-family='monospace' font-size='54' font-weight='bold' text-anchor='middle' fill='%23ff3b4e'>GAME</text><text x='200' y='150' font-family='monospace' font-size='54' font-weight='bold' text-anchor='middle' fill='%232fa8ff'>RÉTRO</text><g fill='%23ffd23f'><rect x='45' y='45' width='12' height='12'/><rect x='335' y='60' width='12' height='12'/><rect x='320' y='160' width='8' height='8'/><rect x='70' y='150' width='8' height='8'/></g></svg>",
   'vitrine-portfolio':    'https://images.pexels.com/photos/4974914/pexels-photo-4974914.jpeg?auto=compress&cs=tinysrgb&w=800',
   'vitrine-carte':        'https://images.pexels.com/photos/6347888/pexels-photo-6347888.jpeg?auto=compress&cs=tinysrgb&w=800',
@@ -537,6 +538,14 @@ export const TEMPLATES: Template[] = [
     description: "Vitrine pour un magasin de jeux rétro : pixels, néon, rayons, cartouches en vedette et table des services. Adapté au téléphone.",
     fonctionnalites: ['Style jeux d’arcade en pixels', 'Rayons et articles en vedette', 'Formulaire de contact', 'Heures et adresse'],
     disponible: true, nouveau: true, couleur: '#ff3b4e',
+  },
+  {
+    id: 'vitrine-garderie',
+    nom: 'Garderie',
+    groupe: 'vitrine-contact',
+    description: "Vitrine pour une garderie ou un service de garde : page de cahier ou papier craft, dessins et écriture d'enfant, journée type, groupes d'âge, équipe, tarifs et demande d'inscription. Adapté au téléphone.",
+    fonctionnalites: ['Dessins et écriture d’enfant', 'Journée type et groupes d’âge', 'Galerie « Nos dessins »', 'Inscription et liste d’attente'],
+    disponible: true, nouveau: true, couleur: '#ff8a3d',
   },
   {
     id: 'vitrine-cv',
