@@ -112,6 +112,14 @@ export default function PageTemplateDetail() {
         .guide-contenu a { color: ${t.couleur}; text-decoration: underline; }
         .guide-contenu strong { color: rgba(255,255,255,0.9); font-weight: 600; }
         .guide-contenu img { max-width: 100%; height: auto; border-radius: 12px; }
+        @media (max-width: 820px) {
+          .template-detail-hero { grid-template-columns: minmax(0, 1fr) !important; gap: 24px !important; padding: 20px 16px 32px !important; }
+          .template-detail-photo { max-width: 520px; width: 100%; margin: 0 auto; }
+          .template-detail-actions { flex-wrap: wrap; }
+          .template-detail-actions button { flex: 1 1 220px; }
+          .template-detail-cadre { padding-left: 16px !important; padding-right: 16px !important; }
+          .template-detail-cta { padding: 24px 16px !important; }
+        }
         .guide-contenu blockquote {
           border-left: 3px solid ${t.couleur}; padding: 0.6em 1.2em; margin: 1.2em 0;
           background: ${t.couleur}10; border-radius: 0 8px 8px 0; color: rgba(255,255,255,0.6); font-style: italic;
@@ -122,7 +130,7 @@ export default function PageTemplateDetail() {
       <MenuPublic />
 
       {/* ── Fil d'Ariane — bon pour le SEO et la navigation interne ────────── */}
-      <div style={{ maxWidth: 1000, margin: '0 auto', padding: '24px 24px 0' }}>
+      <div className="template-detail-cadre" style={{ maxWidth: 1000, margin: '0 auto', padding: '24px 24px 0' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 13, color: 'rgba(255,255,255,0.35)' }}>
           <span onClick={() => navigate('/templates')} style={{ cursor: 'pointer' }}>Templates</span>
           {categorie && (
@@ -174,7 +182,7 @@ export default function PageTemplateDetail() {
           </div>
 
           {t.disponible && (
-            <div style={{ display: 'flex', gap: 12 }}>
+            <div className="template-detail-actions" style={{ display: 'flex', gap: 12 }}>
               <button onClick={() => ouvrirApercu(t.id)}
                 style={{ padding: '13px 24px', background: 'transparent', border: `2px solid ${t.couleur}`, borderRadius: 10, color: t.couleur, fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>
                 👁 Aperçu en direct
@@ -188,7 +196,7 @@ export default function PageTemplateDetail() {
         </div>
 
         {/* Photo */}
-        <div style={{ borderRadius: 20, overflow: 'hidden', border: `1px solid ${t.couleur}30`, boxShadow: `0 20px 48px rgba(0,0,0,0.5), 0 0 0 1px ${t.couleur}15` }}>
+        <div className="template-detail-photo" style={{ borderRadius: 20, overflow: 'hidden', border: `1px solid ${t.couleur}30`, boxShadow: `0 20px 48px rgba(0,0,0,0.5), 0 0 0 1px ${t.couleur}15` }}>
           <img src={PHOTOS[t.id] || PHOTOS.hero} alt={t.nom} style={{ width: '100%', display: 'block', aspectRatio: '4/3', objectFit: 'cover' }}
             onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }} />
         </div>
@@ -196,15 +204,15 @@ export default function PageTemplateDetail() {
 
       {/* ── Guide long — SEULEMENT si un admin l'a rédigé dans pages_plateforme ── */}
       {guideCharge && guide?.contenu && (
-        <section style={{ maxWidth: 760, margin: '0 auto', padding: '0 24px 64px' }}>
+        <section className="template-detail-cadre" style={{ maxWidth: 760, margin: '0 auto', padding: '0 24px 64px' }}>
           <div style={{ height: 1, background: `linear-gradient(90deg, ${t.couleur}50, transparent)`, marginBottom: 40 }} />
           <div className="guide-contenu" dangerouslySetInnerHTML={{ __html: guide.contenu }} />
         </section>
       )}
 
       {/* ── CTA bas de page ──────────────────────────────────────────────── */}
-      <section style={{ maxWidth: 1000, margin: '0 auto', padding: '0 24px 80px' }}>
-        <div style={{ background: `linear-gradient(135deg, ${t.couleur}15, transparent)`, border: `1px solid ${t.couleur}30`, borderRadius: 20, padding: '32px', textAlign: 'center' }}>
+      <section className="template-detail-cadre" style={{ maxWidth: 1000, margin: '0 auto', padding: '0 24px 80px' }}>
+        <div className="template-detail-cta" style={{ background: `linear-gradient(135deg, ${t.couleur}15, transparent)`, border: `1px solid ${t.couleur}30`, borderRadius: 20, padding: '32px', textAlign: 'center' }}>
           <p style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, fontFamily: "'Syne', sans-serif" }}>Prêt à lancer votre site avec {t.nom} ?</p>
           <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.55)', marginBottom: 20 }}>Aucune carte de crédit requise pour commencer.</p>
           <button onClick={() => navigate(`/inscription?template=${t.id}`)}
