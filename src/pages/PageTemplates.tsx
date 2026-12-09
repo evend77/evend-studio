@@ -69,6 +69,7 @@ export const PHOTOS: Record<string, string> = {
   'vitrine-lunetterie':   '/apercus/vitrine-lunetterie.jpg',
   'vitrine-pourvoirie':   '/apercus/vitrine-pourvoirie.jpg',
   'vitrine-voyage':       '/apercus/vitrine-voyage.jpg',
+  'vitrine-comptable':    '/apercus/vitrine-comptable.jpg',
   'vitrine-gameretro':    "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 250'><rect width='400' height='250' fill='%230b0722'/><g stroke='%232fa8ff' opacity='.5'><path d='M0 190H400M0 215H400M0 240H400M200 175L40 250M200 175L130 250M200 175L270 250M200 175L360 250'/></g><text x='200' y='95' font-family='monospace' font-size='54' font-weight='bold' text-anchor='middle' fill='%23ff3b4e'>GAME</text><text x='200' y='150' font-family='monospace' font-size='54' font-weight='bold' text-anchor='middle' fill='%232fa8ff'>RÉTRO</text><g fill='%23ffd23f'><rect x='45' y='45' width='12' height='12'/><rect x='335' y='60' width='12' height='12'/><rect x='320' y='160' width='8' height='8'/><rect x='70' y='150' width='8' height='8'/></g></svg>",
   'vitrine-portfolio':    'https://images.pexels.com/photos/4974914/pexels-photo-4974914.jpeg?auto=compress&cs=tinysrgb&w=800',
   'vitrine-carte':        'https://images.pexels.com/photos/6347888/pexels-photo-6347888.jpeg?auto=compress&cs=tinysrgb&w=800',
@@ -636,6 +637,14 @@ export const TEMPLATES: Template[] = [
     description: "Vitrine d'une agence de voyages ou d'un conseiller en voyages dans un style « dégradé soleil couchant » : le dégradé suit la souris, avion de papier, destinations qui se retournent, recherche en direct, offres de dernière minute avec compte à rebours et liste « Mon voyage » envoyée à votre messagerie.",
     fonctionnalites: ['Dégradé corail et bleu qui suit la souris, étincelles et avion de papier', 'Destinations avec recherche, filtres, cartes qui se retournent et rabais', 'Offres de dernière minute avec compte à rebours', 'Liste « Mon voyage » envoyée à la messagerie, conseillers, liste « Avant de partir » et WhatsApp'],
     disponible: true, nouveau: true, couleur: '#ff6a3d',
+  },
+  {
+    id: 'vitrine-comptable',
+    nom: 'Bureau de comptable',
+    groupe: 'vitrine-contact',
+    description: "Vitrine d'un bureau de comptables, d'un fiscaliste ou d'un teneur de livres dans un style « papier découpé » : bande bleu-vert, papier déchiré, anneaux qui flottent, calculatrice animée, services, forfaits, échéances avec compte à rebours et documents à apporter.",
+    fonctionnalites: ['Calculatrice animée, anneaux flottants et photo qui s\'incline', 'Services en 3D et forfaits (un en vedette)', 'Échéances avec compte à rebours (dates écrites par vous)', 'Documents à apporter par profil, équipe, avis et WhatsApp'],
+    disponible: true, nouveau: true, couleur: '#5fa9a1',
   },
   {
     id: 'vitrine-cv',
