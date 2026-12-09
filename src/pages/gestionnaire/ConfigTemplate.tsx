@@ -51,6 +51,7 @@ import ConfigTemplateTerminal           from './ConfigTemplateTerminal';
 import ConfigTemplateEgypte             from './ConfigTemplateEgypte';
 import ConfigTemplateNettoyage          from './ConfigTemplateNettoyage';
 import ConfigTemplateLunetterie         from './ConfigTemplateLunetterie';
+import ConfigTemplatePourvoirie         from './ConfigTemplatePourvoirie';
 
 // Page personnalisée : l'éditeur (Puck) n'est téléchargé que lorsqu'on l'ouvre
 const ConfigTemplatePagePerso = React.lazy(() => import('./ConfigTemplatePagePerso'));
@@ -227,6 +228,9 @@ export default function ConfigTemplate({ vendeurId, templateId, ...resetProps }:
   }
   if (templateId === 'vitrine-lunetterie') {
     return wrapper('Lunetterie', '#ff3d6e', <ConfigTemplateLunetterie key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
+  }
+  if (templateId === 'vitrine-pourvoirie') {
+    return wrapper('Pourvoirie', '#e0742b', <ConfigTemplatePourvoirie key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
   }
 
   // ── Cahier de notes ──
