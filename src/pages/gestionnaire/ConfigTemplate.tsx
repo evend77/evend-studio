@@ -48,6 +48,7 @@ import ConfigTemplateIngenierie         from './ConfigTemplateIngenierie';
 import ConfigTemplateCinema             from './ConfigTemplateCinema';
 import ConfigTemplateStudioJeux         from './ConfigTemplateStudioJeux';
 import ConfigTemplateTerminal           from './ConfigTemplateTerminal';
+import ConfigTemplateEgypte             from './ConfigTemplateEgypte';
 
 // Page personnalisée : l'éditeur (Puck) n'est téléchargé que lorsqu'on l'ouvre
 const ConfigTemplatePagePerso = React.lazy(() => import('./ConfigTemplatePagePerso'));
@@ -213,6 +214,11 @@ export default function ConfigTemplate({ vendeurId, templateId, ...resetProps }:
   // ── Terminal (développeur) ──
   if (templateId === 'vitrine-terminal') {
     return wrapper('Terminal', '#3dff7a', <ConfigTemplateTerminal key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
+  }
+
+  // ── Égypte (musée, exposition) ──
+  if (templateId === 'vitrine-egypte') {
+    return wrapper('Égypte', '#d9a441', <ConfigTemplateEgypte key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
   }
 
   // ── Cahier de notes ──
