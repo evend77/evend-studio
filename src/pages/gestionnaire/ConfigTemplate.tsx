@@ -52,6 +52,7 @@ import ConfigTemplateEgypte             from './ConfigTemplateEgypte';
 import ConfigTemplateNettoyage          from './ConfigTemplateNettoyage';
 import ConfigTemplateLunetterie         from './ConfigTemplateLunetterie';
 import ConfigTemplatePourvoirie         from './ConfigTemplatePourvoirie';
+import ConfigTemplateVoyage             from './ConfigTemplateVoyage';
 
 // Page personnalisée : l'éditeur (Puck) n'est téléchargé que lorsqu'on l'ouvre
 const ConfigTemplatePagePerso = React.lazy(() => import('./ConfigTemplatePagePerso'));
@@ -231,6 +232,9 @@ export default function ConfigTemplate({ vendeurId, templateId, ...resetProps }:
   }
   if (templateId === 'vitrine-pourvoirie') {
     return wrapper('Pourvoirie', '#e0742b', <ConfigTemplatePourvoirie key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
+  }
+  if (templateId === 'vitrine-voyage') {
+    return wrapper('Agence de voyages', '#ff6a3d', <ConfigTemplateVoyage key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
   }
 
   // ── Cahier de notes ──
