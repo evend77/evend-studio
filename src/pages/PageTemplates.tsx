@@ -66,6 +66,7 @@ export const PHOTOS: Record<string, string> = {
   'vitrine-terminal':     '/apercus/vitrine-terminal.jpg',
   'vitrine-egypte':       '/apercus/vitrine-egypte.jpg',
   'vitrine-nettoyage':    '/apercus/vitrine-nettoyage.jpg',
+  'vitrine-lunetterie':   '/apercus/vitrine-lunetterie.jpg',
   'vitrine-gameretro':    "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 250'><rect width='400' height='250' fill='%230b0722'/><g stroke='%232fa8ff' opacity='.5'><path d='M0 190H400M0 215H400M0 240H400M200 175L40 250M200 175L130 250M200 175L270 250M200 175L360 250'/></g><text x='200' y='95' font-family='monospace' font-size='54' font-weight='bold' text-anchor='middle' fill='%23ff3b4e'>GAME</text><text x='200' y='150' font-family='monospace' font-size='54' font-weight='bold' text-anchor='middle' fill='%232fa8ff'>RÉTRO</text><g fill='%23ffd23f'><rect x='45' y='45' width='12' height='12'/><rect x='335' y='60' width='12' height='12'/><rect x='320' y='160' width='8' height='8'/><rect x='70' y='150' width='8' height='8'/></g></svg>",
   'vitrine-portfolio':    'https://images.pexels.com/photos/4974914/pexels-photo-4974914.jpeg?auto=compress&cs=tinysrgb&w=800',
   'vitrine-carte':        'https://images.pexels.com/photos/6347888/pexels-photo-6347888.jpeg?auto=compress&cs=tinysrgb&w=800',
@@ -609,6 +610,14 @@ export const TEMPLATES: Template[] = [
     description: "Vitrine d'une entreprise de nettoyage résidentiel et commercial : buée sur la vitre que le visiteur essuie, interrupteur Résidence / Commerce, estimateur de soumission en direct avec vos propres prix, comparateur avant / après, listes qui se cochent et bouton WhatsApp.",
     fonctionnalites: ['Estimateur de soumission en direct (prix réglables)', 'Services sur soumission avec demande dans votre messagerie', 'Comparateur avant / après à glisser', 'Buée sur la vitre à essuyer, bulles et bouton WhatsApp'],
     disponible: true, nouveau: true, couleur: '#12b5c8',
+  },
+  {
+    id: 'vitrine-lunetterie',
+    nom: 'Lunetterie',
+    groupe: 'vitrine-contact',
+    description: "Vitrine d'une lunetterie ou d'un opticien dans un style pop et coloré : loupe qui rend la photo nette, essayage de montures sur un visage dessiné, catalogue de montures, bandeau de promotion avec compte à rebours, examen de la vue et boutique en photos.",
+    fonctionnalites: ['Loupe qui rend la photo nette sous le curseur', 'Essayage : forme, couleur et verres sur un visage dessiné', 'Catalogue de montures et promotion avec compte à rebours', 'Examen de la vue, services, boutique, équipe et WhatsApp'],
+    disponible: true, nouveau: true, couleur: '#ff3d6e',
   },
   {
     id: 'vitrine-cv',
