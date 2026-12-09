@@ -34,6 +34,7 @@ import TemplateCinema                 from '../templates/TemplateCinema';
 import TemplateStudioJeux             from '../templates/TemplateStudioJeux';
 import TemplateTerminal               from '../templates/TemplateTerminal';
 import TemplateEgypte                 from '../templates/TemplateEgypte';
+import TemplateNettoyage              from '../templates/TemplateNettoyage';
 import TemplateReservation            from '../templates/TemplateReservation';
 import TemplateLocationAstro          from '../templates/TemplateLocationAstro';
 import TemplateSpectacle              from '../templates/TemplateSpectacle';
@@ -2549,6 +2550,7 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
     if (templateId === 'vitrine-studiojeux')       return <TemplateStudioJeux config={(config as any).studiojeux} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-terminal')         return <TemplateTerminal config={(config as any).terminal} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-egypte')           return <TemplateEgypte config={(config as any).egypte} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
+    if (templateId === 'vitrine-nettoyage')        return <TemplateNettoyage config={(config as any).nettoyage} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-garderie')         return <TemplateGarderie config={(config as any).garderie} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-gameretro')        return <TemplateGameRetro config={(config as any).gameretro} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     return <TemplateVitrine config={config} />;
