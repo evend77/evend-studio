@@ -39,6 +39,7 @@ import TemplateLunetterie             from '../templates/TemplateLunetterie';
 import TemplatePourvoirie             from '../templates/TemplatePourvoirie';
 import TemplateVoyage                 from '../templates/TemplateVoyage';
 import TemplateComptable              from '../templates/TemplateComptable';
+import TemplateInformatique           from '../templates/TemplateInformatique';
 import TemplateReservation            from '../templates/TemplateReservation';
 import TemplateLocationAstro          from '../templates/TemplateLocationAstro';
 import TemplateSpectacle              from '../templates/TemplateSpectacle';
@@ -2559,6 +2560,7 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
   if (templateId === 'vitrine-pourvoirie')       return <TemplatePourvoirie config={(config as any).pourvoirie} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
   if (templateId === 'vitrine-voyage')           return <TemplateVoyage config={(config as any).voyage} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
   if (templateId === 'vitrine-comptable')        return <TemplateComptable config={(config as any).comptable} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
+  if (templateId === 'vitrine-informatique')     return <TemplateInformatique config={(config as any).informatique} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-garderie')         return <TemplateGarderie config={(config as any).garderie} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-gameretro')        return <TemplateGameRetro config={(config as any).gameretro} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     return <TemplateVitrine config={config} />;
