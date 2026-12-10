@@ -55,6 +55,7 @@ import ConfigTemplatePourvoirie         from './ConfigTemplatePourvoirie';
 import ConfigTemplateVoyage             from './ConfigTemplateVoyage';
 import ConfigTemplateComptable          from './ConfigTemplateComptable';
 import ConfigTemplateInformatique       from './ConfigTemplateInformatique';
+import ConfigTemplateElectricien        from './ConfigTemplateElectricien';
 
 // Page personnalisée : l'éditeur (Puck) n'est téléchargé que lorsqu'on l'ouvre
 const ConfigTemplatePagePerso = React.lazy(() => import('./ConfigTemplatePagePerso'));
@@ -243,6 +244,9 @@ export default function ConfigTemplate({ vendeurId, templateId, ...resetProps }:
   }
   if (templateId === 'vitrine-informatique') {
     return wrapper('Services informatiques', '#ff7a2f', <ConfigTemplateInformatique key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
+  }
+  if (templateId === 'vitrine-electricien') {
+    return wrapper('Électricien', '#1fd39b', <ConfigTemplateElectricien key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
   }
 
   // ── Cahier de notes ──

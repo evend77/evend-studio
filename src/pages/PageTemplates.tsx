@@ -71,6 +71,7 @@ export const PHOTOS: Record<string, string> = {
   'vitrine-voyage':       '/apercus/vitrine-voyage.jpg',
   'vitrine-comptable':    '/apercus/vitrine-comptable.jpg',
   'vitrine-informatique': '/apercus/vitrine-informatique.jpg',
+  'vitrine-electricien':  '/apercus/vitrine-electricien.jpg',
   'vitrine-gameretro':    "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 250'><rect width='400' height='250' fill='%230b0722'/><g stroke='%232fa8ff' opacity='.5'><path d='M0 190H400M0 215H400M0 240H400M200 175L40 250M200 175L130 250M200 175L270 250M200 175L360 250'/></g><text x='200' y='95' font-family='monospace' font-size='54' font-weight='bold' text-anchor='middle' fill='%23ff3b4e'>GAME</text><text x='200' y='150' font-family='monospace' font-size='54' font-weight='bold' text-anchor='middle' fill='%232fa8ff'>RÉTRO</text><g fill='%23ffd23f'><rect x='45' y='45' width='12' height='12'/><rect x='335' y='60' width='12' height='12'/><rect x='320' y='160' width='8' height='8'/><rect x='70' y='150' width='8' height='8'/></g></svg>",
   'vitrine-portfolio':    'https://images.pexels.com/photos/4974914/pexels-photo-4974914.jpeg?auto=compress&cs=tinysrgb&w=800',
   'vitrine-carte':        'https://images.pexels.com/photos/6347888/pexels-photo-6347888.jpeg?auto=compress&cs=tinysrgb&w=800',
@@ -654,6 +655,14 @@ export const TEMPLATES: Template[] = [
     description: "Vitrine d'un service de dépannage informatique, d'un réparateur ou d'un soutien aux PME dans un style « fenêtres d'ordinateur » : fenêtres qu'on déplace, réduit et ferme, barre de diagnostic, diagnostic express, forfaits, étapes et demande d'aide envoyée à votre messagerie.",
     fonctionnalites: ['Fenêtres qu\'on déplace, réduit, ferme et rouvre', 'Diagnostic express : le visiteur choisit son problème et reçoit un conseil', 'Services, forfaits (un en vedette) et étapes de l\'intervention', 'Formulaire avec appareil et mode d\'intervention, équipe, avis et WhatsApp'],
     disponible: true, nouveau: true, couleur: '#ff7a2f',
+  },
+  {
+    id: 'vitrine-electricien',
+    nom: 'Électricien',
+    groupe: 'vitrine-contact',
+    description: "Vitrine d'une entreprise d'électricité, de bornes de recharge ou d'énergie solaire dans un style sombre à lueur émeraude : calculateur d'économies, panneau de disjoncteurs interactif, réalisations avant / après et demande de soumission envoyée à votre messagerie.",
+    fonctionnalites: ['Calculateur d\'économies : le visiteur glisse sa facture', 'Panneau de disjoncteurs : il bascule son besoin et reçoit un conseil', 'Services avec photos, réalisations avec curseur avant / après et filtres', 'Formulaire avec type de projet, bâtiment et urgence, équipe, avis et WhatsApp'],
+    disponible: true, nouveau: true, couleur: '#1fd39b',
   },
   {
     id: 'vitrine-cv',
