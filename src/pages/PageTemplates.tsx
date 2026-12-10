@@ -72,6 +72,7 @@ export const PHOTOS: Record<string, string> = {
   'vitrine-comptable':    '/apercus/vitrine-comptable.jpg',
   'vitrine-informatique': '/apercus/vitrine-informatique.jpg',
   'vitrine-electricien':  '/apercus/vitrine-electricien.jpg',
+  'vitrine-fete':         '/apercus/vitrine-fete.jpg',
   'vitrine-gameretro':    "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 250'><rect width='400' height='250' fill='%230b0722'/><g stroke='%232fa8ff' opacity='.5'><path d='M0 190H400M0 215H400M0 240H400M200 175L40 250M200 175L130 250M200 175L270 250M200 175L360 250'/></g><text x='200' y='95' font-family='monospace' font-size='54' font-weight='bold' text-anchor='middle' fill='%23ff3b4e'>GAME</text><text x='200' y='150' font-family='monospace' font-size='54' font-weight='bold' text-anchor='middle' fill='%232fa8ff'>RÉTRO</text><g fill='%23ffd23f'><rect x='45' y='45' width='12' height='12'/><rect x='335' y='60' width='12' height='12'/><rect x='320' y='160' width='8' height='8'/><rect x='70' y='150' width='8' height='8'/></g></svg>",
   'vitrine-portfolio':    'https://images.pexels.com/photos/4974914/pexels-photo-4974914.jpeg?auto=compress&cs=tinysrgb&w=800',
   'vitrine-carte':        'https://images.pexels.com/photos/6347888/pexels-photo-6347888.jpeg?auto=compress&cs=tinysrgb&w=800',
@@ -663,6 +664,14 @@ export const TEMPLATES: Template[] = [
     description: "Vitrine d'une entreprise d'électricité, de bornes de recharge ou d'énergie solaire dans un style sombre à lueur émeraude : calculateur d'économies, panneau de disjoncteurs interactif, réalisations avant / après et demande de soumission envoyée à votre messagerie.",
     fonctionnalites: ['Calculateur d\'économies : le visiteur glisse sa facture', 'Panneau de disjoncteurs : il bascule son besoin et reçoit un conseil', 'Services avec photos, réalisations avec curseur avant / après et filtres', 'Formulaire avec type de projet, bâtiment et urgence, équipe, avis et WhatsApp'],
     disponible: true, nouveau: true, couleur: '#1fd39b',
+  },
+  {
+    id: 'vitrine-fete',
+    nom: 'Fêtes d\'enfants',
+    groupe: 'vitrine-contact',
+    description: "Vitrine d'une animatrice ou d'un animateur de fêtes d'enfants, d'une décoratrice ou d'une location d'articles de fête, dans un style confettis lilas, pêche et citron : pois qui flottent, bordure festonnée, confettis qui éclatent, thèmes avec recherche, « Construis ta fête » avec calendrier et demande envoyée à votre messagerie.",
+    fonctionnalites: ['Confettis qui éclatent au clic, bulle qui change de message et flèche dessinée', 'Thèmes avec filtres et recherche, formules avec une en vedette', 'Construis ta fête : thème, enfants, activités et calendrier avec dates prises', 'Photos polaroïd, formulaire avec occasion et lieu, équipe, avis et WhatsApp'],
+    disponible: true, nouveau: true, couleur: '#b9a6f2',
   },
   {
     id: 'vitrine-cv',
