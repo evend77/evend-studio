@@ -205,6 +205,12 @@ export default function PageDocumentsPlateforme() {
         .desktop-sidebar { display: block; }
         .mobile-menu-bar { display: none; }
 
+        /* Liste de gauche : défile seule, sans attendre la fin de l'article */
+        .desktop-sidebar::-webkit-scrollbar { width: 4px; }
+        .desktop-sidebar::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); border-radius: 4px; }
+        .desktop-sidebar::-webkit-scrollbar-thumb { background: rgba(251,191,36,0.4); border-radius: 4px; }
+        .desktop-sidebar::-webkit-scrollbar-thumb:hover { background: rgba(251,191,36,0.6); }
+
         @media (max-width: 768px) {
           .page-layout {
             grid-template-columns: 1fr;
@@ -531,7 +537,8 @@ const s: Record<string, React.CSSProperties> = {
     border: '1px solid rgba(255,255,255,0.07)',
     borderRadius: '14px',
     padding: '20px 0',
-    overflow: 'hidden',
+    overflowY: 'auto',
+    maxHeight: 'calc(100vh - 108px)',
   },
   sidebarLabel: {
     fontSize: '10px',
