@@ -44,6 +44,7 @@ import TemplateElectricien            from '../templates/TemplateElectricien';
 import TemplateFete                   from '../templates/TemplateFete';
 import TemplateFriperie               from '../templates/TemplateFriperie';
 import TemplatePlombier               from '../templates/TemplatePlombier';
+import TemplateSerrurier, { lireConfigSerrurier } from '../templates/TemplateSerrurier';
 import TemplateTransporteur           from '../templates/TemplateTransporteur';
 import TemplateReservation            from '../templates/TemplateReservation';
 import TemplateLocationAstro          from '../templates/TemplateLocationAstro';
@@ -2569,6 +2570,7 @@ export default function SitePreview({ vendeurIdProp, hidePreviewBar }: SitePrevi
   if (templateId === 'vitrine-electricien')      return <TemplateElectricien config={(config as any).electricien} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
   if (templateId === 'vitrine-fete')             return <TemplateFete config={(config as any).fete} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
   if (templateId === 'vitrine-friperie')         return <TemplateFriperie config={(config as any).friperie} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
+  if (templateId === 'vitrine-serrurier')        return <TemplateSerrurier config={lireConfigSerrurier(config)} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
   if (templateId === 'vitrine-plombier')         return <TemplatePlombier config={(config as any).plombier} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
   if (templateId === 'vitrine-transporteur')     return <TemplateTransporteur config={(config as any).transporteur} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;
     if (templateId === 'vitrine-garderie')         return <TemplateGarderie config={(config as any).garderie} vendeurId={Number(vendeurId || 0)} pubActive={!isDemo && !!options?.pub_sponsor} {...rdvVitrine} />;

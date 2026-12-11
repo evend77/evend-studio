@@ -75,6 +75,7 @@ export const PHOTOS: Record<string, string> = {
   'vitrine-fete':         '/apercus/vitrine-fete.jpg',
   'vitrine-friperie':     '/apercus/vitrine-friperie.jpg',
   'vitrine-plombier':     '/apercus/vitrine-plombier.jpg',
+  'vitrine-serrurier':    '/apercus/vitrine-serrurier.jpg',
   'vitrine-transporteur': '/apercus/vitrine-transporteur.jpg',
   'vitrine-gameretro':    "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 250'><rect width='400' height='250' fill='%230b0722'/><g stroke='%232fa8ff' opacity='.5'><path d='M0 190H400M0 215H400M0 240H400M200 175L40 250M200 175L130 250M200 175L270 250M200 175L360 250'/></g><text x='200' y='95' font-family='monospace' font-size='54' font-weight='bold' text-anchor='middle' fill='%23ff3b4e'>GAME</text><text x='200' y='150' font-family='monospace' font-size='54' font-weight='bold' text-anchor='middle' fill='%232fa8ff'>RÉTRO</text><g fill='%23ffd23f'><rect x='45' y='45' width='12' height='12'/><rect x='335' y='60' width='12' height='12'/><rect x='320' y='160' width='8' height='8'/><rect x='70' y='150' width='8' height='8'/></g></svg>",
   'vitrine-portfolio':    'https://images.pexels.com/photos/4974914/pexels-photo-4974914.jpeg?auto=compress&cs=tinysrgb&w=800',
@@ -691,6 +692,14 @@ export const TEMPLATES: Template[] = [
     description: "Vitrine d'un plombier ou d'une entreprise de plomberie, dans un style tuyaux de cuivre et eau vive : cadre de tuyaux où l'eau coule, robinet qui goutte sur le bouton, maison en coupe où l'eau suit la pièce choisie, manomètre à aiguille pour l'urgence, valve à tourner, curseur avant / après et demande envoyée à votre messagerie.",
     fonctionnalites: ['Maison en coupe : touchez une pièce, l\'eau suit les tuyaux et vos services s\'affichent', 'Manomètre à aiguille qui indique le niveau d\'urgence du problème choisi', 'Cartes qui se remplissent d\'eau, valve à tourner et tuyau de menu qui se remplit au défilement', 'Réalisations avant / après, pastille d\'urgence, formulaire et WhatsApp'],
     disponible: true, nouveau: true, couleur: '#1f8fe0',
+  },
+  {
+    id: 'vitrine-serrurier',
+    nom: 'Serrurier 24/7',
+    groupe: 'vitrine-contact',
+    description: "Vitrine d'un serrurier ou d'un service de dépannage de serrures, dans un style coffre-fort (acier brossé, laiton, rouge urgence) : serrure interactive où l'on glisse la clé pour aligner les goupilles et retirer le pêne, grande clé qui tourne au défilement, choix de la situation (barré dehors, clé cassée…) qui préremplit la demande, vérificateur de ville, chiffres animés et barre d'appel sur téléphone. Allégé pour le mobile.",
+    fonctionnalites: ['Serrure interactive : on glisse la clé, les goupilles s\'alignent et le pêne se retire', 'Choix de la situation (barré dehors, clé cassée…) ajouté à la demande dans la messagerie', 'Vérificateur de ville, barre « Appeler » collée en bas sur téléphone', 'Sections cachables et réordonnables, effets réglables et allégés pour le mobile'],
+    disponible: true, nouveau: true, couleur: '#e2a93b',
   },
   {
     id: 'vitrine-transporteur',

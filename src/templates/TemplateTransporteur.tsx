@@ -1006,7 +1006,7 @@ export default function TemplateTransporteur({ config: partiel, vendeurId, pubAc
       {!isPreview && <div style={{ height: mobile ? 66 : 78, background: asphalte }} />}
 
       {/* ── ACCUEIL (asphalte, titre géant, camion qui traverse) ── */}
-      <header data-ancre="accueil" style={{ position: 'relative', overflow: 'hidden', background: `linear-gradient(180deg, ${asphalte} 0%, ${asphalteClair} 100%)`, color: '#ffffff', padding: mobile ? '32px 16px 38px' : '48px 40px 56px', marginTop: isPreview ? -66 : 0, paddingTop: isPreview ? (mobile ? 96 : 130) : undefined } as React.CSSProperties}>
+      <header data-ancre="accueil" style={{ position: 'relative', overflow: 'hidden', background: `linear-gradient(180deg, ${asphalte} 0%, ${asphalteClair} 100%)`, color: '#ffffff', padding: mobile ? '32px 16px 38px' : '48px 40px 56px', marginTop: isPreview ? -66 : 0, paddingTop: mobile ? 96 : 130 } as React.CSSProperties}>
         <div aria-hidden="true" style={{ position: 'absolute', inset: 0, backgroundImage: `repeating-linear-gradient(135deg, ${rgba('#ffffff', 0.035)} 0 2px, transparent 2px 22px)`, pointerEvents: 'none' }} />
         <div style={{ position: 'relative', maxWidth: 1240, margin: '0 auto', display: 'grid', gridTemplateColumns: hautLarge ? 'minmax(0, 1.08fr) minmax(0, 0.92fr)' : 'minmax(0, 1fr)', gap: hautLarge ? 44 : 28, alignItems: 'center' }}>
           <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 20 }}>

@@ -59,6 +59,7 @@ import ConfigTemplateElectricien        from './ConfigTemplateElectricien';
 import ConfigTemplateFete               from './ConfigTemplateFete';
 import ConfigTemplateFriperie           from './ConfigTemplateFriperie';
 import ConfigTemplatePlombier           from './ConfigTemplatePlombier';
+import ConfigTemplateSerrurier          from './ConfigTemplateSerrurier';
 import ConfigTemplateTransporteur       from './ConfigTemplateTransporteur';
 
 // Page personnalisée : l'éditeur (Puck) n'est téléchargé que lorsqu'on l'ouvre
@@ -258,6 +259,10 @@ export default function ConfigTemplate({ vendeurId, templateId, ...resetProps }:
   if (templateId === 'vitrine-friperie') {
     return wrapper('Friperie', '#e2492f', <ConfigTemplateFriperie key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
   }
+  if (templateId === 'vitrine-serrurier') {
+    return wrapper('Serrurier 24/7', '#e2a93b', <ConfigTemplateSerrurier key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
+  }
+
   if (templateId === 'vitrine-plombier') {
     return wrapper('Plombier', '#1f8fe0', <ConfigTemplatePlombier key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
   }
