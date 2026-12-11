@@ -116,12 +116,18 @@ export interface ConfigPlombier {
   fxApparition: boolean;
   fxBoutonCalme: boolean;
   fxCalmeDefaut: boolean;
+  fxTuyaux: boolean;
 
   police: PolicePl;
   couleurEau: string;
   couleurCuivre: string;
   couleurFond: string;
   couleurNuit: string;
+  couleurTuyau: string;
+  couleurAccueilHaut: string;
+  couleurAccueilBas: string;
+  couleurFondA: string;
+  couleurFondB: string;
 
   sections: Record<SectionPl, boolean>;
   piedDePage: string;
@@ -261,18 +267,24 @@ export const CONFIG_PLOMBIER_DEFAUT: ConfigPlombier = {
   fxApparition: true,
   fxBoutonCalme: true,
   fxCalmeDefaut: false,
+  fxTuyaux: true,
 
   police: 'fredoka',
   couleurEau: '#1f8fe0',
   couleurCuivre: '#c8773a',
   couleurFond: '#f3f9fd',
   couleurNuit: '#0f2a44',
+  couleurTuyau: '#2b8be0',
+  couleurAccueilHaut: '#2f9ae6',
+  couleurAccueilBas: '#0f2a44',
+  couleurFondA: '#e8f4fc',
+  couleurFondB: '#fbeee2',
 
   sections: { services: true, maison: true, diagnostic: true, projets: true, valve: true, etapes: true, equipe: true, avis: true, faq: true, contact: true },
   piedDePage: '',
 };
 
-const COULEURS: (keyof ConfigPlombier)[] = ['couleurEau', 'couleurCuivre', 'couleurFond', 'couleurNuit'];
+const COULEURS: (keyof ConfigPlombier)[] = ['couleurEau', 'couleurCuivre', 'couleurFond', 'couleurNuit', 'couleurTuyau', 'couleurAccueilHaut', 'couleurAccueilBas', 'couleurFondA', 'couleurFondB'];
 const estCouleur = (v: any) => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
 const texte = (v: any, d: string) => (typeof v === 'string' ? v : d);
 const liste = (v: any): any[] => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : []);
@@ -285,7 +297,7 @@ export function completerPlombier(c: any): ConfigPlombier {
   const s: any = { ...r };
   COULEURS.forEach(k => { if (!estCouleur(r[k])) s[k] = (d as any)[k]; });
   if (!(r.police in POLICES_PL)) s.police = d.police;
-  (['animations', 'fxEau', 'fxGoutte', 'fxBulles', 'fxJauge', 'fxCompteur', 'fxBandeau', 'fxApparition', 'fxBoutonCalme', 'fxCalmeDefaut'] as (keyof ConfigPlombier)[])
+  (['animations', 'fxEau', 'fxGoutte', 'fxBulles', 'fxJauge', 'fxCompteur', 'fxBandeau', 'fxApparition', 'fxBoutonCalme', 'fxCalmeDefaut', 'fxTuyaux'] as (keyof ConfigPlombier)[])
     .forEach(k => { s[k] = vrai(r[k], (d as any)[k]); });
   s.bandeau = texte(r.bandeau, d.bandeau).slice(0, 400);
   s.urgenceTitre = texte(r.urgenceTitre, d.urgenceTitre).slice(0, 40);
@@ -328,6 +340,34 @@ const melange = (a: string, b: string, t: number) => {
 };
 const lignes = (s: string, max: number, long = 90) => s.split('\n').map(x => x.trim()).filter(Boolean).slice(0, max).map(x => x.slice(0, long));
 const urlCss = (u: string) => `url("${u.replace(/["\\\n\r]/g, encodeURIComponent)}")`;
+
+const sombre = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) < 140;
+};
+
+// Tuyau vertical « jeu rétro » : gros rebord en haut, reflets, eau qui coule, bulles à l'ouverture
+function TuyauRetro({ id, hauteur, largeur, couleur, nuit }: { id: string; hauteur: number; largeur: number; couleur: string; nuit: string }) {
+  const clair = melange(couleur, '#ffffff', 0.55);
+  const fonce = melange(couleur, '#000000', 0.38);
+  const l = 34;
+  return (
+    <div aria-hidden="true" style={{ position: 'relative', width: largeur, height: hauteur, flexShrink: 0 }}>
+      {[0, 1, 2].map(i => <span key={i} className="pl-bulle-s" style={{ left: `${30 + i * 20}%`, animationDelay: `${i * 0.9}s` }} />)}
+      <svg viewBox={`0 0 100 ${hauteur}`} preserveAspectRatio="none" width="100%" height="100%" style={{ display: 'block', overflow: 'visible' }}>
+        <defs>
+          <linearGradient id={`pl-tg-${id}`} x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stopColor={fonce} /><stop offset="0.18" stopColor={couleur} /><stop offset="0.32" stopColor={clair} /><stop offset="0.5" stopColor={couleur} /><stop offset="1" stopColor={fonce} />
+          </linearGradient>
+        </defs>
+        <rect x="10" y={l - 4} width="80" height={hauteur - l + 4} fill={`url(#pl-tg-${id})`} stroke={nuit} strokeWidth="3" vectorEffect="non-scaling-stroke" />
+        <line className="pl-eau" x1="50" y1={l + 6} x2="50" y2={hauteur} stroke={clair} strokeWidth="5" strokeDasharray="10 16" strokeLinecap="round" opacity="0.7" vectorEffect="non-scaling-stroke" />
+        <rect x="1" y="1" width="98" height={l} rx="9" fill={`url(#pl-tg-${id})`} stroke={nuit} strokeWidth="3" vectorEffect="non-scaling-stroke" />
+        <rect x="9" y="1" width="82" height="9" rx="4" fill={nuit} opacity="0.55" />
+      </svg>
+    </div>
+  );
+}
 
 // Nombre qui monte jusqu'à sa valeur quand il devient visible (si la valeur n'est pas un simple nombre, elle reste fixe)
 function Compte({ valeur, actif }: { valeur: string; actif: boolean }) {
@@ -426,6 +466,11 @@ export default function TemplatePlombier({ config: partiel, vendeurId, pubActive
   const surEau = texteSur(eau);
   const surCuivre = texteSur(cuivre);
   const surNuit = texteSur(nuit);
+  const eclaircir = (h: string) => (sombre(h) ? melange(h, '#ffffff', 0.85) : h);
+  const fondA = eclaircir(c.couleurFondA);
+  const fondB = eclaircir(c.couleurFondB);
+  const accueilHaut = c.couleurAccueilHaut;
+  const accueilBas = c.couleurAccueilBas;
   const titreStyle: React.CSSProperties = { fontFamily: TITRE, fontWeight: police.poids };
 
   const [choixCalme, setChoixCalme] = useState<boolean | null>(null);
@@ -554,7 +599,7 @@ export default function TemplatePlombier({ config: partiel, vendeurId, pubActive
     faq: c.sections.faq && faq.length > 0,
     contact: c.sections.contact,
   };
-  const FONDS: Record<SectionPl, string> = { services: fond, maison: '#ffffff', diagnostic: nuit, projets: fond, valve: eau, etapes: '#ffffff', equipe: fond, avis: eauPale, faq: '#ffffff', contact: fond };
+  const FONDS: Record<SectionPl, string> = { services: fondA, maison: fondB, diagnostic: nuit, projets: fondA, valve: eau, etapes: fondB, equipe: fondA, avis: fondB, faq: fondA, contact: fondB };
   const ORDRE: [SectionPl, string][] = [
     ['services', 'Services'], ['maison', 'Ma maison'], ['diagnostic', 'Problème'], ['projets', 'Réalisations'], ['valve', 'Valve'], ['etapes', 'Étapes'], ['equipe', 'Équipe'], ['avis', 'Avis'], ['faq', 'FAQ'], ['contact', 'Contact'],
   ];
@@ -648,7 +693,7 @@ export default function TemplatePlombier({ config: partiel, vendeurId, pubActive
     </div>
   );
   const section = (id: SectionPl, fondS: string, clair: boolean, largeurMax: number, enfants: React.ReactNode) => (
-    <section data-ancre={id} style={{ position: 'relative', background: fondS, color: clair ? '#ffffff' : nuit, padding: secPad }}>
+    <section data-ancre={id} style={{ position: 'relative', background: fondS, color: clair || sombre(fondS) ? '#ffffff' : nuit, padding: secPad }}>
       {tuyau()}
       <div style={{ position: 'relative', zIndex: 1, maxWidth: largeurMax, margin: '0 auto' }}>{enfants}</div>
     </section>
@@ -657,7 +702,7 @@ export default function TemplatePlombier({ config: partiel, vendeurId, pubActive
     <div className="pl-rev" style={{ marginBottom: mobile ? 32 : 50, maxWidth: 780, marginLeft: 'auto', marginRight: 'auto', textAlign: 'center' }}>
       <p style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: 8, color: clair ? eauMoyen : eau, fontWeight: 700, fontSize: 13, letterSpacing: 2.4, textTransform: 'uppercase' }}><span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: '50% 50% 50% 0', transform: 'rotate(-45deg)', background: cuivre, display: 'inline-block' }} />{surtitre}</p>
       <h2 style={{ ...titreStyle, margin: '12px 0 0', fontSize: px(mobile ? 34 : 52), lineHeight: 1.1, overflowWrap: 'anywhere' }}>{t}</h2>
-      {intro && <p style={{ margin: '16px 0 0', fontSize: mobile ? 16 : 18, lineHeight: 1.7, color: clair ? rgba('#ffffff', 0.85) : doux }}>{intro}</p>}
+      {intro && <p style={{ margin: '16px 0 0', fontSize: mobile ? 16 : 18, lineHeight: 1.7, color: 'inherit', opacity: 0.85 }}>{intro}</p>}
     </div>
   );
 
@@ -671,6 +716,7 @@ export default function TemplatePlombier({ config: partiel, vendeurId, pubActive
       style={{ background: actif === id ? eauPale : 'transparent', border: 'none', borderRadius: 99, cursor: 'pointer', color: nuit, fontFamily: CORPS, fontWeight: 600, fontSize: 14.5, padding: '8px 14px', whiteSpace: 'nowrap' }}>{nom}</button>
   );
 
+  const tuyauxBas = largeur < 1440;
   const tailleTitre = px(Math.round(Math.max(30, Math.min(58, Math.min(largeur, 1300) * (mobile ? 0.09 : 0.04)))));
   const hautPhoto = hautLarge ? 500 : mobile ? 320 : 420;
   const bulles = Array.from({ length: mobile ? 8 : 14 }).map((_, i) => ({ x: (i * 37 + 9) % 94 + 2, t: 6 + ((i * 5) % 8), d: (i * 1.3) % 9, s: 8 + ((i * 7) % 16) }));
@@ -735,6 +781,8 @@ export default function TemplatePlombier({ config: partiel, vendeurId, pubActive
         .pl .pl-nav:hover { background: ${eauPale} !important; }
         .pl .pl-lien:hover { opacity: .75; }
         .pl .pl-grille { background-image: linear-gradient(${rgba(eau, 0.09)} 1px, transparent 1px), linear-gradient(90deg, ${rgba(eau, 0.09)} 1px, transparent 1px); background-size: 30px 30px; }
+        .pl .pl-bulle-s { position: absolute; top: 0; width: 11px; height: 11px; border-radius: 50%; border: 2px solid rgba(255,255,255,.85); background: rgba(255,255,255,.25); opacity: 0; animation: pl-sort 2.8s ease-out infinite; }
+        @keyframes pl-sort { 0% { transform: translateY(0) scale(.6); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(-70px) translateX(6px) scale(1.1); opacity: 0; } }
         .pl .pl-eau { animation: pl-coule 2.2s linear infinite; }
         @keyframes pl-coule { to { stroke-dashoffset: -80; } }
         .pl .pl-flux { animation: pl-flux 1.6s linear infinite; }
@@ -823,10 +871,29 @@ export default function TemplatePlombier({ config: partiel, vendeurId, pubActive
           )}
         </div>
       </nav>
-      {!isPreview && <div style={{ height: mobile ? 66 : 78, background: fond }} />}
+      {!isPreview && <div style={{ height: mobile ? 66 : 78, background: accueilHaut }} />}
 
       {/* ── ACCUEIL (plan technique et cadre de tuyaux) ── */}
-      <header data-ancre="accueil" className="pl-grille" style={{ position: 'relative', background: fond, padding: mobile ? '14px 10px 34px' : '26px 24px 54px', marginTop: isPreview ? -66 : 0, paddingTop: isPreview ? (mobile ? 76 : 96) : undefined } as React.CSSProperties}>
+      <header data-ancre="accueil" style={{ position: 'relative', overflow: 'hidden', backgroundImage: `linear-gradient(rgba(255,255,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.07) 1px, transparent 1px), linear-gradient(180deg, ${accueilHaut} 0%, ${accueilBas} 100%)`, backgroundSize: '30px 30px, 30px 30px, 100% 100%', padding: mobile ? `14px 10px ${tuyauxBas ? 100 : 34}px` : `26px 24px ${tuyauxBas ? 110 : 54}px`, marginTop: isPreview ? -66 : 0, paddingTop: isPreview ? (mobile ? 76 : 96) : undefined } as React.CSSProperties}>
+        {c.fxTuyaux && (tuyauxBas
+          ? (
+            <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, display: 'flex', justifyContent: 'space-between', padding: mobile ? '0 18px' : '0 40px', pointerEvents: 'none' }}>
+              <TuyauRetro id="g" hauteur={mobile ? 78 : 92} largeur={mobile ? 62 : 76} couleur={c.couleurTuyau} nuit={nuit} />
+              <TuyauRetro id="d" hauteur={mobile ? 60 : 72} largeur={mobile ? 62 : 76} couleur={c.couleurTuyau} nuit={nuit} />
+            </div>
+          )
+          : (
+            <>
+              <div aria-hidden="true" style={{ position: 'absolute', left: 14, bottom: 0, display: 'flex', alignItems: 'flex-end', gap: 14, pointerEvents: 'none' }}>
+                <TuyauRetro id="g1" hauteur={300} largeur={92} couleur={c.couleurTuyau} nuit={nuit} />
+                {largeur >= 1700 && <TuyauRetro id="g2" hauteur={190} largeur={92} couleur={c.couleurTuyau} nuit={nuit} />}
+              </div>
+              <div aria-hidden="true" style={{ position: 'absolute', right: 14, bottom: 0, display: 'flex', alignItems: 'flex-end', gap: 14, pointerEvents: 'none' }}>
+                {largeur >= 1700 && <TuyauRetro id="d2" hauteur={230} largeur={92} couleur={c.couleurTuyau} nuit={nuit} />}
+                <TuyauRetro id="d1" hauteur={160} largeur={92} couleur={c.couleurTuyau} nuit={nuit} />
+              </div>
+            </>
+          ))}
         <div ref={panneauHero} style={{ position: 'relative', maxWidth: 1240, margin: '0 auto', background: '#ffffff', borderRadius: 38, boxShadow: `0 26px 60px ${rgba(nuit, 0.18)}`, overflow: 'hidden' }}>
           {cadre(tailleHero.w, tailleHero.h)}
           {c.fxBulles && !fige && (
@@ -897,7 +964,7 @@ export default function TemplatePlombier({ config: partiel, vendeurId, pubActive
 
       {/* ── CHIFFRES ── */}
       {chiffres.length > 0 && (
-        <div style={{ position: 'relative', background: fond, padding: mobile ? '54px 16px 10px' : '84px 40px 14px' }}>
+        <div style={{ position: 'relative', background: fondA, padding: mobile ? '54px 16px 10px' : '84px 40px 14px' }}>
           <div style={{ maxWidth: 1100, margin: '0 auto', display: 'grid', gridTemplateColumns: mobile ? 'repeat(2, minmax(0, 1fr))' : `repeat(${chiffres.length}, minmax(0, 1fr))`, gap: mobile ? 16 : 24 }}>
             {chiffres.map((x, i) => (
               <div key={i} className="pl-rev" style={{ minWidth: 0, textAlign: 'center', padding: mobile ? '20px 8px' : '28px 12px', background: [eauPale, cuivrePale][i % 2], borderRadius: 24 }}>

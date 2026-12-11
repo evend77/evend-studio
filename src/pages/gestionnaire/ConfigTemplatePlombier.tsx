@@ -24,15 +24,16 @@ const ONGLETS = [
 ];
 
 const PALETTES = [
-  { nom: 'Eau et cuivre', eau: '#1f8fe0', cuivre: '#c8773a', fond: '#f3f9fd', nuit: '#0f2a44' },
-  { nom: 'Turquoise', eau: '#12a3a3', cuivre: '#d98a3d', fond: '#f2fafa', nuit: '#0c3438' },
-  { nom: 'Marine et rouge', eau: '#2b62c4', cuivre: '#d4543a', fond: '#f4f7fc', nuit: '#0e1f45' },
-  { nom: 'Vert eau', eau: '#2a9d6f', cuivre: '#c98532', fond: '#f3faf6', nuit: '#12342a' },
-  { nom: 'Ardoise', eau: '#3f7fb5', cuivre: '#b8774a', fond: '#f5f7f9', nuit: '#1f2a33' },
+  { nom: 'Eau et cuivre', eau: '#1f8fe0', cuivre: '#c8773a', fond: '#f3f9fd', nuit: '#0f2a44', tuyau: '#2b8be0', haut: '#2f9ae6', bas: '#0f2a44', a: '#e8f4fc', b: '#fbeee2' },
+  { nom: 'Turquoise', eau: '#12a3a3', cuivre: '#d98a3d', fond: '#f2fafa', nuit: '#0c3438', tuyau: '#17b0b0', haut: '#1fb7b7', bas: '#0c3438', a: '#e6f6f6', b: '#fcf0e2' },
+  { nom: 'Marine et rouge', eau: '#2b62c4', cuivre: '#d4543a', fond: '#f4f7fc', nuit: '#0e1f45', tuyau: '#3a73d6', haut: '#3b78d9', bas: '#0e1f45', a: '#e8eefa', b: '#fbe9e4' },
+  { nom: 'Vert eau', eau: '#2a9d6f', cuivre: '#c98532', fond: '#f3faf6', nuit: '#12342a', tuyau: '#33b07c', haut: '#38b783', bas: '#12342a', a: '#e6f6ee', b: '#fbf0e0' },
+  { nom: 'Ardoise', eau: '#3f7fb5', cuivre: '#b8774a', fond: '#f5f7f9', nuit: '#1f2a33', tuyau: '#4f8fc4', haut: '#5a96c8', bas: '#1f2a33', a: '#eaf0f5', b: '#f6ebe2' },
 ];
 
 const COULEURS: [keyof ConfigPlombier, string][] = [
   ['couleurEau', 'Eau (boutons, eau qui coule, accents)'], ['couleurCuivre', 'Cuivre (tuyaux, pastilles, ombres)'], ['couleurFond', 'Fond de la page'], ['couleurNuit', 'Bleu nuit (textes, contours, bandeau)'],
+  ['couleurTuyau', 'Tuyaux rétro de chaque côté de l’accueil'], ['couleurAccueilHaut', 'Fond de l’accueil : couleur du haut'], ['couleurAccueilBas', 'Fond de l’accueil : couleur du bas'], ['couleurFondA', 'Sections : fond A (une sur deux)'], ['couleurFondB', 'Sections : fond B (l’autre)'],
 ];
 
 type Maj = <K extends keyof ConfigPlombier>(champ: K, valeur: ConfigPlombier[K]) => void;
@@ -108,6 +109,7 @@ function panneau(onglet: string, config: ConfigPlombier, maj: Maj, outils: Outil
           <Titre>Plomberie</Titre>
           {interrupteur('fxEau', 'L’eau coule dans les tuyaux (cadre, séparateurs, maison, valve)')}
           {interrupteur('fxGoutte', 'Un robinet goutte sur le bouton principal')}
+          {interrupteur('fxTuyaux', 'Tuyaux rétro de chaque côté de l’accueil (bulles et eau qui coule)')}
           {interrupteur('fxBulles', 'Des bulles montent dans le cadre de l’accueil')}
           {interrupteur('fxJauge', 'Le tuyau du menu se remplit quand on défile la page')}
           {interrupteur('fxBandeau', 'Le bandeau défile')}
@@ -329,12 +331,13 @@ function panneau(onglet: string, config: ConfigPlombier, maj: Maj, outils: Outil
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {PALETTES.map(p => (
               <button key={p.nom} type="button" style={{ ...styleBouton, display: 'flex', alignItems: 'center', gap: 8 }}
-                onClick={() => { maj('couleurEau', p.eau); maj('couleurCuivre', p.cuivre); maj('couleurFond', p.fond); maj('couleurNuit', p.nuit); }}>
+                onClick={() => { maj('couleurEau', p.eau); maj('couleurCuivre', p.cuivre); maj('couleurFond', p.fond); maj('couleurNuit', p.nuit); maj('couleurTuyau', p.tuyau); maj('couleurAccueilHaut', p.haut); maj('couleurAccueilBas', p.bas); maj('couleurFondA', p.a); maj('couleurFondB', p.b); }}>
                 <span style={{ width: 16, height: 16, borderRadius: '50%', background: p.eau, border: `3px solid ${p.cuivre}` }} />{p.nom}
               </button>
             ))}
           </div>
           <Titre>Couleurs libres</Titre>
+          {aide('Les sections alternent entre les fonds A et B. Choisissez des couleurs claires pour A et B : une couleur trop foncée est éclaircie automatiquement pour que les textes restent lisibles. Le fond de l’accueil est un dégradé du haut vers le bas.')}
           {COULEURS.map(([k, nom]) => (
             <label key={k} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, fontSize: 13, fontWeight: 600 }}>
               {nom}
