@@ -59,6 +59,7 @@ import ConfigTemplateElectricien        from './ConfigTemplateElectricien';
 import ConfigTemplateFete               from './ConfigTemplateFete';
 import ConfigTemplateFriperie           from './ConfigTemplateFriperie';
 import ConfigTemplatePlombier           from './ConfigTemplatePlombier';
+import ConfigTemplateTransporteur       from './ConfigTemplateTransporteur';
 
 // Page personnalisée : l'éditeur (Puck) n'est téléchargé que lorsqu'on l'ouvre
 const ConfigTemplatePagePerso = React.lazy(() => import('./ConfigTemplatePagePerso'));
@@ -259,6 +260,9 @@ export default function ConfigTemplate({ vendeurId, templateId, ...resetProps }:
   }
   if (templateId === 'vitrine-plombier') {
     return wrapper('Plombier', '#1f8fe0', <ConfigTemplatePlombier key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
+  }
+  if (templateId === 'vitrine-transporteur') {
+    return wrapper('Transporteur', '#f5b82e', <ConfigTemplateTransporteur key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
   }
 
   // ── Cahier de notes ──

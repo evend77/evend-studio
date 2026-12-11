@@ -75,6 +75,7 @@ export const PHOTOS: Record<string, string> = {
   'vitrine-fete':         '/apercus/vitrine-fete.jpg',
   'vitrine-friperie':     '/apercus/vitrine-friperie.jpg',
   'vitrine-plombier':     '/apercus/vitrine-plombier.jpg',
+  'vitrine-transporteur': '/apercus/vitrine-transporteur.jpg',
   'vitrine-gameretro':    "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 250'><rect width='400' height='250' fill='%230b0722'/><g stroke='%232fa8ff' opacity='.5'><path d='M0 190H400M0 215H400M0 240H400M200 175L40 250M200 175L130 250M200 175L270 250M200 175L360 250'/></g><text x='200' y='95' font-family='monospace' font-size='54' font-weight='bold' text-anchor='middle' fill='%23ff3b4e'>GAME</text><text x='200' y='150' font-family='monospace' font-size='54' font-weight='bold' text-anchor='middle' fill='%232fa8ff'>RÉTRO</text><g fill='%23ffd23f'><rect x='45' y='45' width='12' height='12'/><rect x='335' y='60' width='12' height='12'/><rect x='320' y='160' width='8' height='8'/><rect x='70' y='150' width='8' height='8'/></g></svg>",
   'vitrine-portfolio':    'https://images.pexels.com/photos/4974914/pexels-photo-4974914.jpeg?auto=compress&cs=tinysrgb&w=800',
   'vitrine-carte':        'https://images.pexels.com/photos/6347888/pexels-photo-6347888.jpeg?auto=compress&cs=tinysrgb&w=800',
@@ -690,6 +691,14 @@ export const TEMPLATES: Template[] = [
     description: "Vitrine d'un plombier ou d'une entreprise de plomberie, dans un style tuyaux de cuivre et eau vive : cadre de tuyaux où l'eau coule, robinet qui goutte sur le bouton, maison en coupe où l'eau suit la pièce choisie, manomètre à aiguille pour l'urgence, valve à tourner, curseur avant / après et demande envoyée à votre messagerie.",
     fonctionnalites: ['Maison en coupe : touchez une pièce, l\'eau suit les tuyaux et vos services s\'affichent', 'Manomètre à aiguille qui indique le niveau d\'urgence du problème choisi', 'Cartes qui se remplissent d\'eau, valve à tourner et tuyau de menu qui se remplit au défilement', 'Réalisations avant / après, pastille d\'urgence, formulaire et WhatsApp'],
     disponible: true, nouveau: true, couleur: '#1f8fe0',
+  },
+  {
+    id: 'vitrine-transporteur',
+    nom: 'Transporteur',
+    groupe: 'vitrine-contact',
+    description: "Vitrine d'une entreprise de transport, de camionnage ou de livraison, dans un style route et asphalte : camion qui traverse l'accueil, route qui se dessine pendant le défilement, tableau des départs à lettres qui basculent et parcours de l'entreprise sur la route.",
+    fonctionnalites: ['Tableau des départs : un clic sur « Demander ce trajet » remplit la soumission', 'Route qui se dessine avec un camion qui avance (étapes et histoire de l\'entreprise)', 'Avantages sur des panneaux routiers, flotte et cartes remorque', 'Soumission guidée : départ, destination, marchandise, poids et date', 'Sections à cacher et à réordonner, couleurs et textes modifiables'],
+    disponible: true, nouveau: true, couleur: '#f5b82e',
   },
   {
     id: 'vitrine-cv',
