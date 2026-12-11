@@ -2,13 +2,15 @@
 // e-Vend Studio — Page config du template « Plombier » (vitrine-plombier)
 // Le contenu est enregistré dans config.plombier du site.
 
+import { useState } from 'react';
 import TemplatePlombier, { CONFIG_PLOMBIER_DEFAUT, POLICES_PL, SECTIONS_PL, completerPlombier } from '../../templates/TemplatePlombier';
-import type { ConfigPlombier, PolicePl } from '../../templates/TemplatePlombier';
+import type { ConfigPlombier, PolicePl, SectionConfig } from '../../templates/TemplatePlombier';
 import CadreEditeurVitrine, { Champ, ChampPhoto, Liste, Titre, styleBouton, styleChamp } from './CadreEditeurVitrine';
 import type { OutilsPhoto } from './CadreEditeurVitrine';
 
 const ONGLETS = [
   { id: 'accueil', nom: '💧 Accueil et urgence' },
+  { id: 'sections', nom: '📐 Sections (ordre)' },
   { id: 'effets', nom: '✨ Effets' },
   { id: 'services', nom: '🔧 Services' },
   { id: 'maison', nom: '🏠 Maison en coupe' },
@@ -21,6 +23,7 @@ const ONGLETS = [
   { id: 'contact', nom: '✉️ Contact et horaires' },
   { id: 'infos', nom: '☎️ Coordonnées et liens' },
   { id: 'style', nom: '🎨 Style' },
+  { id: 'menus', nom: '🔤 Menus et bas de page' },
 ];
 
 const PALETTES = [
@@ -36,21 +39,52 @@ const COULEURS: [keyof ConfigPlombier, string][] = [
   ['couleurTuyau', 'Tuyaux rétro de chaque côté de l’accueil'], ['couleurAccueilHaut', 'Fond de l’accueil : couleur du haut'], ['couleurAccueilBas', 'Fond de l’accueil : couleur du bas'], ['couleurFondA', 'Sections : fond A (une sur deux)'], ['couleurFondB', 'Sections : fond B (l’autre)'],
 ];
 
+function Note({ children }: { children: React.ReactNode }) {
+  return <p style={{ fontSize: 13, color: '#555', background: '#f7f7f5', borderRadius: 8, padding: 12, marginTop: 0 }}>{children}</p>;
+}
+
+function Sections({ sections, onChange }: { sections: SectionConfig[]; onChange: (s: SectionConfig[]) => void }) {
+  const tri = [...sections].sort((a, b) => a.ordre - b.ordre);
+  const deplacer = (i: number, sens: -1 | 1) => {
+    const l = [...tri];
+    [l[i], l[i + sens]] = [l[i + sens], l[i]];
+    onChange(l.map((s, n) => ({ ...s, ordre: n + 1 })));
+  };
+  return (
+    <>
+      <Note>Cochez pour afficher une section, et utilisez les flèches pour changer son ordre sur la page d’accueil. Le menu suit le même ordre.</Note>
+      {tri.map((s, i) => (
+        <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8, border: '1.5px solid #e5e7eb', borderRadius: 10, padding: 8, marginBottom: 6, opacity: s.actif ? 1 : 0.55 }}>
+          <label style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, minWidth: 0, cursor: 'pointer' }}>
+            <input type="checkbox" checked={s.actif} onChange={() => onChange(sections.map(x => (x.id === s.id ? { ...x, actif: !x.actif } : x)))} style={{ width: 18, height: 18 }} />
+            {s.label}
+          </label>
+          <button type="button" aria-label={`Monter ${s.label}`} disabled={i === 0} onClick={() => deplacer(i, -1)} style={styleBouton}>▲</button>
+          <button type="button" aria-label={`Descendre ${s.label}`} disabled={i === tri.length - 1} onClick={() => deplacer(i, 1)} style={styleBouton}>▼</button>
+        </div>
+      ))}
+    </>
+  );
+}
+
+function Reinitialiser({ onConfirmer }: { onConfirmer: () => void }) {
+  const [confirmer, setConfirmer] = useState(false);
+  if (!confirmer) return <button type="button" style={{ ...styleBouton, width: '100%', marginTop: 20, color: '#dc2626' }} onClick={() => setConfirmer(true)}>🗑️ Remettre tout le contenu d’exemple</button>;
+  return (
+    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', background: '#fef2f2', borderRadius: 8, padding: 10, marginTop: 20 }}>
+      <span style={{ flex: '1 1 160px', fontSize: 13, color: '#991b1b' }}>Tout votre contenu sera remplacé (après Enregistrer).</span>
+      <button type="button" style={{ ...styleBouton, background: '#dc2626', borderColor: '#dc2626', color: '#fff' }} onClick={() => { onConfirmer(); setConfirmer(false); }}>Confirmer</button>
+      <button type="button" style={styleBouton} onClick={() => setConfirmer(false)}>Annuler</button>
+    </div>
+  );
+}
+
 type Maj = <K extends keyof ConfigPlombier>(champ: K, valeur: ConfigPlombier[K]) => void;
 
 function panneau(onglet: string, config: ConfigPlombier, maj: Maj, outils: OutilsPhoto) {
   const champ = (cle: keyof ConfigPlombier, label: string, lignes?: number, max?: number) => (
     <Champ label={label} valeur={String(config[cle] ?? '')} onChange={v => maj(cle, v as any)} lignes={lignes} max={max} />
   );
-  const sectionActive = (id: string) => {
-    const s = SECTIONS_PL.find(x => x[0] === id);
-    if (!s) return null;
-    return (
-      <label style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 14, fontSize: 14 }}>
-        <input type="checkbox" checked={config.sections[s[0]]} onChange={e => maj('sections', { ...config.sections, [s[0]]: e.target.checked })} />Afficher la section « {s[1]} »
-      </label>
-    );
-  };
   const interrupteur = (cle: keyof ConfigPlombier, label: string) => (
     <label style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 10, fontSize: 14 }}>
       <input type="checkbox" checked={!!config[cle]} onChange={e => maj(cle, e.target.checked as any)} />{label}
@@ -95,6 +129,22 @@ function panneau(onglet: string, config: ConfigPlombier, maj: Maj, outils: Outil
                 <Champ label="Légende" valeur={x.nom} onChange={t => m({ nom: t })} max={40} />
               </>
             )} />
+          <Reinitialiser onConfirmer={() => (Object.keys(CONFIG_PLOMBIER_DEFAUT) as (keyof ConfigPlombier)[]).forEach(k => (maj as any)(k, CONFIG_PLOMBIER_DEFAUT[k]))} />
+        </>
+      );
+    case 'sections':
+      return <Sections sections={config.sections} onChange={l => maj('sections', l)} />;
+    case 'menus':
+      return (
+        <>
+          <Titre>Menu du haut</Titre>
+          {champ('navAccueil', 'Accueil', undefined, 30)}
+          {SECTIONS_PL.map(([id, nom]) => (
+            <Champ key={id} label={`Section « ${nom} »`} valeur={config.nomsMenu[id]} max={30} onChange={v => maj('nomsMenu', { ...config.nomsMenu, [id]: v })} />
+          ))}
+          <Titre>Bas de page</Titre>
+          {champ('libelleSuivre', 'Titre de la colonne des liens', undefined, 40)}
+          {champ('libelleHoraires', 'Titre des heures d’ouverture', undefined, 40)}
         </>
       );
     case 'effets':
@@ -119,7 +169,6 @@ function panneau(onglet: string, config: ConfigPlombier, maj: Maj, outils: Outil
     case 'services':
       return (
         <>
-          {sectionActive('services')}
           {champ('titreServices', 'Titre', undefined, 60)}
           {champ('texteServices', 'Texte d’introduction', 3, 260)}
           {aide('Les services fournis sont des exemples : écrivez les vôtres. Au survol, la carte se remplit d’eau. Les photos fournies sont libres de droits (Pexels) : remplacez-les par les vôtres.')}
@@ -138,7 +187,6 @@ function panneau(onglet: string, config: ConfigPlombier, maj: Maj, outils: Outil
     case 'maison':
       return (
         <>
-          {sectionActive('maison')}
           {aide('Le visiteur touche une pièce de la maison dessinée : l’eau suit les tuyaux de cette pièce et il voit vos services. Les 4 pièces suivent le dessin dans cet ordre : 1) Cuisine, 2) Salle de bain, 3) Sous-sol, 4) Extérieur. Vous pouvez changer leur nom et leur texte. Le conseil est écrit par vous (vide = aucun conseil affiché) : le template ne donne aucun conseil technique.')}
           {champ('titreMaison', 'Titre', undefined, 60)}
           {champ('texteMaison', 'Texte d’introduction', 3, 260)}
@@ -158,7 +206,6 @@ function panneau(onglet: string, config: ConfigPlombier, maj: Maj, outils: Outil
     case 'diag':
       return (
         <>
-          {sectionActive('diagnostic')}
           {aide('Le visiteur choisit son problème : l’aiguille du manomètre se place sur le niveau que vous avez choisi pour ce problème. Les niveaux sont votre jugement de plombier, pas celui du template. Le conseil est écrit par vous (vide = aucun conseil affiché).')}
           {champ('titreDiag', 'Titre', undefined, 60)}
           {champ('texteDiag', 'Texte d’introduction', 3, 260)}
@@ -185,7 +232,6 @@ function panneau(onglet: string, config: ConfigPlombier, maj: Maj, outils: Outil
     case 'projets':
       return (
         <>
-          {sectionActive('projets')}
           {champ('titreProjets', 'Titre', undefined, 60)}
           {champ('texteProjets', 'Texte d’introduction', 3, 260)}
           {aide('Les photos fournies sont des exemples libres de droits (Pexels) : remplacez-les par vos vrais chantiers, avec l’accord des clients. Ajoutez une photo « avant » pour afficher un curseur avant / après. Si au moins deux catégories sont écrites, des filtres apparaissent.')}
@@ -204,7 +250,6 @@ function panneau(onglet: string, config: ConfigPlombier, maj: Maj, outils: Outil
     case 'valve':
       return (
         <>
-          {sectionActive('valve')}
           {aide('Une grosse valve que le visiteur tourne : l’eau se met à couler dans le tuyau et le bouton apparaît.')}
           {champ('titreValve', 'Titre', undefined, 60)}
           {champ('texteValveFerme', 'Texte quand la valve est fermée', 2, 160)}
@@ -215,7 +260,6 @@ function panneau(onglet: string, config: ConfigPlombier, maj: Maj, outils: Outil
     case 'etapes':
       return (
         <>
-          {sectionActive('etapes')}
           {champ('titreEtapes', 'Titre', undefined, 60)}
           {champ('texteEtapes', 'Texte d’introduction', 2, 200)}
           <Liste elements={config.etapes} onChange={l => maj('etapes', l)} vide={{ titre: '', texte: '' }} ajouter="+ Ajouter une étape" max={6}
@@ -230,7 +274,6 @@ function panneau(onglet: string, config: ConfigPlombier, maj: Maj, outils: Outil
     case 'equipe':
       return (
         <>
-          {sectionActive('equipe')}
           {champ('titreEquipe', 'Titre', undefined, 60)}
           {champ('texteEquipe', 'Texte d’introduction', 3, 260)}
           {aide('L’équipe fournie est un exemple : présentez votre vraie équipe avec leur accord. Sans photo, l’initiale du prénom est affichée.')}
@@ -248,7 +291,6 @@ function panneau(onglet: string, config: ConfigPlombier, maj: Maj, outils: Outil
     case 'avis':
       return (
         <>
-          {sectionActive('avis')}
           {champ('titreAvis', 'Titre des avis', undefined, 60)}
           {champ('texteAvis', 'Texte d’introduction', 2, 200)}
           {aide('Les avis fournis sont des exemples : remplacez-les par ceux de vrais clients (avec leur accord) ou supprimez-les.')}
@@ -265,7 +307,6 @@ function panneau(onglet: string, config: ConfigPlombier, maj: Maj, outils: Outil
               </>
             )} />
           <Titre>Questions fréquentes</Titre>
-          {sectionActive('faq')}
           {champ('titreFaq', 'Titre', undefined, 60)}
           {champ('texteFaq', 'Texte d’introduction', 2, 200)}
           <Liste elements={config.faq} onChange={l => maj('faq', l)} vide={{ question: '', reponse: '' }} ajouter="+ Ajouter une question" max={12}
@@ -280,7 +321,6 @@ function panneau(onglet: string, config: ConfigPlombier, maj: Maj, outils: Outil
     case 'contact':
       return (
         <>
-          {sectionActive('contact')}
           {aide('Les demandes arrivent dans la messagerie de votre tableau de bord, avec la pièce de la maison ou le problème du manomètre si le visiteur est passé par ces sections.')}
           {champ('titreContact', 'Titre', undefined, 60)}
           {champ('texteContact', 'Texte d’introduction', 3, 260)}

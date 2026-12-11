@@ -23,6 +23,7 @@ import { completer, lienWeb, pex, texteSur, useCacherBadge, useLargeur } from '.
 export type PolicePl = 'fredoka' | 'dmserif' | 'poppins';
 export type SectionPl = 'services' | 'maison' | 'diagnostic' | 'projets' | 'valve' | 'etapes' | 'equipe' | 'avis' | 'faq' | 'contact';
 
+export interface SectionConfig { id: SectionPl; actif: boolean; ordre: number; label: string; }
 export interface ServicePl { emoji: string; titre: string; texte: string; etiquette: string; photo: string; }
 export interface PiecePl { nom: string; emoji: string; texte: string; services: string; conseil: string; }
 export interface ProblemePl { emoji: string; nom: string; niveau: number; conseil: string; }
@@ -129,8 +130,12 @@ export interface ConfigPlombier {
   couleurFondA: string;
   couleurFondB: string;
 
-  sections: Record<SectionPl, boolean>;
+  sections: SectionConfig[];
   piedDePage: string;
+  navAccueil: string;
+  nomsMenu: Record<SectionPl, string>;
+  libelleSuivre: string;
+  libelleHoraires: string;
 }
 
 export const POLICES_PL: Record<PolicePl, { nom: string; famille: string; lien: string; echelle: number; poids: number }> = {
@@ -280,8 +285,12 @@ export const CONFIG_PLOMBIER_DEFAUT: ConfigPlombier = {
   couleurFondA: '#e8f4fc',
   couleurFondB: '#fbeee2',
 
-  sections: { services: true, maison: true, diagnostic: true, projets: true, valve: true, etapes: true, equipe: true, avis: true, faq: true, contact: true },
+  sections: SECTIONS_PL.map(([id, label], i) => ({ id, actif: true, ordre: i + 1, label })),
   piedDePage: '',
+  navAccueil: 'Accueil',
+  nomsMenu: { services: 'Services', maison: 'Ma maison', diagnostic: 'Problème', projets: 'Réalisations', valve: 'Valve', etapes: 'Étapes', equipe: 'Équipe', avis: 'Avis', faq: 'FAQ', contact: 'Contact' },
+  libelleSuivre: 'Nous suivre',
+  libelleHoraires: 'Heures d’ouverture',
 };
 
 const COULEURS: (keyof ConfigPlombier)[] = ['couleurEau', 'couleurCuivre', 'couleurFond', 'couleurNuit', 'couleurTuyau', 'couleurAccueilHaut', 'couleurAccueilBas', 'couleurFondA', 'couleurFondB'];
@@ -295,6 +304,22 @@ export function completerPlombier(c: any): ConfigPlombier {
   const d = CONFIG_PLOMBIER_DEFAUT;
   const r = completer(d, c) as any;
   const s: any = { ...r };
+  const brut: any = c && typeof c === 'object' ? c.sections : undefined;
+  const anciens: any = brut && !Array.isArray(brut) && typeof brut === 'object' ? brut : null;
+  const vus: string[] = [];
+  const gardees = (Array.isArray(brut) ? brut : []).filter((x: any) => x && typeof x === 'object' && SECTIONS_PL.some(k => k[0] === x.id) && vus.indexOf(x.id) < 0 && vus.push(x.id) > 0);
+  const ordreMax = Math.max(0, ...gardees.map((x: any) => Number(x.ordre) || 0));
+  const triees = [
+    ...gardees.map((x: any) => ({ id: x.id as SectionPl, actif: x.actif !== false, ordre: Number(x.ordre) || 0, label: SECTIONS_PL.filter(k => k[0] === x.id)[0][1] })),
+    ...SECTIONS_PL.filter(k => vus.indexOf(k[0]) < 0).map(([id, label], i) => ({ id, actif: anciens ? anciens[id] !== false : true, ordre: ordreMax + i + 1, label })),
+  ].sort((a, b) => a.ordre - b.ordre);
+  s.sections = triees.map((x, i) => ({ ...x, ordre: i + 1 }));
+  s.navAccueil = texte(r.navAccueil, d.navAccueil).slice(0, 30);
+  s.libelleSuivre = texte(r.libelleSuivre, d.libelleSuivre).slice(0, 40);
+  s.libelleHoraires = texte(r.libelleHoraires, d.libelleHoraires).slice(0, 40);
+  const nm: any = r.nomsMenu && typeof r.nomsMenu === 'object' ? r.nomsMenu : {};
+  s.nomsMenu = {};
+  SECTIONS_PL.forEach(([id]) => { s.nomsMenu[id] = texte(nm[id], d.nomsMenu[id]).slice(0, 30) || d.nomsMenu[id]; });
   COULEURS.forEach(k => { if (!estCouleur(r[k])) s[k] = (d as any)[k]; });
   if (!(r.police in POLICES_PL)) s.police = d.police;
   (['animations', 'fxEau', 'fxGoutte', 'fxBulles', 'fxJauge', 'fxCompteur', 'fxBandeau', 'fxApparition', 'fxBoutonCalme', 'fxCalmeDefaut', 'fxTuyaux'] as (keyof ConfigPlombier)[])
@@ -587,25 +612,33 @@ export default function TemplatePlombier({ config: partiel, vendeurId, pubActive
   const mention = c.mention.trim();
   const tel = c.telephone.trim();
 
+  const actifDe = (id: SectionPl) => { const x = c.sections.filter(s => s.id === id)[0]; return x ? x.actif : true; };
   const voir: Record<SectionPl, boolean> = {
-    services: c.sections.services && services.length > 0,
-    maison: c.sections.maison && pieces.length > 0,
-    diagnostic: c.sections.diagnostic && problemes.length > 0,
-    projets: c.sections.projets && projets.length > 0,
-    valve: c.sections.valve,
-    etapes: c.sections.etapes && etapes.length > 0,
-    equipe: c.sections.equipe && equipe.length > 0,
-    avis: c.sections.avis && avis.length > 0,
-    faq: c.sections.faq && faq.length > 0,
-    contact: c.sections.contact,
+    services: actifDe('services') && services.length > 0,
+    maison: actifDe('maison') && pieces.length > 0,
+    diagnostic: actifDe('diagnostic') && problemes.length > 0,
+    projets: actifDe('projets') && projets.length > 0,
+    valve: actifDe('valve'),
+    etapes: actifDe('etapes') && etapes.length > 0,
+    equipe: actifDe('equipe') && equipe.length > 0,
+    avis: actifDe('avis') && avis.length > 0,
+    faq: actifDe('faq') && faq.length > 0,
+    contact: actifDe('contact'),
   };
-  const FONDS: Record<SectionPl, string> = { services: fondA, maison: fondB, diagnostic: nuit, projets: fondA, valve: eau, etapes: fondB, equipe: fondA, avis: fondB, faq: fondA, contact: fondB };
-  const ORDRE: [SectionPl, string][] = [
-    ['services', 'Services'], ['maison', 'Ma maison'], ['diagnostic', 'Problème'], ['projets', 'Réalisations'], ['valve', 'Valve'], ['etapes', 'Étapes'], ['equipe', 'Équipe'], ['avis', 'Avis'], ['faq', 'FAQ'], ['contact', 'Contact'],
-  ];
+  const ordreIds = [...c.sections].sort((x, y) => x.ordre - y.ordre).map(x => x.id);
+  const rangDe: Record<string, number> = {};
+  ordreIds.forEach((id, i) => { rangDe[id] = i + 1; });
+  const FONDS = {} as Record<SectionPl, string>;
+  let alt = 0;
+  ordreIds.forEach(id => {
+    if (id === 'diagnostic') FONDS[id] = nuit;
+    else if (id === 'valve') FONDS[id] = eau;
+    else if (voir[id]) { FONDS[id] = alt % 2 === 0 ? fondA : fondB; alt += 1; } else FONDS[id] = fondA;
+  });
+  const ORDRE: [SectionPl, string][] = ordreIds.map(id => [id, c.nomsMenu[id]] as [SectionPl, string]);
   const PRIORITE = ['services', 'maison', 'diagnostic', 'projets'];
   const menu = ORDRE.filter(([id]) => voir[id]);
-  const navDesktop: [string, string][] = ([['accueil', 'Accueil']] as [string, string][]).concat(menu.filter(([id]) => PRIORITE.indexOf(id) >= 0)).slice(0, 6);
+  const navDesktop: [string, string][] = ([['accueil', c.navAccueil]] as [string, string][]).concat(menu.filter(([id]) => PRIORITE.indexOf(id) >= 0)).slice(0, 6);
   const allerContact = () => aller(voir.contact ? 'contact' : 'accueil');
 
   const [actif, setActif] = useState('accueil');
@@ -693,7 +726,7 @@ export default function TemplatePlombier({ config: partiel, vendeurId, pubActive
     </div>
   );
   const section = (id: SectionPl, fondS: string, clair: boolean, largeurMax: number, enfants: React.ReactNode) => (
-    <section data-ancre={id} style={{ position: 'relative', background: fondS, color: clair || sombre(fondS) ? '#ffffff' : nuit, padding: secPad }}>
+    <section data-ancre={id} style={{ position: 'relative', background: fondS, color: clair || sombre(fondS) ? '#ffffff' : nuit, padding: secPad, order: rangDe[id] }}>
       {tuyau()}
       <div style={{ position: 'relative', zIndex: 1, maxWidth: largeurMax, margin: '0 auto' }}>{enfants}</div>
     </section>
@@ -861,7 +894,7 @@ export default function TemplatePlombier({ config: partiel, vendeurId, pubActive
           )}
           {navCompact && menuOuvert && (
             <div style={{ borderTop: `2px dashed ${bord}`, padding: '10px 16px 18px', display: 'flex', flexDirection: 'column', maxHeight: '72vh', overflowY: 'auto' }}>
-              {([['accueil', 'Accueil']] as [string, string][]).concat(menu).map(([id, nom]) => (
+              {([['accueil', c.navAccueil]] as [string, string][]).concat(menu).map(([id, nom]) => (
                 <button key={id} type="button" onClick={() => aller(id)}
                   style={{ textAlign: 'left', background: 'none', border: 'none', borderBottom: `1px solid ${bord}`, cursor: 'pointer', color: nuit, fontFamily: CORPS, fontWeight: 600, fontSize: 16.5, padding: '14px 4px' }}>{actif === id ? '💧 ' : ''}{nom}</button>
               ))}
@@ -976,6 +1009,7 @@ export default function TemplatePlombier({ config: partiel, vendeurId, pubActive
         </div>
       )}
 
+      <div style={{ display: 'flex', flexDirection: 'column' }}>
       {/* ── SERVICES (cartes qui se remplissent d'eau) ── */}
       {voir.services && section('services', FONDS.services, false, 1200, (
         <>
@@ -1289,7 +1323,7 @@ export default function TemplatePlombier({ config: partiel, vendeurId, pubActive
               <div className="pl-rev" style={{ background: nuit, color: surNuit, borderRadius: 28, padding: mobile ? '24px 20px' : '30px 28px', minWidth: 0 }}>
                 {horaires.length > 0 && (
                   <>
-                    <h3 style={{ margin: '0 0 12px', ...titreStyle, fontSize: px(21) }}>Heures d’ouverture</h3>
+                    <h3 style={{ margin: '0 0 12px', ...titreStyle, fontSize: px(21) }}>{c.libelleHoraires}</h3>
                     <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8, fontSize: 15.5, opacity: 0.92 }}>{horaires.map((h, i) => <li key={i} style={{ borderBottom: `1px dashed ${rgba(surNuit, 0.3)}`, paddingBottom: 8 }}>{h}</li>)}</ul>
                   </>
                 )}
@@ -1301,6 +1335,8 @@ export default function TemplatePlombier({ config: partiel, vendeurId, pubActive
           </div>
         </>
       ))}
+
+      </div>
 
       {/* ── RÉSERVATION ET ABONNEMENT (add-ons) ── */}
       <AddonsReservationVitrine siteId={siteId} reservationActive={reservationActive} abonnementActif={abonnementActif}
@@ -1336,7 +1372,7 @@ export default function TemplatePlombier({ config: partiel, vendeurId, pubActive
             </div>
             {liens.length > 0 && (
               <div>
-                <p style={{ margin: '0 0 10px', fontWeight: 700, fontSize: 13, letterSpacing: 2, textTransform: 'uppercase', color: cuivreClair }}>Nous suivre</p>
+                <p style={{ margin: '0 0 10px', fontWeight: 700, fontSize: 13, letterSpacing: 2, textTransform: 'uppercase', color: cuivreClair }}>{c.libelleSuivre}</p>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 16 }}>
                   {liens.map((l, i) => <a key={i} href={l.url} target="_blank" rel="noopener noreferrer" className="pl-lien" style={{ textDecoration: 'none', color: surNuit }}>{l.nom} ↗</a>)}
                 </div>
