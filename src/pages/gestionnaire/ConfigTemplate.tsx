@@ -61,6 +61,7 @@ import ConfigTemplateFriperie           from './ConfigTemplateFriperie';
 import ConfigTemplatePlombier           from './ConfigTemplatePlombier';
 import ConfigTemplateSerrurier          from './ConfigTemplateSerrurier';
 import ConfigTemplateResidence          from './ConfigTemplateResidence';
+import ConfigTemplateMagicien           from './ConfigTemplateMagicien';
 import ConfigTemplateTransporteur       from './ConfigTemplateTransporteur';
 
 // Page personnalisée : l'éditeur (Puck) n'est téléchargé que lorsqu'on l'ouvre
@@ -259,6 +260,9 @@ export default function ConfigTemplate({ vendeurId, templateId, ...resetProps }:
   }
   if (templateId === 'vitrine-friperie') {
     return wrapper('Friperie', '#e2492f', <ConfigTemplateFriperie key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
+  }
+  if (templateId === 'vitrine-magicien') {
+    return wrapper('Magicien / Artiste de scène', '#7c3aed', <ConfigTemplateMagicien key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
   }
   if (templateId === 'vitrine-residence') {
     return wrapper('Résidence pour aînés', '#4f7a5a', <ConfigTemplateResidence key={templateId} vendeurId={vendeurId.toString()} onSauvegarde={onSauvegarde} />);
